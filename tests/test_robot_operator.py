@@ -168,7 +168,110 @@ def test_operator_uses_one_runtime_and_retains_transcript(operator):
     assert operator.store.tasks()[0]['status']=='completed'
     operator.reset()
     assert operator.store.history('robot')
-    assert not operator.store.load('robot')
+    assert operator.store.load('robot')
+    assert operator.session != 'robot'
+    assert not operator.conversation()['history']
+    assert not operator.runtime.agent_for(operator.session).messages
+
+
+def test_operator_conversations_restore_context_activity_and_selected_chat(operator):
+    operator.start()
+    wait_for(lambda: operator.status == 'ready')
+    runtime = operator.runtime
+    operator.submit('Remember cobalt')
+    wait_for(lambda: not operator.requests)
+    operator.reset()
+    second = operator.session
+    assert operator.activity() == []
+    operator.submit('A different conversation')
+    wait_for(lambda: not operator.requests)
+    assert runtime.adapter.seen[0]['content'] == 'A different conversation'
+    operator.select_conversation('robot')
+    assert operator.runtime is runtime
+    assert operator.conversation()['history'][0]['user'] == 'Remember cobalt'
+    assert any(e['text'] == 'Remember cobalt' for e in operator.activity())
+    assert not any(e['text'] == 'A different conversation' for e in operator.activity())
+    operator.submit('What did I say?')
+    wait_for(lambda: not operator.requests)
+    assert runtime.adapter.seen[0]['content'] == 'Remember cobalt'
+    operator.select_conversation(second)
+    assert operator.store.active_conversation() == second
+    # Reopening the application restores selection; no task or inference is replayed.
+    reopened = Operator(operator.root)
+    try:
+        assert reopened.session == second
+        assert reopened.conversation()['history'][0]['user'] == 'A different conversation'
+        assert reopened.runtime is None
+    finally:
+        reopened.close()
+
+
+def test_conversation_switch_rejects_busy_stale_and_internal_sessions(operator):
+    operator.store.record('helper-private', 'hidden helper', 'result', 'completed')
+    with pytest.raises(ValueError, match='not found'):
+        operator.select_conversation('helper-private')
+    operator.requests['busy'] = threading.Event()
+    with pytest.raises(BusyError):
+        operator.reset()
+    with pytest.raises(BusyError):
+        operator.select_conversation('robot')
+    operator.requests.clear()
+    operator.reset()
+    with pytest.raises(BusyError, match='another window'):
+        operator.submit('stale window', session='robot')
+    assert len(operator.store.conversations()) == 2
+
+
+def test_voice_conversation_switch_uses_existing_engine_on_worker(operator):
+    from types import SimpleNamespace
+    operator.start()
+    wait_for(lambda: operator.status == 'ready')
+    runtime, calls = operator.runtime, []
+    class Engine:
+        extra_prompt = 'The robot persona'
+        config = SimpleNamespace(model_copy=lambda update: update)
+        def switch_session(self, key, prompt, *, warmup):
+            calls.append((key, prompt, warmup, threading.current_thread()))
+        def force_listen(self):
+            pass
+        def close(self):
+            runtime.close()
+    engine = operator.engine = Engine()
+    result = operator.reset()
+    wait_for(lambda: not operator.requests)
+    assert operator.status == 'ready'
+    assert operator.engine is engine and operator.runtime is runtime
+    assert calls == [(result['session'], engine.extra_prompt, False, operator.worker)]
+    assert engine.config['session_key'] == operator.session
+
+
+def test_conversation_api_keeps_history_and_origin_guard(operator):
+    operator.store.record('robot', 'Previous conversation', 'Reply', 'completed')
+    server = create_server(operator, 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{server.server_address[1]}'
+    def post(path, body, origin=None):
+        headers = {'Content-Type':'application/json', 'X-Jaeger-Request':'1'}
+        if origin:
+            headers['Origin'] = origin
+        return urlopen(Request(base+path, data=json.dumps(body).encode(), headers=headers))
+    try:
+        with post('/api/topic', {}) as response:
+            assert json.load(response)['session'] != 'robot'
+        with urlopen(base+'/api/conversation') as response:
+            value = json.load(response)
+            assert value['history'] == []
+            assert any(c['title'] == 'Previous conversation' for c in value['conversations'])
+        with pytest.raises(HTTPError) as exc:
+            post('/api/conversation/select', {'session':'robot'}, 'https://hostile.example')
+        assert exc.value.code == 403
+        with post('/api/conversation/select', {'session':'robot'}):
+            pass
+        with urlopen(base+'/api/conversation') as response:
+            assert json.load(response)['history'][0]['user'] == 'Previous conversation'
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def test_slow_sse_consumer_gets_resync_instead_of_unbounded_queue(operator):

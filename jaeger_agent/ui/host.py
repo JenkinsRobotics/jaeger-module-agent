@@ -123,7 +123,9 @@ class Handler(BaseHTTPRequestHandler):
                 if path == "/api/avatar":
                     return self.reply(200, self.app.avatar.snapshot())
                 if path == "/api/activity":
-                    return self.reply(200, self.app.store.activity())
+                    return self.reply(200, self.app.activity())
+                if path == "/api/conversation":
+                    return self.reply(200, self.app.conversation())
                 if path == "/api/history":
                     return self.reply(200, self.app.store.history(self.app.session))
                 if path == "/api/tasks":
@@ -193,13 +195,15 @@ class Handler(BaseHTTPRequestHandler):
             if self.app is None:
                 return self.reply(404, {'error': 'No such route'})
             if path in {"/say", "/api/chat"}:
-                value = self.app.submit(data.get("text"))
+                value = self.app.submit(data.get("text"), session=data.get("session"))
             elif path in {"/interrupt", "/api/stop"}:
                 value = self.app.stop()
             elif path == "/api/start":
                 value = self.app.start()
             elif path == "/api/topic":
                 value = self.app.reset()
+            elif path == "/api/conversation/select":
+                value = self.app.select_conversation(data.get("session"))
             elif path == "/api/settings":
                 value = self.app.apply(data)
             elif path == "/api/chat/settings":

@@ -94,7 +94,7 @@ function Tree({ events }: { events: ActivityEvent[] }) {
         );
       })}
       {!steps.length && (
-        <p className="dim">Waiting for the model’s first step…</p>
+        <p className="dim">{events.some(e => e.event === "done") ? "Completed without model or tool steps." : "Waiting for the model’s first step…"}</p>
       )}
     </div>
   );

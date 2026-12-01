@@ -290,6 +290,11 @@ def test_an_app_can_switch_character_and_each_keeps_its_own_conversation() -> No
     key, system = runtime.turns[-1]
     assert key == "mochi"
     assert "You are Mochi." in system and "Nori" not in system
+    before = list(runtime.warmed)
+    engine.switch_session("new-chat", "You are Mochi.", warmup=False)
+    assert runtime.warmed == before
+    engine.send_text("A fresh conversation")
+    assert runtime.turns[-1][0] == "new-chat"
 
 
 class _CharacterVoice(_FakeVoice):

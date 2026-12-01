@@ -19,6 +19,7 @@ export function RichTUI() {
     status: "connecting",
     model: "",
     queued: 0,
+    session: "",
   });
   const [draft, setDraft] = useState("");
   const [message, setMessage] = useState("");
@@ -31,13 +32,13 @@ export function RichTUI() {
       .then((r) => r.text())
       .then(setBanner);
     const refresh = () =>
-      Promise.all([
-        api<Turn[]>("/api/history"),
-        api<typeof state>("/api/state"),
-      ])
-        .then(([t, s]) => {
-          setTurns(t);
-          setState(s);
+      api<{history: Turn[]; state: typeof state}>("/api/conversation")
+        .then(value => {
+          setTurns(value.history);
+          setState(s => {
+            if (s.session !== value.state.session) setHiddenBefore(0);
+            return value.state;
+          });
         })
         .catch((e) => setMessage(String(e)));
     void refresh();
@@ -49,7 +50,7 @@ export function RichTUI() {
       if (item.event === "user") setDelta("");
       if (item.event === "tool")
         setActivity(`${item.text} · ${item.data?.phase || ""}`);
-      if (item.event === "done" || item.event === "resync") {
+      if (item.event === "done" || item.event === "resync" || item.event === "conversation") {
         setDelta("");
         setActivity("");
         void refresh();
@@ -91,7 +92,7 @@ export function RichTUI() {
         );
       } else if (text === "/stop") await api("/api/stop", {});
       else if (text.startsWith("/")) setMessage("Unknown command. Type /help.");
-      else await api("/api/chat", { text });
+      else await api("/api/chat", { text, session: state.session });
     } catch (e) {
       setMessage(String(e));
     }

@@ -68,6 +68,9 @@ without requiring a cloud account. Real cloud credentials are not synthesized.
 - This robot: actual host health, installed module versions, audio device list
   and host-supplied capabilities. Empty capability lists mean none are connected.
 - Memory fact create/edit/delete; transcript restoration and retained history.
+- New chat creates an empty conversation with independent model context. The
+  searchable history drawer restores earlier conversations; the selected chat
+  persists across restarts. Existing history appears as the original chat.
 - Actual tool registry with availability, effect and permission metadata;
   per-tool disabling. Skill browsing and personal Markdown instructions.
 - Optional MCP Streamable HTTP services, discovery, explicit named tool grants,
@@ -78,6 +81,8 @@ without requiring a cloud account. Real cloud credentials are not synthesized.
   ribbon/shield designs, Pill-Bot status icon and the current avatar remain
   selectable independently of menu layout. Quick Ask opens a compact window
   sharing the same conversation, model, tools and speech controls.
+  Its slim navigation rail opens history, a new chat, the main window, This robot
+  and Settings. The main conversation can also pop out this chat window.
   Canonical UI assets and source notes live in `ui/public/identity/` and are
   copied into the Python static bundle by Vite.
 
@@ -88,6 +93,13 @@ Read uses the existing speech and avatar outputs without a model call, tool
 execution, scene interpretation, or transcript mutation. Advanced controls are
 folded inside compact macOS-style menus. There is no artificial effort setting
 or approval mode unsupported by the Agent runtime.
+
+The main screen, popup and Rich TUI share one selected conversation. Changing
+selection updates the open windows together; unsent drafts are retained per chat
+within each Operator window until that window reloads. A stale window cannot send
+into a conversation selected elsewhere. New chat and history selection wait for
+active work/helpers to finish. They reuse the loaded model and speech engine.
+Saved memory facts remain shared; New chat does not erase those facts.
 
 The shared macOS control treatment in `ui/src/mac-controls.css` applies to
 Operator, imported robot pages, Quick Ask and the tray: system typography,
@@ -180,7 +192,7 @@ operator chat and desktop controls are implemented; these items remain:
 | --- | --- |
 | Pill-Bot stage, face HUD and affect animation | Not yet ported as an optional Avatar pack/Animation adapter. The selectable tray icon is separate from that stage. The approved square Jaeger mascot stays default. |
 | Chat attachments/camera/vision input | Not yet present in Operator chat. |
-| Checkpoints/topic rail, embedded browser, artifact/diff review | Not yet imported. |
+| Checkpoints, embedded browser, artifact/diff review | Not yet imported. Operator conversation history/new-chat navigation is implemented independently. |
 | Continuous voice/VAD/barge-in controls | Agent has its existing speech runtime; the full Nexus UX is not imported. |
 | Mac camera, memory-release, shell/hotkey actions | Partial device/status UI; AI-specific controls are not claimed as implemented. |
 | Loop convergence/oscillation and adaptive budgeting | Needs a separate evidence-based comparison before further changes to the robot loop. |

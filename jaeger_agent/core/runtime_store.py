@@ -23,6 +23,8 @@ class RuntimeStore:
                 answer TEXT, outcome TEXT, error TEXT, created REAL);
             CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, parent TEXT, task TEXT,
                 status TEXT, result TEXT, created REAL, updated REAL);
+            CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY, created REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS operator_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         """)
         self.db.commit()
 
@@ -53,6 +55,29 @@ class RuntimeStore:
         with self._lock:
             rows = self.db.execute("SELECT * FROM turns WHERE session=? ORDER BY id DESC LIMIT ?", (session, max(1, min(limit, 500)))).fetchall()
             return [dict(r) for r in reversed(rows)]
+
+    def add_conversation(self, session: str):
+        with self._lock, self.db:
+            self.db.execute("INSERT OR IGNORE INTO conversations VALUES (?,?)", (session, time.time()))
+
+    def conversations(self) -> list[dict]:
+        """Only Operator conversations; helper/internal runtime sessions stay private."""
+        with self._lock:
+            rows = self.db.execute("""SELECT c.id, c.created,
+                (SELECT user FROM turns WHERE session=c.id ORDER BY id LIMIT 1) AS title,
+                COALESCE((SELECT MAX(created) FROM turns WHERE session=c.id),c.created) AS updated,
+                (SELECT COUNT(*) FROM turns WHERE session=c.id) AS turns
+                FROM conversations c ORDER BY updated DESC LIMIT 500""").fetchall()
+            return [{**dict(r), "title": " ".join((r['title'] or 'New chat').split())[:100]} for r in rows]
+
+    def active_conversation(self, session=None):
+        with self._lock, self.db:
+            if session is not None:
+                if not self.db.execute("SELECT 1 FROM conversations WHERE id=?", (session,)).fetchone():
+                    raise ValueError("Conversation not found")
+                self.db.execute("INSERT OR REPLACE INTO operator_state VALUES ('active_conversation',?)", (session,))
+            row = self.db.execute("SELECT value FROM operator_state WHERE key='active_conversation'").fetchone()
+            return row[0] if row else 'robot'
 
     def task(self, task_id: str, parent: str, task: str, status: str, result: str = ""):
         now = time.time()

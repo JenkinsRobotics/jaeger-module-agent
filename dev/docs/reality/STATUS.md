@@ -1,3 +1,22 @@
+# Conversations and the compact chat window — December 1, 2026
+
+New chat now creates a separate saved conversation and empty model context,
+preserving the old transcript. The selected conversation survives restart;
+the main screen, popup and Rich TUI share that selection. A searchable history
+drawer reopens earlier chats. Drafts are retained per chat within each open
+Operator window; stale-window submissions and switches during work are rejected.
+Switching chats reuses the loaded runtime/model/voice without a warmup turn.
+
+The popup has a slim left rail, collapsible history, a quieter title/status row,
+and a single chat surface with the existing inline model/voice/tool controls.
+It retains the shared blue macOS materials. Native shortcuts open the existing
+main window's robot/settings pages. The main chat can also open the popup.
+
+Validation: 806 Python tests and 21 UI tests passed. Eight real-server browser
+flows passed, including independent chats, restoring drafts, multiple windows,
+history search, Escape/focus restoration and narrow layouts. Existing MCP
+deprecation and pywhispercpp shutdown warnings remain.
+
 # Inline chat and modular desktop chrome — December 1, 2026
 
 Operator chat now uses Nexus Markdown formatting and Copy/Edit/Read actions,

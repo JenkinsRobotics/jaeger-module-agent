@@ -48,7 +48,8 @@ class Operator:
         self.audio_stop = threading.Event()
         self.audio_thread = None
         self.status, self.error = "stopped", None
-        self.session = "robot"
+        self.store.add_conversation("robot")
+        self.session = self.store.active_conversation()
         self.lock = threading.RLock()
         self.events = deque(maxlen=1000)
         self.event_id = 0
@@ -69,7 +70,7 @@ class Operator:
             # Credential tools can return secrets. The activity view stores no credential payloads.
             if event == "tool" and any(word in str(text).lower() for word in ("credential", "secret", "token")):
                 data = {"phase": (data or {}).get("phase"), "detail": "[credential details hidden]"}
-            row = {"id": self.event_id, "event": event, "text": text, "data": data, "at": time.time(), "request_id": rid}
+            row = {"id": self.event_id, "event": event, "text": text, "data": data, "at": time.time(), "request_id": rid, "session": self.session}
             if rid and event in {"user", "assistant", "thinking", "model_step", "tool", "helper", "error", "done"}:
                 self.store.activity(row)
             self.avatar.event(event, text)
@@ -108,7 +109,7 @@ class Operator:
                     "robot_name": self.settings.robot_name, "robot_profile": self.settings.robot_profile}
 
     def _idle(self):
-        if self.requests or self.status in {"starting", "working"}:
+        if self.requests or self.status in {"starting", "working", "switching"}:
             raise BusyError("Stop or finish the active work before changing configuration")
         if self.runtime and self.runtime.helpers and self.runtime.helpers.active:
             raise BusyError("Stop or finish helper tasks before changing configuration")
@@ -194,10 +195,12 @@ class Operator:
         self.emit("state", "starting")
         return {"ok": True, "status": "starting"}
 
-    def submit(self, text, *, kind="turn"):
+    def submit(self, text, *, kind="turn", session=None):
         if not isinstance(text, str) or not text.strip() or len(text) > 16000:
             raise ValueError("Send 1–16000 characters")
         with self.lock:
+            if session is not None and session != self.session:
+                raise BusyError("The conversation changed in another window. Review it before sending.")
             if self.status not in {"ready", "working"}:
                 raise BusyError("Choose a model and start the agent first")
             if len(self.requests) >= 16:
@@ -229,13 +232,56 @@ class Operator:
         return {"ok": True}
 
     def reset(self):
+        """New chat keeps the old context/history and selects a fresh conversation."""
         with self.lock:
             self._idle()
-            if self.runtime:
-                self.runtime.clear_session(self.session)
-            self.store.reset(self.session)
-        self.emit("state", "New topic; saved history and facts are retained")
-        return {"ok": True}
+            session = "chat-" + uuid.uuid4().hex
+            self.store.add_conversation(session)
+            return self.select_conversation(session)
+
+    def activity(self):
+        return [e for e in self.store.activity() if e.get("session", "robot") == self.session]
+
+    def conversation(self):
+        with self.lock:
+            return {"state": self.snapshot(), "history": self.store.history(self.session),
+                    "activity": self.activity(), "conversations": self.store.conversations()}
+
+    def select_conversation(self, session):
+        with self.lock:
+            self._idle()
+            if not isinstance(session, str) or session not in {c['id'] for c in self.store.conversations()}:
+                raise ValueError("Conversation not found")
+            if session == self.session:
+                return {"ok": True, "session": session}
+            if self.engine:
+                # Voice switches on its owning worker, outside the service lock.
+                rid, cancel = uuid.uuid4().hex, threading.Event()
+                self.requests[rid] = cancel
+                self.status = "switching"
+                self.jobs.put_nowait(("switch", rid, session, cancel))
+            else:
+                self.session = self.store.active_conversation(session)
+                self.error = None
+                self.emit("conversation")
+            return {"ok": True, "session": session}
+
+    def _switch_conversation(self, session):
+        listening = self.microphone is not None
+        self._close_microphone()
+        try:
+            # No new agent engine, model load or synthetic inference turn.
+            self.engine.switch_session(session, self.engine.extra_prompt, warmup=False)
+            self.engine.config = self.engine.config.model_copy(update={"session_key": session})
+            with self.lock:
+                self.session = self.store.active_conversation(session)
+                self.error = None
+            if listening:
+                self._open_microphone(self.settings.voice.input_device)
+        except Exception:
+            self._shutdown_runtime()
+            self.status = "error"
+            raise
 
     def _credentials(self):
         from ..core.credentials import get_credential
@@ -326,6 +372,8 @@ class Operator:
                     self._start_runtime()
                 elif cancel.is_set():
                     self.store.task(rid, "operator", text, "interrupted", "Cancelled before execution")
+                elif kind == "switch":
+                    self._switch_conversation(text)
                 elif kind == "read":
                     self.status = "working"
                     self.store.task(rid, "operator", text, "running")
@@ -373,14 +421,14 @@ class Operator:
             finally:
                 with self.lock:
                     self.requests.pop(rid, None)
-                    if kind in {"turn", "scene", "read"} and self.runtime:
+                    if kind in {"turn", "scene", "read", "switch"} and self.runtime:
                         self.status = "working" if self.requests else "ready"
-                self.emit("done", data={"request_id": rid})
+                self.emit("conversation" if kind == "switch" else "done", data={"request_id": rid})
                 self.current_request = ""
                 ACTIVE_REQUEST.reset(token)
         self._shutdown_runtime()
 
-    def _shutdown_runtime(self):
+    def _close_microphone(self):
         self.audio_stop.set()
         if self.microphone:
             self.microphone.stop()
@@ -391,6 +439,9 @@ class Operator:
         if self.audio_thread:
             self.audio_thread.join(timeout=3)
             self.audio_thread = None
+
+    def _shutdown_runtime(self):
+        self._close_microphone()
         if self.engine:
             self.engine.close()
         elif self.runtime:

@@ -19,6 +19,7 @@ import { Icon } from "./app-shell/AppShell";
 import { ChatControls, type ChatMenu } from "./ChatControls";
 import { ReplyMarkdown } from "./ReplyMarkdown";
 import { MessageActions } from "./MessageActions";
+import { ConversationHistory, type ConversationSummary } from "./ConversationHistory";
 import "./chat.css";
 
 export type AgentSettings = {
@@ -75,6 +76,7 @@ export type Settings = {
   integrations: Connection[];
 };
 export type State = {
+  session?: string;
   ready: boolean;
   status: string;
   error?: string;
@@ -96,6 +98,7 @@ type Turn = {
   outcome: string;
   error?: string;
 };
+type Conversation = {state: State; history: Turn[]; activity: ActivityEvent[]; conversations: ConversationSummary[]};
 export type Tool = {
   name: string;
   description: string;
@@ -288,6 +291,13 @@ export function App({ compact = false }: { compact?: boolean }) {
   });
   const [settings, setSettings] = useState<Settings | null>(null);
   const [history, setHistory] = useState<Turn[]>([]);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [changingChat, setChangingChat] = useState(false);
+  const sessionRef = useRef("");
+  const drafts = useRef(new Map<string, string>());
+  const draftRef = useRef("");
+  const readSequence = useRef(0);
   const [pending, setPending] = useState<{
     id: string;
     user: string;
@@ -297,7 +307,8 @@ export function App({ compact = false }: { compact?: boolean }) {
   const [avatarVisible, setAvatarVisible] = useState(
     () => !compact && localStorage.getItem("agent-avatar-visible") !== "0",
   );
-  const [draft, setDraft] = useState("");
+  const [draft, updateDraft] = useState("");
+  const setDraft = (value: string) => {draftRef.current = value; updateDraft(value);};
   const [chatMenu, setChatMenu] = useState<ChatMenu>("");
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState("");
@@ -331,21 +342,26 @@ export function App({ compact = false }: { compact?: boolean }) {
     }
   };
   const refresh = useCallback(async () => {
-    const [s, h] = await Promise.all([
-      api<State>("/api/state"),
-      api<Turn[]>("/api/history"),
-    ]);
-    setState(s);
-    setHistory(h);
+    const sequence = ++readSequence.current;
+    const value = await api<Conversation>("/api/conversation");
+    if (sequence !== readSequence.current) return;
+    const session = value.state.session || "robot";
+    if (session !== sessionRef.current) {
+      if (sessionRef.current) drafts.current.set(sessionRef.current, draftRef.current);
+      sessionRef.current = session;
+      setDraft(drafts.current.get(session) || "");
+      setPending(null); setEditing(false); setChatMenu(""); setError(""); setNotice("");
+    }
+    setState(value.state); setHistory(value.history);
+    setFeed(value.activity); setConversations(value.conversations);
   }, []);
   useEffect(() => {
     let active = true;
     let retry: ReturnType<typeof setTimeout>;
     const load = () => Promise.all([
-      api<ActivityEvent[]>("/api/activity"), api<Settings>("/api/settings"),
-      api<State>("/api/state"), api<Turn[]>("/api/history"),
-    ]).then(([feed, settings, state, history]) => {
-      if (active) {setFeed(feed);setSettings(settings);setState(state);setHistory(history);}
+      api<Settings>("/api/settings"), refresh(),
+    ]).then(([settings]) => {
+      if (active) setSettings(settings);
     }).catch(() => {
       if (active) {setState(s=>({...s,status:"offline",ready:false}));retry=setTimeout(load,2500);}
     });
@@ -353,7 +369,7 @@ export function App({ compact = false }: { compact?: boolean }) {
     const timer = window.setInterval(
       () =>
         api<State>("/api/state")
-          .then(setState)
+          .then(s => s.session !== sessionRef.current ? refresh() : setState(s))
           .catch(() =>
             setState((s) => ({ ...s, status: "offline", ready: false })),
           ),
@@ -362,10 +378,11 @@ export function App({ compact = false }: { compact?: boolean }) {
     const es = new EventSource("/events");
     es.onmessage = (message) => {
       const e = JSON.parse(message.data);
-      if (e.event === "resync") {
+      if (e.event === "resync" || e.event === "conversation") {
         void load();
         return;
       }
+      if (e.session && e.session !== sessionRef.current) {void refresh(); return;}
       if (e.event === "user")
         setPending({ id: e.data?.request_id || "", user: e.text, answer: "" });
       if (e.event === "delta")
@@ -491,11 +508,34 @@ export function App({ compact = false }: { compact?: boolean }) {
   const send = () =>
     act(async () => {
       if (!draft.trim() || !["ready", "working"].includes(state.status)) return;
-      await api("/api/chat", { text: draft });
+      await api("/api/chat", { text: draft, session: state.session });
       setDraft("");
       setEditing(false);
       await refresh();
     });
+  const chatBusy = changingChat || state.queued > 0 || ["working", "starting", "switching", "connecting", "offline"].includes(state.status);
+  const changeChat = (session?: string) => act(async () => {
+    setChangingChat(true);
+    try {
+      await api(session ? "/api/conversation/select" : "/api/topic", session ? {session} : {});
+      await refresh();
+      setHistoryOpen(false);
+    } finally {setChangingChat(false);}
+  });
+  const chatTitle = conversations.find(c => c.id === state.session)?.title || "New chat";
+  const historyDrawer = historyOpen && <ConversationHistory conversations={conversations} selected={state.session}
+    busy={chatBusy} onSelect={id => void changeChat(id)} onNew={() => void changeChat()}
+    onClose={() => setHistoryOpen(false)} />;
+  const openMain = (page: string) => {
+    const bridge = (window as unknown as {pywebview?: {api?: {open_page: (page: string) => Promise<void>}}}).pywebview?.api;
+    if (bridge) void bridge.open_page(page).catch(e => setError(String(e)));
+    else window.open(`/#${page}`, "jaeger-agent");
+  };
+  const openChat = () => {
+    const bridge = (window as unknown as {pywebview?: {api?: {open_chat: () => Promise<void>}}}).pywebview?.api;
+    if (bridge) void bridge.open_chat().catch(e => setError(String(e)));
+    else window.open("/?surface=quick", "jaeger-agent-chat", "width=840,height=760");
+  };
   let content: ReactNode = null;
   if (page === "chat")
     content = (
@@ -511,6 +551,7 @@ export function App({ compact = false }: { compact?: boolean }) {
         )}
         <section className="card conversation">
           <div className="conversation-actions">
+            {!compact && <button aria-label="Conversation history" aria-controls="conversation-history" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><Icon name="list" /></button>}
             {!compact && <button
               onClick={() => {
                 setAvatarVisible(!avatarVisible);
@@ -522,28 +563,17 @@ export function App({ compact = false }: { compact?: boolean }) {
             >
               {avatarVisible ? "Hide avatar" : "Show avatar"}
             </button>}
-            <Badge tone={state.ready ? "ok" : ""}>{state.status}</Badge>
-            <span className="dim">{state.model || "No model selected"}</span>
-            <button
-              onClick={() =>
-                act(
-                  () => api("/api/topic", {}),
-                  "New topic started. Saved history is retained.",
-                )
-              }
-            >
-              New topic
-            </button>
+            {compact ? <><span className="chat-title" title={chatTitle}>{chatTitle}</span><span className="chat-status" role="status"><i data-ready={state.ready} />{state.status}</span></> : <><Badge tone={state.ready ? "ok" : ""}>{state.status}</Badge><span className="dim">{state.model || "No model selected"}</span></>}
+            {state.status === "stopped" && <button onClick={() => act(() => api("/api/start", {}))}>Start agent</button>}
+            {!compact && <button disabled={chatBusy} onClick={() => void changeChat()}>New chat</button>}
+            {!compact && <button aria-label="Open chat window" title="Open chat window" onClick={openChat}><Icon name="window" /></button>}
           </div>
           <div className="messages" role="log" aria-label="Conversation">
             {!history.length && !pending && (
               <div className="empty">
                 <div className="hero-mark">{MARK}</div>
-                <h2>Your robot’s primary agent</h2>
-                <p>
-                  Type a message, or choose a model and voice below.
-                </p>
-                <button onClick={() => setChatMenu("models")}>Choose model</button>
+                <h2>What can I help with?</h2>
+                <p>Your robot, ready when you are.</p>
               </div>
             )}
             {history.map((t) => (
@@ -1471,11 +1501,20 @@ export function App({ compact = false }: { compact?: boolean }) {
     );
   const extra = PAGES.find(p => p.id === page);
   if (extra) content = <div className="robot-ui"><extra.Page go={setPage} /></div>;
-  if (compact) return <div className="operator-page quick-chat">
-    <header className="quick-heading"><strong>Jaeger Agent · Quick Ask</strong><Badge>{state.status}</Badge>
-      {state.status === "stopped" && <button onClick={() => act(() => api("/api/start", {}))}>Start agent</button>}</header>
-    {(error || state.error) && <div className="banner error" role="alert">{error || state.error}</div>}
-    <div className="page-body chat-body">{content}</div>
+  if (compact) return <div className={`operator-page quick-chat${historyOpen ? " history-open" : ""}`}>
+    <nav className="chat-rail" aria-label="Chat navigation">
+      <button className="chat-brand" aria-label="Open Jaeger Agent" title="Open Jaeger Agent" onClick={() => openMain("chat")}><img src={`/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}`} alt="" /></button>
+      <button aria-label="Conversation history" title="Conversation history" aria-expanded={historyOpen} aria-controls="conversation-history" onClick={() => setHistoryOpen(!historyOpen)}><Icon name="list" /></button>
+      <button aria-label="New chat" title="New chat" disabled={chatBusy} onClick={() => void changeChat()}><Icon name="edit" /></button>
+      <span className="rail-spacer" />
+      <button aria-label="Open this robot" title="This robot" onClick={() => openMain("device")}><Icon name="window" /></button>
+      <button aria-label="Open settings" title="Settings" onClick={() => openMain("settings")}><Icon name="settings" /></button>
+    </nav>
+    {historyDrawer}
+    <main className="quick-main">
+      {(error || state.error) && <div className="banner error" role="alert">{error || state.error}</div>}
+      <div className="page-body chat-body">{content}</div>
+    </main>
   </div>;
   return (
     <AppShell
@@ -1574,6 +1613,7 @@ export function App({ compact = false }: { compact?: boolean }) {
           </div>
         )}
         <div className={page === "chat" ? "page-body chat-body" : "page-body"}>
+          {page === "chat" && historyDrawer}
           {content}
         </div>
       </div>

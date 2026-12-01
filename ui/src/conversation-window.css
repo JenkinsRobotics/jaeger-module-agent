@@ -1,0 +1,56 @@
+/* Chat uses the existing Nexus material with lighter desktop chrome. */
+.operator-page .chat-body {position:relative}
+.quick-chat.operator-page {height:100dvh;display:grid;grid-template-columns:48px minmax(0,1fr);overflow:hidden;background:var(--bg)}
+.quick-chat .quick-main {display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.quick-chat .page-body {padding:0;min-height:0;flex:1}
+.quick-chat .conversation-grid {display:flex;height:100%;gap:0}
+.quick-chat .conversation.card {border:0;border-radius:0;box-shadow:none;padding:0;gap:0;min-width:0}
+.quick-chat .conversation-actions {height:49px;flex:none;padding:0 22px;gap:12px}
+.quick-chat .chat-title {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;color:var(--dim)}
+.chat-status {display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim)}
+.chat-status i {width:5px;height:5px;border-radius:50%;background:var(--dim)}
+.chat-status i[data-ready=true] {background:#50bd97}
+.quick-chat .conversation .messages {padding:12px 28px;scroll-padding-bottom:20px}
+.quick-chat .messages > .exchange {max-width:720px;margin:0 auto 28px}
+.quick-chat .empty {min-height:180px;padding:16px}
+.quick-chat .empty .hero-mark {width:42px;color:var(--dim);opacity:.65;margin-bottom:12px}
+.quick-chat .empty h2 {font-size:25px;font-weight:500;margin:0 0 6px}
+.quick-chat .empty p {font-size:13px;opacity:.8}
+.quick-chat .composer {width:calc(100% - 48px);max-width:720px;align-self:center;margin:0 24px 20px;box-sizing:border-box}
+.quick-chat .chat-rail {display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 6px;border-right:1px solid var(--aether-color-border-subtle);background:linear-gradient(180deg,#202835,#171e29)}
+.quick-chat .chat-rail button {width:34px;height:34px;display:grid;place-items:center;padding:7px;border:0;border-radius:8px;background:transparent;box-shadow:none;color:var(--dim)}
+.quick-chat .chat-rail button:hover:not(:disabled) {background:#ffffff0b;color:var(--ink)}
+.quick-chat .chat-rail button[aria-expanded=true] {background:#408cff26;color:#8ebcff}
+.quick-chat .chat-rail .chat-brand {padding:3px;margin-bottom:10px}
+.chat-brand img {width:28px;height:28px;border-radius:8px}
+.chat-rail .rail-spacer {flex:1}
+.chat-rail .nx-icon,.conversation-actions .nx-icon {width:18px;height:18px}
+.operator-page .conversation-history {position:absolute;z-index:22;top:0;bottom:0;left:0;width:min(280px,calc(100% - 28px));padding:16px 12px;display:flex;flex-direction:column;gap:14px;background:color-mix(in srgb,var(--panel2) 97%,transparent);border-right:1px solid var(--line);box-shadow:8px 0 24px #0003;backdrop-filter:blur(24px);box-sizing:border-box}
+.conversation-history header {display:flex;align-items:center;justify-content:space-between;padding:0 6px;font-size:14px}
+.operator-page .conversation-history button {border:0;box-shadow:none;background:transparent;border-radius:8px;text-align:left;font-size:13px}
+.operator-page .conversation-history button:hover:not(:disabled) {background:#ffffff0a}
+.conversation-history header button {display:grid;place-items:center;padding:5px}
+.conversation-history .nx-icon {width:17px;height:17px}
+.conversation-history .history-new {display:flex;align-items:center;gap:10px;padding:9px}
+.conversation-history .history-caption {font-size:11px;color:var(--dim);padding:0 9px}
+.conversation-history nav {display:flex;flex-direction:column;gap:3px;overflow:auto;min-height:0}
+.conversation-history nav button {display:flex;align-items:center;gap:10px;padding:10px}
+.conversation-history nav button span {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conversation-history nav button small {font-size:10px;color:var(--dim);white-space:nowrap}
+.operator-page .conversation-history nav button[aria-current=page] {background:#408cff23;color:var(--ink)}
+.quick-chat.history-open {grid-template-columns:48px 250px minmax(0,1fr)}
+.quick-chat .conversation-history {position:relative;width:250px;box-shadow:none}
+@media(max-width:760px) {
+  .quick-chat.history-open {grid-template-columns:48px minmax(0,1fr)}
+  .quick-chat .conversation-history {position:absolute;left:48px;width:min(280px,calc(100% - 72px));box-shadow:8px 0 24px #0005}
+  .quick-chat .conversation .messages {padding:10px 18px}
+  .quick-chat .composer {width:calc(100% - 28px);margin:0 14px 14px}
+  .quick-chat .conversation-actions {padding:0 18px}
+  .quick-chat .empty h2 {font-size:22px}
+}
+@media(max-width:480px) {
+  .quick-chat .chat-controls .composer-model {max-width:110px}
+  .quick-chat .composer {padding:12px 8px 8px 12px}
+  .quick-chat .composer-send {width:32px;height:32px;flex:none}
+  .quick-chat .composer-footer {gap:3px}
+}

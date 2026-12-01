@@ -1138,7 +1138,7 @@ class GemmaMultimodal:
             self._pending_agentic_mode = bool(enabled)
 
     def switch_session(self, session_key: str, extra_prompt: str = "", *,
-                       voice: str | None = None) -> None:
+                       voice: str | None = None, warmup: bool = True) -> None:
         """Move to another conversation with its own persona and voice.
 
         For an app with several characters: a session's system prompt is fixed
@@ -1146,6 +1146,8 @@ class GemmaMultimodal:
         and keeps its own conversation when the app comes back to it. ``voice``
         is the character's voice in the loaded voice module; left out, the
         voice stays as it is.
+        ``warmup=False`` switches an Operator chat using the same persona/model;
+        the next real turn restores that session through the existing runtime.
         """
         with self._floor:                 # never under a turn that is on its way
             if voice:
@@ -1153,8 +1155,9 @@ class GemmaMultimodal:
             self.extra_prompt = extra_prompt.strip()
             self._scene = None            # a scene waiting for the other person belonged to the conversation being left
             self.node_llm.switch(session_key)
-            with multimodal_output_scope():
-                self.node_llm.load(None, self._say, system_prompt=self._system_prompt())
+            if warmup:
+                with multimodal_output_scope():
+                    self.node_llm.load(None, self._say, system_prompt=self._system_prompt())
 
     def observe(self, events):
         """Send model/tool activity to the host's event observer before loading."""

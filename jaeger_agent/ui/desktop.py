@@ -73,10 +73,19 @@ def main(argv=None):
                 child.terminate()
                 raise RuntimeError(f"Operator did not start; see {root / 'operator.log'}")
             time.sleep(.15)
+    class ChatNavigation:
+        def open_page(self, page):
+            if page not in PAGES:
+                raise ValueError("Unknown Agent page")
+            window.show()
+            window.evaluate_js("location.hash=" + json.dumps(page))
+        def open_chat(self):
+            quick.show()
+            quick.evaluate_js("document.querySelector('.composer textarea')?.focus()")
     window = webview.create_window("Jaeger Agent", client.url + "/#" + args.page, width=1440, height=960,
-                                   min_size=(680, 500), background_color="#111722", hidden=args.rich_tui)
+                                   min_size=(680, 500), background_color="#111722", hidden=args.rich_tui, js_api=ChatNavigation())
     rich = webview.create_window("Jaeger Agent — Rich TUI", client.url + "/?surface=tui", width=760, height=660, min_size=(400, 320), background_color="#0b0e14", hidden=not args.rich_tui)
-    quick = webview.create_window("Jaeger Agent — Quick Ask", client.url + "/?surface=quick", width=700, height=680, min_size=(390, 420), background_color="#111722", hidden=True)
+    quick = webview.create_window("Jaeger Agent — Chat", client.url + "/?surface=quick", width=840, height=760, min_size=(390, 420), background_color="#111722", hidden=True, js_api=ChatNavigation())
     native = []
     quitting = False
 
