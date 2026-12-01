@@ -1,3 +1,15 @@
+# Jaeger square performances — December 1, 2026
+
+The default visual bundle now includes Jaeger's ten square-layout vector
+performances, adapted from Mochi's preserved rectangle-layout recreations.
+The eyes keep their large shapes and the mouth uses the extra space below them.
+2D, 3D and face-only output share the asset. The animation 0.6 renderer exposes
+named actions, replacement/Stop and live speech priority. The agent loop and
+local Gemma default are unchanged. Mochi stays a separate pack in the library.
+The bundle also carries eight expression presets, including heart and star
+eyes, plus six colour modes. Animation interprets these pack-defined actions
+in all three views, preserving live mouth motion during expression effects.
+
 # Lip sync on the playback clock — December 1, 2026
 
 Version 1.4.0 feeds the operator avatar as an engine audio output immediately

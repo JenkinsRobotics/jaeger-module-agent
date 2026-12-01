@@ -26,16 +26,17 @@ def main():
     target.mkdir(parents=True, exist_ok=True)
     assets = {}
     for rep in reps.values():
-        relative = rep['presentation']['render'].get('asset')
-        if not relative:
+        render = rep['presentation']['render']
+        if not render.get('asset'):
             raise ValueError('The Jaeger head needs its pack-owned rig asset')
-        source_asset = (args.pack / relative).resolve()
-        if args.pack.resolve() not in source_asset.parents:
-            raise ValueError('A rig asset must stay inside its avatar pack')
-        destination = target / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source_asset, destination)
-        assets[relative] = hashlib.sha256(source_asset.read_bytes()).hexdigest()
+        for relative in filter(None, (render.get('asset'), render.get('performance_asset'))):
+            source_asset = (args.pack / relative).resolve()
+            if args.pack.resolve() not in source_asset.parents:
+                raise ValueError('An asset must stay inside its avatar pack')
+            destination = target / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source_asset, destination)
+            assets[relative] = hashlib.sha256(source_asset.read_bytes()).hexdigest()
     data = {"schema": "avatar/v1", "avatar": "jaeger", "name": "Jaeger", "version": pack["version"],
             "description": "Jaeger Agent's default visual bundle, exported from JaegerAvatar.",
             "default_profile": None, "default_representation": "mascot_2d", "profiles": {},
