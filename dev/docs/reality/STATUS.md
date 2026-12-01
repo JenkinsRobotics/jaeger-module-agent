@@ -1,3 +1,29 @@
+# Inline chat and modular desktop chrome — December 1, 2026
+
+Operator chat now uses Nexus Markdown formatting and Copy/Edit/Read actions,
+with model, voice, tool and permission controls in the conversation. Quick Ask
+opens a compact native window sharing that same session. Speech toggles retain
+the loaded voice/model; manual Read bypasses inference and transcript writes.
+The shared macOS styling covers settings, imported pages, composer and popovers,
+with the approved blue tray contrast. Pointer clicks on More controls do not
+leave a keyboard focus outline.
+
+Desktop identity is registry-driven: original ribbon (default), shield,
+Pill-Bot status drawing, and the current avatar's existing video stream.
+Menu icon, application icon and menu layout are independent. No extra renderer
+or agent is launched for an icon. CPU/RAM/swap and available Mac GPU/thermal
+readings are cached and shared; the missing desktop psutil dependency is fixed.
+The native menu attaches after Cocoa's window/delegate setup. HTTP request
+queues accommodate simultaneous main/menu/Quick Ask startup and renderer assets.
+
+Validation: 802 Python tests, 21 UI tests and seven real-server browser flows
+passed. Live local Gemma speech off/on retained the model; Read completed without
+adding conversation turns. Native Quick Ask opened with the saved conversation,
+and CPU/GPU/RAM/swap readings were inspected. Existing MCP deprecation and
+pywhispercpp destructor warnings remain. See `docs/robot_operator.md` for the
+Nexus audit: full import/consolidation is **not** finished. The user is comparing
+the Operator and imported RobotApp before deciding how to consolidate them.
+
 # Jaeger square performances — December 1, 2026
 
 The default visual bundle now includes Jaeger's ten square-layout vector
@@ -33,7 +59,7 @@ The installed desktop window and its pack-based avatar were inspected.
 
 # JaegerAgent development status — December 1, 2026
 
-The JaegerAI v1.0.5 import is implemented in the Nexus operator app (`docs/robot_operator.md`). The subsequent Mochi import is implemented in `docs/mochi_import.md`: shared server/routes, project settings, pages, launcher and microphone input; explicit Device pack options and live swaps; full body-loop tools and observable activity; generic speech-shape presentation through the animation slot.
+The initial JaegerAI v1.0.5 subset is implemented in the Nexus operator app (`docs/robot_operator.md`); the Nexus follow-up audit below in that document records remaining gaps. This is not full JaegerAI feature parity. The subsequent Mochi import is implemented in `docs/mochi_import.md`: shared server/routes, project settings, pages, launcher and microphone input; explicit Device pack options and live swaps; full body-loop tools and observable activity; generic speech-shape presentation through the animation slot.
 
 Verification: 796 Agent Python tests, 19 UI unit tests and all five browser flows pass. Animation 0.4 passes 190 regular tests and the full 112-look catalog rendering test; the optional hardware module passes 17 tests. Mochi's 14 remaining project tests pass. Existing MCP deprecation warnings and a pywhispercpp destructor warning appear after the otherwise successful Agent run.
 

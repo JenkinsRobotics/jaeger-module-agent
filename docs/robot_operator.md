@@ -2,7 +2,8 @@
 
 JaegerAgent owns one primary robot agent, its tools and optional operator UI.
 JaegerAI v1.0.5 (`62e524d15fd41b23af668e2e9b982c768bfa8fe4`) was the
-reference for this update. JaegerAI source and release branches are unchanged.
+initial reference for this update. The follow-up Nexus audit used v1.0.5 at
+`822a3437d4bb908af27959e53a7a5e92ffa0a2b6`. JaegerAI source and release branches are unchanged.
 Implementation started from JaegerAgent `dev` at `da26563`.
 
 ## Run
@@ -55,7 +56,9 @@ without requiring a cloud account. Real cloud credentials are not synthesized.
 ## Implemented surfaces
 
 - Conversation and avatar side by side, a hide/show avatar control, and the
-  Nexus-style composer with model, tool, permission and voice shortcuts.
+  Nexus-style composer with inline model, tool, permission and voice menus.
+  Replies render Markdown, lists, tables and code; Copy, Read and Edit stay
+  inside chat. Edit resends as a new turn and preserves the saved transcript.
 - Expandable activity grouped by request: model rounds, provider-emitted
   reasoning/progress, tool arguments, results, failures and helper events.
   Activity survives reloads and is bounded to 4,000 stored events.
@@ -72,12 +75,47 @@ without requiring a cloud account. Real cloud credentials are not synthesized.
 - Existing Kokoro/Whisper voice pipeline, speaker selection and opt-in live
   microphone capture. Voice/model initialization stays on the service main thread.
 - Desktop Dock/menu integration, classic menu and Nexus control center; original
-  ribbon/shield app designs and ribbon/Pill-Bot menu designs remain selectable.
+  ribbon/shield designs, Pill-Bot status icon and the current avatar remain
+  selectable independently of menu layout. Quick Ask opens a compact window
+  sharing the same conversation, model, tools and speech controls.
   Canonical UI assets and source notes live in `ui/public/identity/` and are
   copied into the Python static bundle by Vite.
 
-The composer shortcuts navigate to working controls. There are no placeholder
-attachment, terminal or hardware emergency-stop buttons.
+Chat controls open in-place popovers. Speaking can be muted/unmuted without
+unloading the model when voice is already loaded. Provider/model or voice-engine
+changes reuse the existing apply/reload path and preserve the composer draft.
+Read uses the existing speech and avatar outputs without a model call, tool
+execution, scene interpretation, or transcript mutation. Advanced controls are
+folded inside compact macOS-style menus. There is no artificial effort setting
+or approval mode unsupported by the Agent runtime.
+
+The shared macOS control treatment in `ui/src/mac-controls.css` applies to
+Operator, imported robot pages, Quick Ask and the tray: system typography,
+rounded controls, blue selections, translucent popovers, switches and clear
+surface contrast. Rich TUI retains its deliberate terminal appearance. The tray
+uses native macOS popover material. More controls shows a keyboard focus ring,
+without leaving a blue outline after a mouse click.
+
+System readings require the declared `operator`/`desktop` extra (`psutil`). The
+menu and device page use a bounded shared sample cache; macOS GPU readings come
+from IOAccelerator and thermal state from Foundation. Unsupported readings stay
+unknown. This Mac's development environment was missing psutil and is repaired.
+
+### Modular desktop identity
+
+`ui/public/identity/icons.json` registers provider IDs, names, supported slots
+(`app`, `menu`) and bundled asset paths. Vite copies it into the shipped Python
+bundle. Add a static asset entry to expose another design in Appearance without
+editing the picker or native menu. The original ribbon remains the default.
+`asset`, `pillbot` and `avatar` providers are allowlisted; selection cannot load
+arbitrary code or remote assets. Settings validate IDs against this catalog.
+
+The avatar provider thumbnails the existing public RGB output at most once a
+second; native chrome refreshes every 2.5 seconds. This works for vector, video,
+bitmap and sprite packs and follows the selected pack. It uses the original
+icon until frames exist, and never creates another renderer/agent. This is a
+lightweight status thumbnail, not a full-rate avatar animation. Identity assets
+and character assets remain in their respective owning folders.
 
 ## Avatar integration
 
@@ -99,8 +137,9 @@ does not copy renderers, edit packs, change persona, or grant tools. The browser
 shows the module's renderer directly; a local frame reader keeps the stream
 active without decoding it again in WebKit. The separate output viewer and
 hardware consumers read that same body's stream. Model activity drives presentation state. When voice is enabled, the
-avatar follows the outgoing PCM amplitude and stops on interruption. This is
-mouth-opening animation, not phoneme/vowel lip sync or hardware motion.
+avatar follows the playback clock with Kokoro timed vowel/closure marks and
+an acoustic fallback. Interruption stops presentation. The same speech poses
+feed vector, sprite and procedural renderers through their existing contracts.
 
 The ongoing JaegerAvatar/Mochi rebuild remains independently owned. Its final
 pack/runtime baseline and physical JP01 deployment still need qualification
@@ -130,6 +169,34 @@ for a robot's hardware interlocks or emergency stop.
 
 The virtual office, prepopulated job roster, autonomous business workforce,
 cloud-first policy, and AI-specific application engine were not imported.
+
+## Remaining Nexus import review
+
+The earlier statement that the entire JaegerAI import was finished was too
+broad. Settings, models, tools, memory, skills, bounded helpers, activity,
+operator chat and desktop controls are implemented; these items remain:
+
+| Reference feature | Current disposition |
+| --- | --- |
+| Pill-Bot stage, face HUD and affect animation | Not yet ported as an optional Avatar pack/Animation adapter. The selectable tray icon is separate from that stage. The approved square Jaeger mascot stays default. |
+| Chat attachments/camera/vision input | Not yet present in Operator chat. |
+| Checkpoints/topic rail, embedded browser, artifact/diff review | Not yet imported. |
+| Continuous voice/VAD/barge-in controls | Agent has its existing speech runtime; the full Nexus UX is not imported. |
+| Mac camera, memory-release, shell/hotkey actions | Partial device/status UI; AI-specific controls are not claimed as implemented. |
+| Loop convergence/oscillation and adaptive budgeting | Needs a separate evidence-based comparison before further changes to the robot loop. |
+
+Two main React trees currently ship: `App.tsx` (the preferred Operator) and
+`robot/RobotApp.tsx` (the body launcher's imported screen). The user requested
+separate comparison windows before choosing what to combine; consolidation has
+not been performed. They are not the two JaegerAI Studio/Nexus implementations.
+Quick Ask and the menu are secondary surfaces of the same Operator, not new
+agent engines. Avatar's pack workshop and the retained Rich TUI are explicitly
+separate tools. Final UI consolidation remains a review decision.
+
+The Nexus review rebuilt the 822a3437 UI and reference Python packages in an
+isolated checkout/environment and launched Nexus on 8798. Studio on 8790 does
+not show the Pill-Bot stage. The AI release checkout and source were not edited.
+The virtual office/roster and autonomous business workforce remain excluded.
 
 ## Verification
 

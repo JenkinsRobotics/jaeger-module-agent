@@ -3,8 +3,9 @@
 Native chrome only. All agent controls use the same loopback operator API.
 """
 import json
-from pathlib import Path
+import math
 import threading
+import webbrowser
 
 import AppKit
 import Foundation
@@ -14,8 +15,7 @@ from PyObjCTools import AppHelper
 
 from .desktop import PAGES
 from .status_icon import draw_pillbot_status_icon
-
-ASSETS = Path(__file__).parent / "static/identity"
+from .identity import choice, asset_path
 
 
 class AgentMenu(AppKit.NSObject):
@@ -32,14 +32,23 @@ class AgentMenu(AppKit.NSObject):
         self.item.button().setAction_("clicked:")
         self.item.button().sendActionOn_(AppKit.NSEventMaskLeftMouseUp | AppKit.NSEventMaskRightMouseUp)
         self.item.button().setToolTip_("Jaeger Agent")
+        self.item.button().setAccessibilityLabel_("Jaeger Agent control center")
         self.menu = AppKit.NSMenu.alloc().init()
         self.menu.setAutoenablesItems_(False)
         config = WebKit.WKWebViewConfiguration.alloc().init()
         config.userContentController().addScriptMessageHandler_name_(self, "jaeger")
         self.web = WebKit.WKWebView.alloc().initWithFrame_configuration_(Foundation.NSMakeRect(0, 0, 370, 570), config)
+        self.web.setAutoresizingMask_(AppKit.NSViewWidthSizable | AppKit.NSViewHeightSizable)
+        self.web.setValue_forKey_(False, "drawsBackground")
         self.web.loadRequest_(Foundation.NSURLRequest.requestWithURL_(Foundation.NSURL.URLWithString_(client.url + "/?surface=menu")))
+        effect = AppKit.NSVisualEffectView.alloc().initWithFrame_(Foundation.NSMakeRect(0, 0, 370, 570))
+        effect.setMaterial_(AppKit.NSVisualEffectMaterialPopover)
+        effect.setBlendingMode_(AppKit.NSVisualEffectBlendingModeBehindWindow)
+        effect.setState_(AppKit.NSVisualEffectStateActive)
+        effect.setAutoresizingMask_(AppKit.NSViewWidthSizable | AppKit.NSViewHeightSizable)
+        effect.addSubview_(self.web)
         controller = AppKit.NSViewController.alloc().init()
-        controller.setView_(self.web)
+        controller.setView_(effect)
         self.popover = AppKit.NSPopover.alloc().init()
         self.popover.setContentViewController_(controller)
         self.popover.setContentSize_((370, 570))
@@ -59,6 +68,14 @@ class AgentMenu(AppKit.NSObject):
         threading.Thread(target=lambda: self.window.evaluate_js("location.hash = " + json.dumps(page)), daemon=True).start()
         AppKit.NSApp.activateIgnoringOtherApps_(True)
 
+    @objc.python_method
+    def quick_ask(self):
+        self.popover.performClose_(None)
+        self.quick_window.show()
+        AppKit.NSApp.activateIgnoringOtherApps_(True)
+        threading.Thread(target=lambda: self.quick_window.evaluate_js(
+            "document.querySelector('textarea[aria-label=\"Message the agent\"]')?.focus()"), daemon=True).start()
+
     def applicationShouldHandleReopen_hasVisibleWindows_(self, sender, visible):
         self.show()
         return True
@@ -76,10 +93,34 @@ class AgentMenu(AppKit.NSObject):
     def userContentController_didReceiveScriptMessage_(self, controller, message):
         # Only our loopback document may ask chrome to navigate. No arbitrary native calls.
         origin = message.frameInfo().securityOrigin()
-        if str(origin.host()) not in {"127.0.0.1", "localhost"} or int(origin.port()) != int(self.client.url.rsplit(":", 1)[1]):
+        if (not message.frameInfo().isMainFrame() or str(origin.protocol()) != "http"
+                or str(origin.host()) not in {"127.0.0.1", "localhost"}
+                or int(origin.port()) != int(self.client.url.rsplit(":", 1)[1])):
             return
         body = message.body()
         if hasattr(body, "get"):
+            if body.get("type") == "resize":
+                try:
+                    height = float(body.get("height", 570))
+                    if math.isfinite(height):
+                        self.popover.setContentSize_((370, max(320, min(height, 700))))
+                except (TypeError, ValueError):
+                    pass
+                return
+            action = body.get("action")
+            if action == "hide":
+                self.window.hide()
+            elif action == "browser":
+                webbrowser.open(self.client.url)
+            elif action == "quit":
+                self.quit_app()
+            elif action == "refresh":
+                self.refresh_(None)
+                self.web.reload()
+            elif action == "quick_ask":
+                self.quick_ask()
+            if action:
+                return
             page = str(body.get("page", ""))
             if page == "rich-tui":
                 self.popover.performClose_(None)
@@ -108,7 +149,7 @@ class AgentMenu(AppKit.NSObject):
             item.setEnabled_(value is not None)
             self.menu.addItem_(item)
         add("Open Jaeger Agent", "page:chat")
-        add("Quick Ask…", "page:chat")
+        add("Quick Ask…", "quick_ask")
         add("Rich TUI", "rich-tui")
         self.menu.addItem_(AppKit.NSMenuItem.separatorItem())
         add(f"Agent: {self.state.get('status', 'offline')} · {self.state.get('queued', 0)} queued")
@@ -131,6 +172,8 @@ class AgentMenu(AppKit.NSObject):
         elif action == "rich-tui":
             self.rich_window.show()
             AppKit.NSApp.activateIgnoringOtherApps_(True)
+        elif action == "quick_ask":
+            self.quick_ask()
         elif action == "quit":
             self.quit_app()
         elif action in {"start", "stop"}:
@@ -158,33 +201,50 @@ class AgentMenu(AppKit.NSObject):
                 settings = self.client.request("/api/settings")
                 device = self.client.request("/api/device")
                 tasks = self.client.request("/api/tasks")
-                AppHelper.callAfter(self.update, state, settings["appearance"], device, tasks)
+                appearance = settings["appearance"]
+                images = {}
+                for slot in ("app", "menu"):
+                    if choice(appearance[slot + "_icon"], slot)["provider"] == "avatar":
+                        try:
+                            images[slot] = self.client.icon(slot)
+                        except OSError:
+                            pass  # Keep the static fallback while the service reconnects.
+                AppHelper.callAfter(self.update, state, appearance, device, tasks, images)
             except Exception:
                 AppHelper.callAfter(self.update, {"status": "offline"}, self.appearance, {}, [])
         threading.Thread(target=poll, daemon=True).start()
 
     @objc.python_method
-    def update(self, state, appearance, device, tasks):
+    def update(self, state, appearance, device, tasks, images=None):
         self.polling = False
         self.state, self.device, self.tasks = state, device, tasks
-        if appearance != self.appearance:
-            icon = AppKit.NSImage.alloc().initWithContentsOfFile_(str(ASSETS / (appearance.get("app_icon", "legacy") + "-app.png")))
+        images = images or {}
+        status = state.get("status", "offline")
+        def render(slot):
+            key = appearance.get(slot + "_icon", "legacy")
+            provider = choice(key, slot)["provider"]
+            if provider == "pillbot":
+                return draw_pillbot_status_icon({"working": "thinking", "starting": "thinking", "stopped": "paused", "error": "alert"}.get(status, status if status == "ready" else "offline"))
+            data = images.get(slot)
+            icon = AppKit.NSImage.alloc().initWithData_(Foundation.NSData.dataWithBytes_length_(data, len(data))) if data else None
+            return icon or AppKit.NSImage.alloc().initWithContentsOfFile_(str(asset_path(key, slot, status)))
+        if appearance != self.appearance or "app" in images:
+            icon = render("app")
             if icon:
                 AppKit.NSApp.setApplicationIconImage_(icon)
         self.appearance = appearance
-        status = state.get("status", "offline")
-        if appearance.get("menu_icon") == "pillbot":
-            icon = draw_pillbot_status_icon({"working": "thinking", "starting": "thinking", "stopped": "paused", "error": "alert"}.get(status, status if status == "ready" else "offline"))
-        else:
-            name = "legacy-menu.png" if status in {"ready", "working", "starting"} else "legacy-menu-off.png"
-            icon = AppKit.NSImage.alloc().initWithContentsOfFile_(str(ASSETS / name))
-            icon.setSize_((18, 18))
+        icon = render("menu")
+        icon.setSize_((18, 18))
         self.item.button().setImage_(icon)
-        self.item.button().setTitle_(" ·" if status == "working" else "")
-        self.item.button().setToolTip_(f"Jaeger Agent · {status}")
+        cpu = device.get("cpu_percent")
+        cpu_label = f" {cpu:.0f}%" if isinstance(cpu, (int, float)) and math.isfinite(cpu) else ""
+        self.item.button().setTitle_(cpu_label)
+        self.item.button().setFont_(AppKit.NSFont.monospacedDigitSystemFontOfSize_weight_(11, AppKit.NSFontWeightMedium))
+        self.item.button().setToolTip_(f"Jaeger Agent · {status}" + (f" · CPU{cpu_label}" if cpu_label else ""))
 
 
-def install(window, client, quit_app, rich_window):
+def install(window, client, quit_app, rich_window, quick_window):
     menu = AgentMenu.alloc().initWithWindow_client_quit_(window, client, quit_app)
     menu.rich_window = rich_window
+    menu.quick_window = quick_window
     return menu

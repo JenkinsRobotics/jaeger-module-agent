@@ -53,11 +53,12 @@ def main():
                         'unset __PYVENV_LAUNCHER__\n' +
                         f'exec {shlex.quote(str(executable))} {shlex.quote(str(boot))} "$@"\n')
     launcher.chmod(0o755)
+    from jaeger_agent import __version__
     info.write_bytes(plistlib.dumps({
         "CFBundleName": "Jaeger Agent", "CFBundleDisplayName": "Jaeger Agent",
         "CFBundleExecutable": "JaegerAgent", "CFBundleIdentifier": identity,
         "CFBundleIconFile": "AppIcon", "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "1.3.0", "CFBundleVersion": "1",
+        "CFBundleShortVersionString": __version__, "CFBundleVersion": "1",
         "LSMinimumSystemVersion": "12.0", "NSHighResolutionCapable": True,
         "NSMicrophoneUsageDescription": "Jaeger Agent uses the microphone when you enable robot hearing.",
         "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},

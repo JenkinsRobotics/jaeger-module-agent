@@ -1202,6 +1202,19 @@ class GemmaMultimodal:
         with self._floor:
             yield from self.node_tts.synth(text, **({"voice": voice} if voice else {}))
 
+    def read_aloud(self, text: str) -> None:
+        """Replay plain text through the existing voice and avatar outputs.
+
+        No model call, scene parsing, tools or conversation mutation.
+        """
+        with self._turn(), self._respond_lock:
+            self._force_listen_evt.clear()
+            self._emit("state", "speaking")
+            try:
+                self._speak(text)
+            finally:
+                self._emit("state", "listening")
+
     def perform(self, script, fit=None) -> None:
         """Perform a scene (:mod:`.scene`): its lines in the agent's own voice,
         no model, each with its moves on it as cues (``audio`` events whose

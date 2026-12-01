@@ -43,9 +43,15 @@ export function Avatar({
   const [setup, setSetup] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    api<Snapshot>("/api/avatar")
-      .then(setView)
-      .catch((e) => setError(String(e)));
+    let active = true;
+    let retry: ReturnType<typeof setTimeout>;
+    const load = () => api<Snapshot>("/api/avatar")
+      .then(next => { if (active) {setView(next);setError("");} })
+      .catch(e => {
+        if (active) {setError(String(e));retry=setTimeout(load,2500);}
+      });
+    void load();
+    return () => {active=false;clearTimeout(retry);};
   }, [
     settings.pack,
     settings.representation,

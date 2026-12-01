@@ -1,9 +1,10 @@
+import "./app.css";
 import { RobotApp } from "./robot/RobotApp";
 import { RichTUI } from "./RichTUI";
 import { createRoot } from "react-dom/client";
 import { Menu } from "./Menu";
 import { App } from "./App";
-import "./app.css";
+import "./mac-controls.css";
 
 async function boot() {
 const cfg: { runtime?: string } = await fetch('/ui/config').then(r => r.ok ? r.json() : {}).catch(() => ({}));
@@ -12,6 +13,8 @@ createRoot(document.getElementById("root")!).render(
     <RichTUI />
   ) : new URLSearchParams(location.search).get("surface") === "menu" ? (
     <Menu />
+  ) : new URLSearchParams(location.search).get("surface") === "quick" ? (
+    <App compact />
   ) : cfg.runtime === "body" ? <RobotApp /> : (
     <App />
   ),

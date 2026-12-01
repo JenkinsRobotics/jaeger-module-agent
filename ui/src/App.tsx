@@ -1,3 +1,4 @@
+import {IdentityPicker} from "./Identity";
 import {
   useCallback,
   useId,
@@ -15,8 +16,12 @@ import { PAGES } from "./robot/pages/registry";
 import "./robot/app.css";
 import { Avatar, type AvatarSettings } from "./Avatar";
 import { Icon } from "./app-shell/AppShell";
+import { ChatControls, type ChatMenu } from "./ChatControls";
+import { ReplyMarkdown } from "./ReplyMarkdown";
+import { MessageActions } from "./MessageActions";
+import "./chat.css";
 
-type AgentSettings = {
+export type AgentSettings = {
   provider: string;
   model: string;
   model_path: string;
@@ -48,12 +53,13 @@ type Connection = {
   connected?: boolean;
   error?: string;
 };
-type Settings = {
+export type Settings = {
   robot_name: string;
   robot_profile: string;
   agent: AgentSettings;
   voice: {
     enabled: boolean;
+    speak_replies: boolean;
     microphone_enabled: boolean;
     voice: string;
     hearing: string;
@@ -62,13 +68,13 @@ type Settings = {
   };
   avatar: AvatarSettings;
   appearance: {
-    app_icon: "legacy" | "shield";
-    menu_icon: "legacy" | "pillbot";
+    app_icon: string;
+    menu_icon: string;
     menu_style: "classic" | "control_center";
   };
   integrations: Connection[];
 };
-type State = {
+export type State = {
   ready: boolean;
   status: string;
   error?: string;
@@ -90,7 +96,7 @@ type Turn = {
   outcome: string;
   error?: string;
 };
-type Tool = {
+export type Tool = {
   name: string;
   description: string;
   category: string;
@@ -131,7 +137,7 @@ type Device = {
     outputs: number;
   }[];
 };
-type Model = { id: string; path?: string; source: string };
+export type Model = { id: string; path?: string; source: string };
 type CatalogTool = { name: string; description: string; schema: unknown };
 
 export async function api<T>(path: string, body?: unknown): Promise<T> {
@@ -258,11 +264,12 @@ function Badge({
   return <span className={`badge ${tone}`}>{children}</span>;
 }
 
-export function App() {
+export function App({ compact = false }: { compact?: boolean }) {
   const [page, setPage] = useState(() =>
-    location.hash.slice(1) in TITLES ? location.hash.slice(1) : "chat",
+    !compact && location.hash.slice(1) in TITLES ? location.hash.slice(1) : "chat",
   );
   useEffect(() => {
+    if (compact) return;
     const change = () =>
       setPage(
         location.hash.slice(1) in TITLES ? location.hash.slice(1) : "chat",
@@ -288,9 +295,11 @@ export function App() {
   } | null>(null);
   const [feed, setFeed] = useState<ActivityEvent[]>([]);
   const [avatarVisible, setAvatarVisible] = useState(
-    () => localStorage.getItem("agent-avatar-visible") !== "0",
+    () => !compact && localStorage.getItem("agent-avatar-visible") !== "0",
   );
   const [draft, setDraft] = useState("");
+  const [chatMenu, setChatMenu] = useState<ChatMenu>("");
+  const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -330,13 +339,17 @@ export function App() {
     setHistory(h);
   }, []);
   useEffect(() => {
-    api<ActivityEvent[]>("/api/activity")
-      .then(setFeed)
-      .catch(() => {});
-    api<Settings>("/api/settings")
-      .then(setSettings)
-      .catch((e) => setError(e.message));
-    refresh().catch((e) => setError(e.message));
+    let active = true;
+    let retry: ReturnType<typeof setTimeout>;
+    const load = () => Promise.all([
+      api<ActivityEvent[]>("/api/activity"), api<Settings>("/api/settings"),
+      api<State>("/api/state"), api<Turn[]>("/api/history"),
+    ]).then(([feed, settings, state, history]) => {
+      if (active) {setFeed(feed);setSettings(settings);setState(state);setHistory(history);}
+    }).catch(() => {
+      if (active) {setState(s=>({...s,status:"offline",ready:false}));retry=setTimeout(load,2500);}
+    });
+    void load();
     const timer = window.setInterval(
       () =>
         api<State>("/api/state")
@@ -350,8 +363,7 @@ export function App() {
     es.onmessage = (message) => {
       const e = JSON.parse(message.data);
       if (e.event === "resync") {
-        void api<ActivityEvent[]>("/api/activity").then(setFeed);
-        void refresh().catch((err) => setError(err.message));
+        void load();
         return;
       }
       if (e.event === "user")
@@ -361,6 +373,7 @@ export function App() {
       if (e.event === "assistant")
         setPending((p) => (p ? { ...p, answer: e.text } : p));
       if (e.event === "error") setError(e.text);
+      if (e.event === "settings" || e.event === "appearance") void api<Settings>("/api/settings").then(setSettings).catch(()=>{});
       if (e.event === "done") {
         void refresh()
           .then(() =>
@@ -386,6 +399,8 @@ export function App() {
         setFeed((f) => [...f, e].slice(-500));
     };
     return () => {
+      active = false;
+      clearTimeout(retry);
       window.clearInterval(timer);
       es.close();
     };
@@ -475,8 +490,10 @@ export function App() {
     value.toLowerCase().includes(filter.toLowerCase());
   const send = () =>
     act(async () => {
+      if (!draft.trim() || !["ready", "working"].includes(state.status)) return;
       await api("/api/chat", { text: draft });
       setDraft("");
+      setEditing(false);
       await refresh();
     });
   let content: ReactNode = null;
@@ -494,7 +511,7 @@ export function App() {
         )}
         <section className="card conversation">
           <div className="conversation-actions">
-            <button
+            {!compact && <button
               onClick={() => {
                 setAvatarVisible(!avatarVisible);
                 localStorage.setItem(
@@ -504,7 +521,7 @@ export function App() {
               }}
             >
               {avatarVisible ? "Hide avatar" : "Show avatar"}
-            </button>
+            </button>}
             <Badge tone={state.ready ? "ok" : ""}>{state.status}</Badge>
             <span className="dim">{state.model || "No model selected"}</span>
             <button
@@ -524,18 +541,19 @@ export function App() {
                 <div className="hero-mark">{MARK}</div>
                 <h2>Your robot’s primary agent</h2>
                 <p>
-                  Choose a model to begin. Configure its capabilities from the
-                  sidebar.
+                  Type a message, or choose a model and voice below.
                 </p>
-                <button onClick={() => setPage("models")}>Choose model</button>
+                <button onClick={() => setChatMenu("models")}>Choose model</button>
               </div>
             )}
             {history.map((t) => (
               <div key={t.id} className="exchange">
                 <div className="msg user">{t.user}</div>
+                <div className="user-actions"><MessageActions text={t.user} onEdit={() => { setDraft(t.user); setEditing(true); document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus(); }} /></div>
                 <div className="msg assistant">
-                  {t.answer || t.error || "Turn ended without a spoken reply."}
+                  <ReplyMarkdown text={t.answer || t.error || "Turn ended without a spoken reply."} streaming={false} />
                   {t.outcome !== "completed" && <small>{t.outcome}</small>}
+                  <MessageActions text={t.answer || t.error || ""} onRead={state.voice && t.answer ? () => api("/api/read", {text:t.answer}) : undefined} />
                 </div>
               </div>
             ))}
@@ -543,7 +561,7 @@ export function App() {
               <div className="exchange">
                 <div className="msg user">{pending.user}</div>
                 <div className="msg assistant">
-                  {pending.answer || "Thinking…"}
+                  <ReplyMarkdown text={pending.answer || "Thinking…"} streaming />
                 </div>
               </div>
             )}
@@ -556,6 +574,7 @@ export function App() {
               void send();
             }}
           >
+            {editing && <div className="chat-edit-note">Editing a previous message · sends as a new turn<button type="button" onClick={() => {setEditing(false);setDraft("");}}>Cancel</button></div>}
             <textarea
               rows={2}
               aria-label="Message the agent"
@@ -563,41 +582,15 @@ export function App() {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   void send();
                 }
               }}
             />
             <div className="composer-footer">
-              <button
-                type="button"
-                className="composer-icon"
-                title="Tools and integrations"
-                aria-label="Tools and integrations"
-                onClick={() => setPage("tools")}
-              >
-                ＋
-              </button>
-              <button
-                type="button"
-                className="composer-icon"
-                title="Agent permissions"
-                aria-label="Agent permissions"
-                onClick={() => setPage("settings")}
-              >
-                <Icon name="shield" />
-              </button>
-              <button
-                type="button"
-                className="composer-model"
-                onClick={() => setPage("models")}
-              >
-                {state.model || "Choose local model"} ·{" "}
-                {state.provider === "llama_cpp" || state.provider === "mlx"
-                  ? "Local"
-                  : state.provider}
-              </button>
+              {settings && <ChatControls settings={settings} state={state} menu={chatMenu} onMenu={setChatMenu}
+                onSaved={(next, current) => {setSettings(next);setState(current);}} />}
               {state.status === "working" && (
                 <button
                   type="button"
@@ -623,7 +616,7 @@ export function App() {
                   className="composer-send"
                   aria-label="Voice settings"
                   title="Voice and microphone settings"
-                  onClick={() => setPage("voice")}
+                  onClick={() => setChatMenu("voice")}
                 >
                   <Icon name="mic" />
                 </button>
@@ -631,7 +624,7 @@ export function App() {
             </div>
           </form>
         </section>
-        <Activity events={feed} />
+        {!compact && <Activity events={feed} />}
       </div>
     );
   if (page === "models" && settings) {
@@ -1416,28 +1409,9 @@ export function App() {
         <div className="card-grid">
           <Card title="App icon">
             <p>
-              Both existing Jaeger designs are included. Choose the Dock and
-              sidebar icon.
+              Choose the Dock and sidebar icon. Both original designs and the current avatar are available.
             </p>
-            <div className="identity-choices">
-              {(["legacy", "shield"] as const).map((icon) => (
-                <button
-                  key={icon}
-                  aria-pressed={settings.appearance.app_icon === icon}
-                  onClick={() =>
-                    setSettings({
-                      ...settings,
-                      appearance: { ...settings.appearance, app_icon: icon },
-                    })
-                  }
-                >
-                  <img src={`/identity/${icon}-app.png`} alt="" />
-                  <span>
-                    {icon === "legacy" ? "Original ribbon" : "Jaeger shield"}
-                  </span>
-                </button>
-              ))}
-            </div>
+            <IdentityPicker slot="app" value={settings.appearance.app_icon} onChange={app_icon=>setSettings({...settings,appearance:{...settings.appearance,app_icon}})}/>
             <div className="original-mark">
               {MARK}
               <span>Previous Agent web mark, preserved for comparison.</span>
@@ -1445,21 +1419,7 @@ export function App() {
           </Card>
           <Card title="Menu bar">
             <Field label="Menu icon">
-              <select
-                value={settings.appearance.menu_icon}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    appearance: {
-                      ...settings.appearance,
-                      menu_icon: e.target.value as "legacy" | "pillbot",
-                    },
-                  })
-                }
-              >
-                <option value="legacy">Original ribbon</option>
-                <option value="pillbot">Nexus Pill-Bot</option>
-              </select>
+              <IdentityPicker slot="menu" value={settings.appearance.menu_icon} onChange={menu_icon=>setSettings({...settings,appearance:{...settings.appearance,menu_icon}})}/>
             </Field>
             <Field label="Left-click menu">
               <select
@@ -1480,7 +1440,7 @@ export function App() {
               </select>
             </Field>
             <p>
-              Right-click always opens the classic menu. Quick Ask, task status,
+              The icon and menu layout are independent. Current avatar uses the same video output as your selected pack, with the original icon while it loads. Right-click always opens the classic menu. Quick Ask, task status,
               model, device and Stop use this robot’s primary agent.
             </p>
             <p>
@@ -1511,13 +1471,19 @@ export function App() {
     );
   const extra = PAGES.find(p => p.id === page);
   if (extra) content = <div className="robot-ui"><extra.Page go={setPage} /></div>;
+  if (compact) return <div className="operator-page quick-chat">
+    <header className="quick-heading"><strong>Jaeger Agent · Quick Ask</strong><Badge>{state.status}</Badge>
+      {state.status === "stopped" && <button onClick={() => act(() => api("/api/start", {}))}>Start agent</button>}</header>
+    {(error || state.error) && <div className="banner error" role="alert">{error || state.error}</div>}
+    <div className="page-body chat-body">{content}</div>
+  </div>;
   return (
     <AppShell
       id="jaeger-agent"
       brand={{
         name: "Jaeger",
         suffix: "Agent",
-        mark: `/identity/${settings?.appearance.app_icon || "legacy"}-app.png`,
+        mark: `/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}`,
       }}
       sections={[
         {
@@ -1559,7 +1525,7 @@ export function App() {
       profile={{
         name: state.robot_name,
         detail: state.model || "Configure a model",
-        avatar: `/identity/${settings?.appearance.app_icon || "legacy"}-app.png`,
+        avatar: `/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}`,
         connection: state.ready ? "connected" : "waiting",
       }}
       status={{

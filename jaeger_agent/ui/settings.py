@@ -4,7 +4,7 @@ import os
 import tempfile
 from pathlib import Path
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from ..core.config import AgentConfig
 from ..core.integrations import Integration
 
@@ -12,6 +12,7 @@ from ..core.integrations import Integration
 class VoiceSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     enabled: bool = False
+    speak_replies: bool = True
     microphone_enabled: bool = False
     voice: str = "af_heart"
     hearing: str = "base.en"
@@ -41,9 +42,16 @@ class AvatarSettings(BaseModel):
 
 class Appearance(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    app_icon: Literal["legacy", "shield"] = "legacy"
-    menu_icon: Literal["legacy", "pillbot"] = "legacy"
+    app_icon: str = "legacy"
+    menu_icon: str = "legacy"
     menu_style: Literal["classic", "control_center"] = "control_center"
+
+    @field_validator("app_icon", "menu_icon")
+    @classmethod
+    def registered_icon(cls, value, info):
+        from .identity import choice
+        choice(value, info.field_name.removesuffix("_icon"))
+        return value
 
 
 class Settings(BaseModel):

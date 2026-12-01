@@ -17,6 +17,9 @@ class AvatarView:
         self.preview = None
         self.url = self.renderer_url = self.error = ""
         self.lock = threading.RLock()
+        self.latest_frame = None
+        self.thumbnail_at = 0.0
+        self.thumbnail_png = None
 
     def configure(self, settings):
         with self.lock:
@@ -28,6 +31,7 @@ class AvatarView:
             self.body = None
             self.url = self.renderer_url = self.error = ""
             self.settings = settings
+            self.latest_frame = self.thumbnail_png = None
 
     def catalog(self):
         if not self.settings.library_dir:
@@ -68,14 +72,17 @@ class AvatarView:
                     if self.renderer_url:
                         self.renderer_url += "&" + urlencode({"accent": self.settings.accent, "preview": "1"})
                     self.url = self.body.viewer
-                    if self.body.live and hasattr(self.body, "frames"):
+                    if hasattr(self.body, "frames"):
                         # A local reader enables the engine's render loop. The
                         # desktop shows its renderer directly: no second RGB
                         # fetch/decoding loop in WebKit's UI process.
                         body = self.body
                         def read_preview():
-                            for _ in body.frames():
-                                pass
+                            for frame in body.frames():
+                                # Atomic reference swap; do not block renderer shutdown
+                                # on the configuration lock held by configure().
+                                if self.body is body:
+                                    self.latest_frame = frame
                         self.preview = threading.Thread(target=read_preview, daemon=True, name="avatar-preview")
                         self.preview.start()
                 except (ImportError, TypeError) as exc:
@@ -97,6 +104,28 @@ class AvatarView:
             if self.body:
                 return self.body.control(op, value, ttl_ms)
             return {"ok": False, "error": "No avatar attached"}
+
+    def thumbnail(self):
+        """Small current frame for desktop identity, or None before rendering.
+
+        Uses the same video channel for vector, sprite, bitmap and video packs.
+        No new body, permission or inference runtime is created by an icon.
+        """
+        with self.lock:
+            frame = self.latest_frame
+            if not frame:
+                return None
+            if self.thumbnail_png and time.monotonic() - self.thumbnail_at < 1:
+                return self.thumbnail_png
+            from io import BytesIO
+            from PIL import Image
+            width, height, _, rgb = frame
+            picture = Image.frombytes("RGB", (width, height), bytes(rgb))
+            picture.thumbnail((128, 128), Image.Resampling.LANCZOS)
+            output = BytesIO()
+            picture.save(output, "PNG")
+            self.thumbnail_png, self.thumbnail_at = output.getvalue(), time.monotonic()
+            return self.thumbnail_png
 
     def event(self, event, text):
         if event in {"user", "thinking", "model_step"}:
@@ -140,3 +169,4 @@ class AvatarView:
             if self.body:
                 self.body.close()
                 self.body = None
+            self.latest_frame = self.thumbnail_png = None

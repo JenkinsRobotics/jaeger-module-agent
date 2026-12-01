@@ -25,6 +25,12 @@ STATIC = Path(__file__).parent / "static"
 MAX_BODY = 256_000
 
 
+class OperatorHTTPServer(ThreadingHTTPServer):
+    # Main, menu and Quick Ask load together and keep SSE connections open.
+    # The default five pending sockets can reset their initial request burst.
+    request_queue_size = 128
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -108,6 +114,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, self.app.snapshot())
                 if path == "/api/settings":
                     return self.reply(200, self.app.settings.model_dump())
+                if path == "/api/identity":
+                    from .identity import catalog
+                    return self.reply(200, list(catalog().values()))
+                if path in {"/api/identity/app.png", "/api/identity/menu.png"}:
+                    from .identity import image
+                    return self.reply(200, image(self.app, Path(path).stem), "image/png")
                 if path == "/api/avatar":
                     return self.reply(200, self.app.avatar.snapshot())
                 if path == "/api/activity":
@@ -190,6 +202,10 @@ class Handler(BaseHTTPRequestHandler):
                 value = self.app.reset()
             elif path == "/api/settings":
                 value = self.app.apply(data)
+            elif path == "/api/chat/settings":
+                value = self.app.configure_chat(data)
+            elif path == "/api/read":
+                value = self.app.read_aloud(data.get("text"))
             elif path == "/api/avatar/settings":
                 value = self.app.configure_avatar(data)
             elif path == "/api/appearance":
@@ -230,7 +246,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def create_server(operator, port=8791, *, screen=None):
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = OperatorHTTPServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
     server.operator = operator
     if screen is None and operator is not None:

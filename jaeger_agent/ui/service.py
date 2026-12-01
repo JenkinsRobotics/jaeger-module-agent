@@ -141,6 +141,42 @@ class Operator:
                 self.robot_screen.sync_avatar(settings)
         return self.avatar.snapshot()
 
+    def configure_chat(self, values):
+        """Apply composer edits to current settings, preserving unrelated pages.
+
+        Muting automatic replies is a presentation change: retain the primary
+        model, conversation and loaded voice. Other runtime edits use apply().
+        """
+        if not values or set(values) - {"agent", "voice"}:
+            raise ValueError("Expected agent or voice settings")
+        with self.lock:
+            self._idle()
+            data = self.settings.model_dump()
+            for section, patch in values.items():
+                if not isinstance(patch, dict):
+                    raise ValueError("Expected a settings object")
+                data[section].update(patch)
+            if values.get("voice", {}).get("speak_replies") is True:
+                data["voice"]["enabled"] = True
+            settings = config.Settings.model_validate(data)
+            hot = (set(values) == {"voice"} and set(values["voice"]) == {"speak_replies"}
+                   and (self.engine is not None or not settings.voice.speak_replies))
+            if hot:
+                config.save(self.settings_path, settings)
+                self.settings = settings
+                if self.engine:
+                    self.engine.config = self.engine.config.model_copy(update={
+                        "output_mode": "speech" if settings.voice.speak_replies else "text"})
+        if not hot:
+            self.apply(settings.model_dump())
+        self.emit("settings")
+        return {"settings": self.settings.model_dump(), "state": self.snapshot(), "restarted": not hot}
+
+    def read_aloud(self, text):
+        if self.engine is None:
+            raise BusyError("Enable speaking in chat before reading a reply")
+        return self.submit(text, kind="read")
+
     def appearance(self, values):
         appearance = config.Appearance.model_validate(values)
         with self.lock:
@@ -262,11 +298,12 @@ class Operator:
                         self.emit("done")
                         self.current_request = ""
                 self.emit(e.kind, e.text, e.data)
+            mode = "speech" if v.speak_replies else "text"
             self.engine = GemmaMultimodal(runtime=self.runtime, on_event=event,
-                config=MultimodalConfig(output_mode="speech", wake_required=False,
+                config=MultimodalConfig(output_mode=mode, wake_required=False,
                     session_key=self.session, stt_model=v.hearing, kokoro_voice=v.voice,
                     input_device=v.input_device, output_device=v.output_device),
-                output_mode="speech", outputs=[Speaker(v.output_device), self.avatar])
+                output_mode=mode, outputs=[Speaker(v.output_device), self.avatar])
             self.engine.load()
             if v.microphone_enabled:
                 self._open_microphone(v.input_device)
@@ -289,6 +326,12 @@ class Operator:
                     self._start_runtime()
                 elif cancel.is_set():
                     self.store.task(rid, "operator", text, "interrupted", "Cancelled before execution")
+                elif kind == "read":
+                    self.status = "working"
+                    self.store.task(rid, "operator", text, "running")
+                    with turn_cancellation(cancel):
+                        self.engine.read_aloud(text)
+                    self.store.task(rid, "operator", text, "interrupted" if cancel.is_set() else "completed")
                 else:
                     self.status = "working"
                     self.store.task(rid, "operator", text, "running")
@@ -330,7 +373,7 @@ class Operator:
             finally:
                 with self.lock:
                     self.requests.pop(rid, None)
-                    if kind in {"turn", "scene"} and self.runtime:
+                    if kind in {"turn", "scene", "read"} and self.runtime:
                         self.status = "working" if self.requests else "ready"
                 self.emit("done", data={"request_id": rid})
                 self.current_request = ""
@@ -455,12 +498,8 @@ class Operator:
         result = {"hostname": platform.node(), "platform": platform.platform(), "machine": platform.machine(),
                   "disk_free_gb": round(shutil.disk_usage(self.root).free / 1024**3, 1), "modules": modules,
                   "capabilities": self.device_source(), "state_dir": str(self.root), "audio_devices": []}
-        try:
-            import psutil
-            ram = psutil.virtual_memory()
-            result.update(cpu_percent=psutil.cpu_percent(), ram_percent=ram.percent, ram_total_gb=round(ram.total/1024**3, 1))
-        except ImportError:
-            pass
+        from .telemetry import sample
+        result.update(sample())
         try:
             import sounddevice
             result["audio_devices"] = [{"id": i, "name": d["name"], "inputs": d["max_input_channels"],

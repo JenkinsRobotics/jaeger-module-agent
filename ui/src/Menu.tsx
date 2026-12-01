@@ -1,138 +1,67 @@
-import { useEffect, useState } from "react";
+// Nexus control-center layout using the existing Agent service and theme.
+import { useEffect, useRef, useState } from "react";
 import { api } from "./App";
-
-function openPage(page: string) {
-  const native = (
-    window as unknown as {
-      webkit?: {
-        messageHandlers?: {
-          jaeger?: { postMessage: (value: unknown) => void };
-        };
-      };
-    }
-  ).webkit?.messageHandlers?.jaeger;
-  if (native) native.postMessage({ page });
-  else
-    window.open(
-      page === "rich-tui" ? "/?surface=tui" : `/#${page}`,
-      "jaeger-agent",
-    );
+import "./menu.css";
+function bridge() {
+  return (window as unknown as {webkit?:{messageHandlers?:{jaeger?:{postMessage:(v:unknown)=>void}}}}).webkit?.messageHandlers?.jaeger;
 }
-
+function openPage(page:string) {
+  if (bridge()) bridge()!.postMessage({page});
+  else window.open(page === "rich-tui" ? "/?surface=tui" : `/#${page}`, "jaeger-agent");
+}
+type State={status:string;model:string;provider?:string;queued:number;robot_name:string;ready:boolean};
+type Device={cpu_percent?:number;gpu_percent?:number;ram_percent?:number;ram_used_gb?:number;ram_total_gb?:number;swap_used_gb?:number;hostname?:string;pressure?:string;thermal?:string;telemetry_error?:string;modules?:{name:string;version:string|null}[]};
+type Task={id:string;task:string;status:string};
+type Settings={appearance:{app_icon:string};voice:{enabled:boolean;speak_replies?:boolean;microphone_enabled:boolean}};
+function Metric({name,value}:{name:string;value?:number}) {
+  const known=typeof value==='number' && Number.isFinite(value);
+  const percentage=known?Math.max(0,Math.min(100,value)):0;
+  return <div className="control-metric"><div><span>{name}</span><strong>{known?`${Math.round(value)}%`:'—'}</strong></div><div className="control-bar" aria-hidden="true"><i className={percentage>=90?'critical':percentage>=75?'warm':''} style={{width:`${percentage}%`}}/></div></div>;
+}
 export function Menu() {
-  const [state, setState] = useState({
-    status: "connecting",
-    model: "",
-    queued: 0,
-    robot_name: "Jaeger",
-    ready: false,
-  });
-  const [device, setDevice] = useState<{
-    cpu_percent?: number;
-    ram_percent?: number;
-  }>({});
-  const [tasks, setTasks] = useState<
-    { id: string; task: string; status: string }[]
-  >([]);
-  const [draft, setDraft] = useState("");
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const refresh = () => {
-      Promise.all([
-        api<typeof state>("/api/state"),
-        api<typeof device>("/api/device"),
-        api<typeof tasks>("/api/tasks"),
-      ])
-        .then(([s, d, t]) => {
-          setState(s);
-          setDevice(d);
-          setTasks(t.slice(0, 3));
-        })
-        .catch((e) => setError(String(e)));
+  const [state,setState]=useState<State>({status:'connecting',model:'',queued:0,robot_name:'Jaeger',ready:false});
+  const [device,setDevice]=useState<Device>({}),[tasks,setTasks]=useState<Task[]>([]),[settings,setSettings]=useState<Settings|null>(null);
+  const [error,setError]=useState(''),[connectionError,setConnectionError]=useState(''),[pending,setPending]=useState(false);
+  const root=useRef<HTMLDivElement>(null);
+  const [inputMode,setInputMode]=useState("pointer");
+  useEffect(()=>{
+    let active=true,refreshing=false;
+    const refresh=async()=>{
+      if(refreshing)return; refreshing=true;
+      try {
+        const [s,d,t,c]=await Promise.all([api<State>('/api/state'),api<Device>('/api/device'),api<Task[]>('/api/tasks'),api<Settings>('/api/settings')]);
+        if(active){setState(s);setDevice(d);setTasks(t);setSettings(c);setConnectionError('');}
+      }catch(e){if(active)setConnectionError(String(e));}finally{refreshing=false;}
     };
-    refresh();
-    const timer = setInterval(refresh, 2500);
-    return () => clearInterval(timer);
-  }, []);
-  async function action(path: string, body: unknown = {}) {
-    try {
-      setError("");
-      await api(path, body);
-    } catch (e) {
-      setError(String(e));
-    }
+    void refresh();const timer=setInterval(refresh,2500);
+    return()=>{active=false;clearInterval(timer);};
+  },[]);
+  useEffect(()=>{
+    if(!root.current||!bridge()||typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(()=>{if(root.current)bridge()?.postMessage({type:'resize',height:Math.ceil(root.current.getBoundingClientRect().height)});});
+    observer.observe(root.current);return()=>observer.disconnect();
+  },[]);
+  async function action(path:string,body:unknown={}) {
+    setError('');setPending(true);
+    try{await api(path,body);return true;}catch(e){setError(String(e));return false;}finally{setPending(false);}
   }
-  return (
-    <div className="menu-surface">
-      <header>
-        <img src="/identity/legacy-app.png" alt="" />
-        <div>
-          <strong>Jaeger Agent</strong>
-          <small>
-            {state.robot_name} · {state.status}
-          </small>
-        </div>
-        <button onClick={() => openPage("chat")}>Open</button>
-      </header>
-      <div className="menu-stats">
-        <span>
-          CPU <b>{device.cpu_percent ?? "—"}%</b>
-        </span>
-        <span>
-          RAM <b>{device.ram_percent ?? "—"}%</b>
-        </span>
-        <span>
-          Tasks <b>{state.queued}</b>
-        </span>
-      </div>
-      <p className="menu-model">{state.model || "Choose a model to begin"}</p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void action("/api/chat", { text: draft });
-          setDraft("");
-        }}
-      >
-        <label htmlFor="quick-ask">Quick Ask</label>
-        <textarea
-          id="quick-ask"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Ask your robot…"
-        />
-        <button
-          disabled={
-            !draft.trim() || !["ready", "working"].includes(state.status)
-          }
-        >
-          Send
-        </button>
-      </form>
-      {error && <p role="alert">{error}</p>}
-      <div className="menu-grid">
-        <button onClick={() => openPage("tasks")}>Tasks & helpers</button>
-        <button onClick={() => openPage("device")}>This robot</button>
-        <button onClick={() => openPage("models")}>Models</button>
-        <button onClick={() => openPage("settings")}>Settings</button>
-        <button onClick={() => openPage("rich-tui")}>Rich TUI</button>
-      </div>
-      <div className="menu-tasks">
-        {tasks.map((t) => (
-          <button key={t.id} onClick={() => openPage("tasks")}>
-            <span>{t.task}</span>
-            <small>{t.status}</small>
-          </button>
-        ))}
-      </div>
-      <footer>
-        <button
-          onClick={() => action("/api/start")}
-          disabled={["starting", "working"].includes(state.status)}
-        >
-          Start / reload
-        </button>
-        <button onClick={() => action("/api/stop")}>Stop agent work</button>
-      </footer>
+  const online=!connectionError&&['ready','working'].includes(state.status);
+  const activeTasks=tasks.filter(t=>['queued','running','working'].includes(t.status));
+  const version=device.modules?.find(m=>m.name==='jaeger-agent')?.version;
+  const local=['llama_cpp','mlx'].includes(state.provider||''),native=Boolean(bridge());
+  return <div className="menu-surface" ref={root} data-input={inputMode} onPointerDown={()=>setInputMode("pointer")} onKeyDown={e=>{if(e.key==="Tab"||e.key.startsWith("Arrow"))setInputMode("keyboard");}} aria-label="Jaeger Agent control center">
+    <header className="control-head"><img src={`/api/identity/app.png?icon=${settings?.appearance.app_icon||'legacy'}${settings?.appearance.app_icon==='avatar'?`&frame=${Math.floor(Date.now()/2500)}`:''}`} alt=""/><div><strong>Jaeger Agent <i className={`control-dot ${online?'online':''}`}/></strong><small title={state.model}>{connectionError?'Disconnected':`${local?'Local · ':''}${state.model||state.status}`}</small></div><button className="control-pill" onClick={()=>openPage('chat')}>Open</button></header>
+    <button className="control-ask" onClick={()=>native?bridge()?.postMessage({action:'quick_ask'}):window.open('/?surface=quick','jaeger-quick-ask','width=700,height=680')}><span>Ask Jaeger anything…</span><span aria-hidden="true">↗</span></button>
+    {(error||connectionError)&&<p className="control-error" role="alert">{error||connectionError}</p>}
+    <section className="control-card" aria-label="System usage"><div className="control-card-heading"><span title={device.hostname}>{device.hostname?.split('.')[0]||'This robot'}{device.pressure?` · ${device.pressure}`:''}</span><button onClick={()=>openPage('device')}>Details</button></div><div className="control-metrics"><Metric name="CPU" value={device.cpu_percent}/>{device.gpu_percent!==undefined&&<Metric name="GPU" value={device.gpu_percent}/>}<Metric name="RAM" value={device.ram_percent}/></div><div className="control-meta"><span>{device.ram_used_gb!==undefined?`${device.ram_used_gb} / ${device.ram_total_gb} GB`:(device.telemetry_error||'Reading system usage…')}{device.swap_used_gb!==undefined?` · Swap ${device.swap_used_gb} GB`:''}</span><span>{connectionError?'Offline':state.status}</span></div></section>
+    {activeTasks.length>0&&<section className="control-card" aria-label="Active work"><div className="control-card-heading"><span>Active work · {activeTasks.length}</span><button onClick={()=>openPage('tasks')}>View all</button></div>{activeTasks.slice(0,3).map(t=><button className="control-task" key={t.id} onClick={()=>openPage('tasks')}><span>{t.task}</span><small>{t.status}</small></button>)}</section>}
+    <div className="control-tiles">
+      <button className={settings?.voice.enabled&&settings.voice.speak_replies!==false?'on':''} onClick={()=>openPage('voice')}><strong>Voice <span>{settings?.voice.enabled&&settings.voice.speak_replies!==false?'On':'Off'}</span></strong><small>{settings?.voice.microphone_enabled?'Microphone enabled':'Microphone off'}</small></button>
+      <button className={online?'on':''} onClick={()=>openPage('tasks')}><strong>Primary agent <span>{online?'Online':'Status'}</span></strong><small>{state.queued} queued · {activeTasks.length} active</small></button>
+      <button onClick={()=>openPage('models')}><strong>Models <span>›</span></strong><small>Choose model and provider</small></button>
+      <button onClick={()=>openPage('device')}><strong>This robot <span>›</span></strong><small>Devices, modules and health</small></button>
     </div>
-  );
+    <details className="control-more"><summary>More controls</summary><div className="control-links"><button onClick={()=>openPage('integrations')}>Integrations</button><button onClick={()=>openPage('settings')}>Settings</button><button onClick={()=>openPage('appearance')}>Appearance</button><button onClick={()=>openPage('rich-tui')}>Rich TUI</button><button onClick={()=>native?bridge()?.postMessage({action:'browser'}):openPage('chat')}>Open in browser ↗</button>{native&&<button onClick={()=>bridge()?.postMessage({action:'hide'})}>Hide app window</button>}</div></details>
+    <footer className="control-foot"><span>{version?`v${version}`:'Jaeger Agent'}</span><div><button disabled={pending||['starting','working'].includes(state.status)} onClick={()=>action('/api/start')}>Start / reload</button><button disabled={pending} onClick={()=>action('/api/stop')}>Stop agent work</button>{native&&<button onClick={()=>bridge()?.postMessage({action:'quit'})}>Quit</button>}</div></footer>
+  </div>;
 }

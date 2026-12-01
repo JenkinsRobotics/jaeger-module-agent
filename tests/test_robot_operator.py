@@ -276,6 +276,66 @@ def test_appearance_changes_do_not_restart_active_primary(tmp_path):
         app.close()
 
 
+def test_chat_speech_toggle_keeps_loaded_model_and_rejects_busy_changes(tmp_path):
+    from types import SimpleNamespace
+    from jaeger_agent.core.config import MultimodalConfig
+    from jaeger_agent.ui.settings import load
+    app = Operator(tmp_path, background=False)
+    runtime = SimpleNamespace(helpers=None, last_usage={})
+    app.runtime = runtime
+    app.engine = SimpleNamespace(config=MultimodalConfig(output_mode="speech"))
+    app.settings.voice.enabled = True
+    app.status = "ready"
+    try:
+        result = app.configure_chat({"voice": {"speak_replies": False}})
+        assert result["restarted"] is False
+        assert app.runtime is runtime and app.jobs.empty()
+        assert app.engine.config.output_mode == "text"
+        assert load(app.settings_path).voice.speak_replies is False
+        app.configure_chat({"voice": {"speak_replies": True}})
+        assert app.engine.config.output_mode == "speech"
+        app.status = "working"
+        with pytest.raises(BusyError):
+            app.configure_chat({"voice": {"speak_replies": False}})
+        assert app.settings.voice.speak_replies is True
+    finally:
+        app.engine = app.runtime = None
+        app.close()
+
+
+def test_chat_patch_preserves_unrelated_settings_and_validates(tmp_path):
+    app = Operator(tmp_path, background=False)
+    app.settings.robot_name = "My robot"
+    app.settings.avatar.accent = "#abcdef"
+    try:
+        with pytest.raises(ValueError):
+            app.configure_chat({"appearance": {"menu_icon": "legacy"}})
+        with pytest.raises(ValueError):
+            app.configure_chat({"agent": {"made_up_setting": True}})
+        result = app.configure_chat({"agent": {"temperature": 0.4}})
+        assert result["restarted"] is True
+        assert app.settings.robot_name == "My robot"
+        assert app.settings.avatar.accent == "#abcdef"
+        assert app.settings.agent.temperature == 0.4
+        assert app.jobs.get_nowait()[0] == "start"
+    finally:
+        app.close()
+
+
+def test_read_aloud_treats_scene_syntax_as_plain_text():
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from jaeger_agent.core.engine import GemmaMultimodal
+    said, events = [], []
+    engine = SimpleNamespace(_turn=nullcontext, _respond_lock=threading.RLock(),
+        _force_listen_evt=threading.Event(), _speak=said.append,
+        _emit=lambda *args: events.append(args))
+    text = "Hello | action spin\nlook left"
+    GemmaMultimodal.read_aloud(engine, text)
+    assert said == [text]
+    assert events == [("state", "speaking"), ("state", "listening")]
+
+
 def test_desktop_refuses_to_attach_to_another_workspace(monkeypatch, tmp_path):
     from jaeger_agent.ui.desktop import Client
     client = Client(8791)
@@ -382,3 +442,57 @@ def test_real_mcp_transport_reconnects_and_enforces_grants():
         server.should_exit=True
         thread.join(timeout=3)
         sock.close()
+
+
+def test_identity_catalog_validates_slots_and_avatar_thumbnail_uses_existing_frame(tmp_path):
+    from io import BytesIO
+    from PIL import Image
+    from jaeger_agent.ui import identity
+    from jaeger_agent.ui.settings import Appearance
+    app = Operator(tmp_path, background=False)
+    try:
+        assert Appearance().menu_icon == 'legacy'
+        for key in ('legacy', 'shield', 'pillbot', 'avatar'):
+            assert Appearance(menu_icon=key).menu_icon == key
+        with pytest.raises(ValueError):
+            Appearance(app_icon='pillbot')
+        with pytest.raises(ValueError):
+            Appearance(menu_icon='../private')
+        app.settings.appearance = Appearance(app_icon='avatar', menu_icon='avatar')
+        assert identity.image(app) == identity.asset_path('legacy').read_bytes()
+        # All renderers feed RGB frames through the same public channel.
+        app.avatar.latest_frame = (256, 128, 1, bytes([20, 120, 230]) * 256 * 128)
+        image = Image.open(BytesIO(identity.image(app)))
+        assert image.size == (128, 64)
+        assert image.getpixel((64, 32)) == (20, 120, 230)
+        assert app.avatar.body is None  # An icon request never launches another renderer.
+        app.avatar.configure(app.settings.avatar.model_copy(update={'accent':'#ff0000'}))
+        assert app.avatar.thumbnail() is None
+    finally:
+        app.close()
+
+
+def test_system_usage_cache_gpu_probe_and_missing_dependency(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from jaeger_agent.ui import telemetry
+    monkeypatch.setattr(telemetry, '_stamp', 0)
+    monkeypatch.setattr(telemetry, '_sample', {})
+    calls = []
+    fake = SimpleNamespace(cpu_percent=lambda interval: calls.append(interval) or 23,
+                           virtual_memory=lambda: SimpleNamespace(percent=50,total=16*1024**3,available=8*1024**3),
+                           swap_memory=lambda: SimpleNamespace(used=1024**3))
+    monkeypatch.setitem(sys.modules, 'psutil', fake)
+    monkeypatch.setattr(telemetry.platform, 'system', lambda:'Darwin')
+    monkeypatch.setattr(telemetry.subprocess, 'check_output', lambda *a,**k:'"Device Utilization %"=72')
+    result = telemetry.sample()
+    assert result['cpu_percent'] == 23 and result['gpu_percent'] == 72
+    assert result['ram_used_gb'] == 8 and result['swap_used_gb'] == 1
+    result['cpu_percent'] = 99
+    assert telemetry.sample()['cpu_percent'] == 23 and len(calls) == 1
+    monkeypatch.setattr(telemetry, '_stamp', 0)
+    monkeypatch.setitem(sys.modules, 'psutil', None)
+    monkeypatch.setattr(telemetry.platform, 'system', lambda:'Linux')
+    result = telemetry.sample()
+    assert 'cpu_percent' not in result and 'gpu_percent' not in result
+    assert result['pressure'] == 'unknown' and 'psutil' in result['telemetry_error']

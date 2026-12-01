@@ -1,5 +1,29 @@
 import { test, expect } from "@playwright/test";
 
+test("chat model and voice controls stay in the conversation on desktop and mobile", async ({ page, request }) => {
+  await page.goto("/");
+  await page.getByRole("button", {name:"Choose chat model",exact:true}).click();
+  await expect(page.getByRole("dialog", {name:"Chat model"})).toBeVisible();
+  await page.getByText("Model configuration",{exact:true}).click();
+  await expect(page.getByLabel("Reply tokens", {exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", {name:"Chat voice controls",exact:true}).click();
+  await expect(page.getByLabel("Speak replies", {exact:true})).toBeVisible();
+  await expect(page.getByRole("heading", {name:"Conversation",exact:true})).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await page.screenshot({path:"/tmp/jaeger-agent-chat-macos.png"});
+  await page.setViewportSize({width:390,height:844});
+  const dialog=page.getByRole("dialog", {name:"Chat voice"});
+  await expect(dialog).toBeVisible();
+  const box=await dialog.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x+box!.width).toBeLessThanOrEqual(390);
+  // No engine is running in the isolated test service. Muting needs no model.
+  const response=await request.post('/api/chat/settings', {headers:{'X-Jaeger-Request':'1'},data:{voice:{speak_replies:false}}});
+  expect(response.ok()).toBe(true);
+  expect((await response.json()).restarted).toBe(false);
+});
+
 test("default Jaeger avatar renders and saves its view and accent", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
@@ -176,4 +200,30 @@ test('imported robot pages share the operator server and apply display settings'
     await page.getByRole('button', {name,exact:true}).click();
     await expect(page.locator('.robot-ui')).toBeVisible();
   }
+});
+
+test('tray Quick Ask opens the same conversation in a compact window', async ({page,request})=>{
+  await page.goto('/?surface=menu');
+  await expect(page.locator('input, textarea')).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'System usage'})).toContainText('RAM');
+  const more=page.getByText('More controls',{exact:true});
+  await more.click();
+  await expect(more).toHaveCSS('outline-style','none');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(more).toHaveCSS('outline-style','solid');
+  await more.click();
+  await page.screenshot({path:'/tmp/jaeger-agent-tray-macos.png'});
+  const popupPromise=page.waitForEvent('popup');
+  await page.getByRole('button',{name:'Ask Jaeger anything…'}).click();
+  const popup=await popupPromise;
+  await expect(popup.getByRole('textbox',{name:'Message the agent',exact:true})).toBeVisible();
+  await expect(popup.locator('.app-sidebar')).toHaveCount(0);
+  await popup.getByRole('button',{name:'Chat voice controls',exact:true}).click();
+  await expect(popup.getByRole('dialog',{name:'Chat voice',exact:true})).toBeVisible();
+  await expect(popup).toHaveURL(/surface=quick/);
+  expect((await(await request.get('/api/state')).json()).session).toBe('robot');
+  await popup.setViewportSize({width:390,height:680});
+  expect(await popup.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
+  await popup.close();
 });

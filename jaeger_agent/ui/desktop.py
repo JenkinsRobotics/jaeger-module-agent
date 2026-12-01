@@ -40,6 +40,10 @@ class Client:
             raise RuntimeError("This port belongs to another application or Agent workspace; choose another port")
         return True
 
+    def icon(self, slot):
+        with urllib.request.urlopen(self.url + f"/api/identity/{slot}.png", timeout=3) as response:
+            return response.read(256_000)
+
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
@@ -72,6 +76,7 @@ def main(argv=None):
     window = webview.create_window("Jaeger Agent", client.url + "/#" + args.page, width=1440, height=960,
                                    min_size=(680, 500), background_color="#111722", hidden=args.rich_tui)
     rich = webview.create_window("Jaeger Agent — Rich TUI", client.url + "/?surface=tui", width=760, height=660, min_size=(400, 320), background_color="#0b0e14", hidden=not args.rich_tui)
+    quick = webview.create_window("Jaeger Agent — Quick Ask", client.url + "/?surface=quick", width=700, height=680, min_size=(390, 420), background_color="#111722", hidden=True)
     native = []
     quitting = False
 
@@ -82,6 +87,7 @@ def main(argv=None):
         quitting = True
         window.destroy()
         rich.destroy()
+        quick.destroy()
         if sys.platform == "darwin":
             import AppKit
             from PyObjCTools import AppHelper
@@ -98,7 +104,16 @@ def main(argv=None):
         if sys.platform == "darwin":
             from PyObjCTools import AppHelper
             from .native import install
-            AppHelper.callAfter(lambda: native.append(install(window, client, quit_app, rich)))
+            def attach():
+                if native:
+                    return
+                try:
+                    native.append(install(window, client, quit_app, rich, quick))
+                    print("Jaeger Agent: menu bar ready", file=sys.stderr, flush=True)
+                except Exception:
+                    import traceback
+                    traceback.print_exc()
+            AppHelper.callAfter(attach)
 
     def closing():
         if native and not quitting:
@@ -113,10 +128,20 @@ def main(argv=None):
             return False
         return True
     rich.events.closing += closing_rich
+    def closing_quick():
+        if native and not quitting:
+            quick.hide()
+            return False
+        return True
+    quick.events.closing += closing_quick
     if sys.platform == "darwin":
         signal.signal(signal.SIGTERM, lambda *_: quit_app())
+    # pywebview.start's callback runs before Cocoa creates the windows and its
+    # delegate. Attach native chrome after a window is shown instead.
+    window.events.shown += ready
+    rich.events.shown += ready
     try:
-        webview.start(ready)
+        webview.start()
     finally:
         if child and child.poll() is None:
             # Stop only the child we started. An attached service belongs to its host.
