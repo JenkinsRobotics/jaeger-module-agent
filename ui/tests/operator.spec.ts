@@ -289,3 +289,23 @@ test('chat window creates conversations, restores selection and fits narrow wind
   expect(errors).toEqual([]);
   await request.post('/api/conversation/select',{headers:{'X-Jaeger-Request':'1'},data:{session:original}});
 });
+
+test('the foot menus show the context window and the agent state, and switch avatar animation', async ({ page, request }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Context', exact: true }).click();
+  const menu = page.locator('.nx-pop');
+  await expect(menu.getByText(/Context window: \d+% left/)).toBeVisible();
+  await expect(menu.getByRole('switch', { name: 'Compact automatically' })).toBeVisible();
+  await expect(menu.getByText(/Helpers:/)).toBeVisible();
+  await page.locator('.nx-menus button').last().click();
+  await expect(menu.getByText('Status')).toBeVisible();
+  await expect(menu.getByText('Model')).toBeVisible();
+  await expect(menu.getByRole('switch', { name: 'Speak replies' })).toBeVisible();   // turning it on reloads the agent: not flipped here
+  const control = menu.getByRole('switch', { name: 'Avatar animation' });
+  const was = (await control.getAttribute('aria-checked')) === 'true';
+  await control.click();
+  await expect(control).toHaveAttribute('aria-checked', String(!was));
+  expect((await (await request.get('/api/settings')).json()).avatar.enabled).toBe(!was);
+  await control.click();
+  await expect(control).toHaveAttribute('aria-checked', String(was));
+});
