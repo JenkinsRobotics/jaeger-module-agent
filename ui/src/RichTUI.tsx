@@ -1,7 +1,7 @@
 // Rich TUI: the windowed terminal-style surface from Mochi's original rich_tui.
 // Original banner/palette retained; transport now attaches to Agent's one runtime.
 import { useEffect, useRef, useState } from "react";
-import { api } from "./App";
+import { api } from "./api";
 import "./rich-tui.css";
 
 type Turn = {

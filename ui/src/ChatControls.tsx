@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type AgentSettings, type Model, type Settings, type State, type Tool } from "./App";
+import { type AgentSettings, type Model, type Settings, type State, type Tool } from "./App";
+import { api } from "./api";
 import { Icon } from "./app-shell/AppShell";
 import { ChatAdd } from "./ChatAdd";
 import { accessLevel, type Access } from "./access";

@@ -2,8 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 
 // A page is reached through its section: the rail's button for the section, then the page in the section's panel.
 const SECTION: Record<string, string> = {
-  "Tasks & helpers": "Chat", "Avatar library": "Avatar", Editors: "Avatar", Outputs: "Avatar", Assets: "Avatar", Perform: "Avatar",
-  Workspace: "Agent", Models: "Agent", Memory: "Agent", Tools: "Agent", Skills: "Agent", Integrations: "Agent", "This robot": "Robot", System: "Robot",
+  "Tasks & helpers": "Agent space", "Avatar library": "Avatar", "Motion sequences": "Animatronics", Outputs: "Robot", Assets: "Avatar", "Stage & cues": "Animatronics",
+  Workspace: "Agent space", Models: "Settings", Memory: "Settings", Tools: "Customize", Skills: "Customize", "Plugins & integrations": "Customize", "This robot": "Robot", System: "Robot",
   Identity: "Settings", Instructions: "Settings", Helpers: "Settings", "App icon": "Settings", "Menu bar": "Settings", Display: "Settings", Voice: "Settings",
 };
 async function open(page: Page, name: string) {
@@ -137,7 +137,7 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
   ).toBeVisible();
   for (const name of [
     "Tools",
-    "Integrations",
+    "Plugins & integrations",
     "Tasks & helpers",
     "Voice",
     "Identity",
@@ -147,7 +147,7 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
   ]) {
     await open(page, name);
     await expect(
-      page.getByRole("heading", { name, exact: true }),
+      page.getByRole("heading", { name: name === "Plugins & integrations" ? "Integrations" : name, exact: true }),
     ).toBeVisible();
   }
   await expect(
@@ -213,7 +213,7 @@ test('imported robot pages share the operator server and apply display settings'
   await page.getByLabel('Brightness', {exact:false}).press('Tab');
   await expect(page.getByRole('status').filter({hasText:'Applied'})).toBeVisible();
   expect((await (await request.get('/settings')).json()).settings.panel.brightness).toBe(.6);
-  for (const name of ['Outputs', 'Assets', 'Editors', 'Perform', 'System']) {
+  for (const name of ['Outputs', 'Assets', 'Motion sequences', 'Stage & cues', 'System']) {
     await open(page, name);
     await expect(page.locator('.robot-ui')).toBeVisible();
   }

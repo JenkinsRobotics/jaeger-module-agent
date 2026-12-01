@@ -1,6 +1,7 @@
 /** The robot's own menu at the foot of the rail: its state now, and the switches a person reaches for most. */
 import { useState } from "react";
-import { api, type Settings, type State } from "./App";
+import { type Settings, type State } from "./App";
+import { api } from "./api";
 
 export function AgentMenu({ state, settings, onSaved }: {
   state: State;

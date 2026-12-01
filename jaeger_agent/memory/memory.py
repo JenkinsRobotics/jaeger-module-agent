@@ -899,7 +899,7 @@ def cancel_schedule(name: str) -> bool:
         return cur.rowcount > 0
 
 
-def claim_due_schedules(now: Any = None) -> list[dict[str, Any]]:
+def claim_due_schedules(now: Any = None, *, limit: int = -1) -> list[dict[str, Any]]:
     """Atomically claim every schedule whose ``next_fire_at`` is at
     or before ``now``. Recompute next_fire_at + bump last_fired_at
     inside the same transaction so a second cron worker can't
@@ -925,8 +925,8 @@ def claim_due_schedules(now: Any = None) -> list[dict[str, Any]]:
             "SELECT * FROM schedules "
             "WHERE status = 'active' "
             "  AND next_fire_at IS NOT NULL "
-            "  AND next_fire_at <= ?",
-            (cutoff,),
+            "  AND next_fire_at <= ? ORDER BY next_fire_at, id LIMIT ?",
+            (cutoff, limit),
         ).fetchall()
         for row in due_rows:
             claimed.append(_schedule_row_to_dict(row))

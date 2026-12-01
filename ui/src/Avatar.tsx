@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "./app-shell/AppShell";
 import { AvatarTools } from "./AvatarTools";
-import { api } from "./App";
+import { api } from "./api";
 export type AvatarSettings = {
   enabled: boolean;
   library_dir: string;

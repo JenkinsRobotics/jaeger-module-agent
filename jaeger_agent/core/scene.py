@@ -109,13 +109,13 @@ def _read(script: str) -> list[dict]:
     steps = []
     for step in "\n".join(rows).replace("|", "\n").splitlines():
         # A model may name two moves in one step ("emotion joy, action bow"); a spoken line keeps its commas.
-        steps += [step] if step.strip().lower().startswith("say ") else _JOINED.split(step)
+        steps += [step] if re.match(r"^say(?::)?\s", step.strip(), re.I) else _JOINED.split(step)
     for step in steps:
         if not step.strip():
             continue
         number += 1
         key, _, value = step.strip().partition(" ")
-        key, value = key.lower(), value.strip()
+        key, value = key.lower().rstrip(":"), value.strip()
 
         def bad(why: str) -> ValueError:
             return ValueError(f"Step {number}: {why}")

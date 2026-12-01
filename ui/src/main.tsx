@@ -7,6 +7,7 @@ import { App } from "./App";
 import "./mac-controls.css";
 import "./conversation-window.css";
 import "./nexus-look.css";
+import "./settings/preferences.css";
 
 // The desktop app's windows draw under the macOS title bar: the shell leaves room for the window's buttons.
 if (new URLSearchParams(location.search).get("titlebar") === "inset") document.documentElement.classList.add("nx-inset");

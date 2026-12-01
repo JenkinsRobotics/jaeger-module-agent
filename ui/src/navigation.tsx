@@ -1,0 +1,15 @@
+/** Product navigation: agent work, scripted performances, then embodiment. */
+import type {ReactNode} from 'react';
+import type {ShellSection} from './app-shell/AppShell';
+import {SETTINGS_ITEMS} from './settings/catalog';
+const item=(id:string,label:string,icon:string,group?:string)=>({id,label,icon,group});
+export function sections(history:(close:()=>void,floating:boolean)=>ReactNode):ShellSection[]{return [
+  {id:'chat',title:'Chat',icon:'comment',controls:'conversation-history',items:[{...item('chat','Conversation','comment'),hidden:true}],panel:history},
+  {id:'space',title:'Agent space',icon:'folder',items:[item('workspace','Workspace','folder'),item('tasks','Tasks & helpers','workflow'),item('goals','Goals','tasks')]},
+  {id:'scheduled',title:'Scheduled',icon:'history',items:[item('scheduled','Scheduled tasks','history')]},
+  {id:'customize',title:'Customize',icon:'plug',items:[item('integrations','Plugins & integrations','plug'),item('skills','Skills','sparkles'),item('tools','Tools','wrench')]},
+  {id:'animatronics',title:'Animatronics',icon:'film',divider:true,items:[item('perform','Stage & cues','play'),item('scenes','Scenes & interactions','film'),item('sequences','Motion sequences','workflow'),item('bitmaps','Bitmap editor','edit'),{...item('editors','All editors','tools'),hidden:true}]},
+  {id:'robot',title:'Robot',icon:'hardware',divider:true,items:[item('device','This robot','hardware'),item('outputs','Outputs','display'),item('system','System','gauge')]},
+  {id:'avatar',title:'Avatar',icon:'character',items:[item('avatars','Avatar library','library'),item('assets','Assets','folder')]},
+  {id:'settings',title:'Settings',icon:'settings',bottom:true,searchable:true,items:[item('settings-home','All settings','settings'),...SETTINGS_ITEMS.map(s=>({...s,searchText:s.hint}))]},
+];}

@@ -1,6 +1,7 @@
 /** Agent space is a view of the robot's actual workspace and primary work queue. */
 import { useCallback, useEffect, useState } from "react";
-import { api, type State } from "./App";
+import { type State } from "./App";
+import { api } from "./api";
 import { Icon } from "./app-shell/AppShell";
 import { ReplyMarkdown } from "./ReplyMarkdown";
 import "./workspace.css";

@@ -1218,6 +1218,15 @@ class GemmaMultimodal:
             finally:
                 self._emit("state", "listening")
 
+    @property
+    def scene_status(self):
+        return {"waiting": self._scene is not None, "expect": self._scene_expect if self._scene is not None else ""}
+
+    def continue_scene(self, text: str) -> None:
+        """A human cue advances a waiting script, without falling through to a model turn."""
+        with self._turn():
+            self._scene_reply(text)
+
     def perform(self, script, fit=None) -> None:
         """Perform a scene (:mod:`.scene`): its lines in the agent's own voice,
         no model, each with its moves on it as cues (``audio`` events whose
@@ -1267,6 +1276,8 @@ class GemmaMultimodal:
     def _scene_reply(self, said: str) -> None:
         """The other person has said their line in a waiting scene: go on."""
         with self._respond_lock:
+            if self._scene is None:
+                raise ValueError("There is no scene waiting for a cue")
             lines, expect, self._scene = self._scene, self._scene_expect, None
             self._force_listen_evt.clear()
             self._emit("scene", "heard", {"said": said, "expect": expect, "match": scene.match(expect, said)})

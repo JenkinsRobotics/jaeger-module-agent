@@ -1,3 +1,10 @@
+import { api } from "./api";
+import { sections as buildSections } from "./navigation";
+import { SETTINGS_ITEMS, SETTINGS_ALIASES } from "./settings/catalog";
+import { settingsRoute } from "./settings/SettingsRoutes";
+import { usePreferences, type AppPreferences } from "./settings/preferences";
+import { Scheduled } from "./Scheduled";
+import { Editors } from "./robot/pages/editors/Editors";
 import { useChatTabs } from "./useChatTabs";
 import {IdentityPicker} from "./Identity";
 import {
@@ -19,7 +26,7 @@ import { ChatTabs } from "./ChatTabs";
 import { Workspace } from "./Workspace";
 import "./panes.css";
 import { ContextMenu, ContextRing, contextUsed } from "./ContextMenu";
-import { AppShell, Row, type ShellMenu, type ShellSection } from "./app-shell/AppShell";
+import { AppShell, Row, type ShellMenu } from "./app-shell/AppShell";
 import { Activity, type ActivityEvent } from "./Activity";
 import { PAGES } from "./robot/pages/registry";
 import "./robot/app.css";
@@ -66,6 +73,7 @@ type Connection = {
 export type Settings = {
   robot_name: string;
   robot_profile: string;
+  app?: AppPreferences;
   agent: AgentSettings;
   voice: {
     enabled: boolean;
@@ -145,25 +153,7 @@ type Device = {
 export type Model = { id: string; path?: string; source: string };
 type CatalogTool = { name: string; description: string; schema: unknown };
 
-export async function api<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(
-    path,
-    body === undefined
-      ? undefined
-      : {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Jaeger-Request": "1",
-          },
-          body: JSON.stringify(body),
-        },
-  );
-  const value = await response.json();
-  if (!response.ok)
-    throw new Error(value.error || `Request failed (${response.status})`);
-  return value as T;
-}
+export { api } from "./api";
 const MARK = (
   <svg viewBox="0 0 64 64" aria-hidden="true">
     <rect width="64" height="64" rx="18" fill="currentColor" opacity=".12" />
@@ -172,6 +162,8 @@ const MARK = (
   </svg>
 );
 const TITLES: Record<string, string> = {
+  ...Object.fromEntries(SETTINGS_ITEMS.map(p => [p.id, p.label])),
+  "settings-home":"Settings", goals:"Goals", scheduled:"Scheduled tasks", scenes:"Scenes & interactions", sequences:"Motion sequences", bitmaps:"Bitmap editor",
   ...Object.fromEntries(PAGES.map(p => [p.id, p.label])),
   chat: "Conversation",
   tasks: "Tasks & helpers",
@@ -267,11 +259,9 @@ function Badge({
   return <span className={`badge ${tone}`}>{children}</span>;
 }
 
-/** The robot pages that are about the avatar: they sit in the Avatar category; the rest are the robot's. */
-const AVATAR_PAGES = ["avatars", "outputs", "assets", "editors", "perform"];
 
 export function App({ compact = false }: { compact?: boolean }) {
-  const [page, setPage] = useState(() =>
+  const [route, setPage] = useState(() =>
     !compact && location.hash.slice(1) in TITLES ? location.hash.slice(1) : "chat",
   );
   useEffect(() => {
@@ -283,6 +273,7 @@ export function App({ compact = false }: { compact?: boolean }) {
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
+  const page = SETTINGS_ALIASES[route] || route;
   const [state, setState] = useState<State>({
     ready: false,
     status: "connecting",
@@ -293,6 +284,7 @@ export function App({ compact = false }: { compact?: boolean }) {
     robot_name: "Jaeger",
   });
   const [settings, setSettings] = useState<Settings | null>(null);
+  usePreferences(settings?.app);
   const [history, setHistory] = useState<Turn[]>([]);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [changingChat, setChangingChat] = useState(false);
@@ -587,7 +579,7 @@ export function App({ compact = false }: { compact?: boolean }) {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (settings?.app?.send_with_enter !== false || e.metaKey || e.ctrlKey)) {
                   e.preventDefault();
                   void send();
                 }
@@ -1432,29 +1424,20 @@ export function App({ compact = false }: { compact?: boolean }) {
     );
   const extra = PAGES.find(p => p.id === page);
   if (extra) content = <div className="robot-ui"><extra.Page go={id => { const target = id === "home" ? "chat" : id; location.hash = target; setPage(target); }} /></div>;
-  // The same sections in both windows: the main window starts with the panel docked, the chat window with it floating.
-  const item = (id: string, label: string, icon: string) => ({ id, label, icon });
-  const under = <T,>(group: string, rows: T[]) => rows.map(row => ({ ...row, group }));   // rows under one folding caption in a section's panel
-  const robotPages = (wanted: (id: string) => boolean) => PAGES.filter(p => wanted(p.id)).map(p => item(p.id, p.label, p.icon));
-  const sections: ShellSection[] = [
-    { id: "chat", title: "Chat", icon: "comment", controls: "conversation-history",
-      // Pressing Chat opens the conversation, so the panel does not list it again: it holds the chats themselves.
-      items: [{ ...item("chat", "Conversation", "comment"), hidden: true }, item("tasks", "Tasks & helpers", "workflow")],
-      panel: (close, floating) => <ConversationHistory conversations={conversations} selected={state.session} busy={chatBusy} floating={floating} onChanged={setConversations}
-        onSelect={id => { close(); void changeChat(id); }} onNew={() => { close(); void changeChat(); }} onClose={close} /> },
-    { id: "avatar", title: "Avatar", icon: "character", items: [
-      ...under("Packs", robotPages(id => ["avatars", "assets", "editors"].includes(id))), ...under("Playback", robotPages(id => ["outputs", "perform"].includes(id)))] },
-    { id: "agent", title: "Agent", icon: "brain", items: [...under("Work", [item("workspace", "Workspace", "folder")]),
-      ...under("Model", [item("models", "Models", "cpu"), item("memory", "Memory", "history")]),
-      ...under("Abilities", [item("tools", "Tools", "wrench"), item("skills", "Skills", "sparkles"), item("integrations", "Integrations", "plug")])] },
-    { id: "robot", title: "Robot", icon: "hardware", divider: true, items: [item("device", "This robot", "hardware"), ...robotPages(id => !AVATAR_PAGES.includes(id) && id !== "display-settings")] },
-    { id: "settings", title: "Settings", icon: "settings", bottom: true,
-      items: [...under("Robot", [item("settings", "Identity", "character"), item("instructions", "Instructions", "edit"), item("helpers", "Helpers", "workflow")]),
-        ...under("App", [item("appearance", "App icon", "sparkles"), item("menubar", "Menu bar", "window"),
-          ...robotPages(id => id === "display-settings").map(p => ({ ...p, label: "Display", icon: "display" })), item("voice", "Voice", "mic")])] },
-  ];
+  if (page === "goals") content = <Workspace key="goals" tick={`${state.status}${state.queued}`} initialTab="goals" />;
+  if (page === "scheduled") content = <Scheduled />;
+  if (["scenes", "sequences", "bitmaps"].includes(page)) content = <div className="robot-ui"><Editors key={page} initialKind={page === "scenes" ? "scene" : page === "bitmaps" ? "bitmap" : "mscript"} go={id => {location.hash = id === "home" ? "perform" : id;}} /></div>;
+  content = settingsRoute(page) || content;
+  const sections = buildSections((close, floating) => <ConversationHistory conversations={conversations} selected={state.session} busy={chatBusy} floating={floating} onChanged={setConversations}
+    onSelect={id => {close(); void changeChat(id);}} onNew={() => {close(); void changeChat();}} onClose={close} />);
   const brand = { name: "Jaeger", suffix: "Agent", mark: `/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}` };
   const newChat = () => { if (!chatBusy) void changeChat(); };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {if (!(e.metaKey || e.ctrlKey)) return;
+      if (e.key === ",") {e.preventDefault(); location.hash = "settings-home";}
+      if (e.shiftKey && e.key.toLowerCase() === "n" && !chatBusy) {e.preventDefault(); newChat();}
+    }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
+  }, [chatBusy]);
   // The foot of the rail: what the agent is connected to, and the robot's own avatar (it is the "user" of this app).
   const visit = (id: string) => { if (compact) openMain(id); else { location.hash = id; setPage(id as typeof page); } };
   const menus: ShellMenu[] = [
@@ -1482,7 +1465,7 @@ export function App({ compact = false }: { compact?: boolean }) {
       id="jaeger-agent"
       brand={brand}
       sections={sections}
-      current={page}
+      current={route}
       onSelect={(id) => {
         location.hash = id;
         setPage(id);

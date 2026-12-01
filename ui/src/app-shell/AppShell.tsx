@@ -19,14 +19,14 @@ import './app-shell.css';
 
 export type Connection = 'connected' | 'offline' | 'local' | 'waiting';
 /** `hidden`: a page of the category that its panel does not list, because pressing the category itself opens it. */
-export type ShellItem = { id: string; label: string; icon: string | ReactNode; badge?: number | string; href?: string; disabled?: boolean; pressed?: boolean; hidden?: boolean; /** Rows with the same `group` sit under one caption that folds them away. */ group?: string; onSelect?: () => void };
+export type ShellItem = { id: string; label: string; icon: string | ReactNode; badge?: number | string; href?: string; disabled?: boolean; pressed?: boolean; hidden?: boolean; searchText?: string; /** Rows with the same `group` sit under one caption that folds them away. */ group?: string; onSelect?: () => void };
 /** A category: one button in the rail, and a panel of its own. `icon` is the button (its first item's icon when not
  *  given). `bottom` keeps it at the foot of the rail (settings). The panel lists `items`; `panel` adds the category's
  *  own content under them (a list of chats); it is handed `close`, to shut a floating panel, and whether it is floating. `controls` is the id of
  *  an element in that content the button opens, for assistive technology. */
 /** A button at the foot of the rail that opens a small menu beside it (connection, the robot's avatar). `dot` shows a state on the icon. */
 export type ShellMenu = { id: string; label: string; icon: string | ReactNode; dot?: Connection; content: (close: () => void) => ReactNode };
-export type ShellSection = { divider?: boolean;  id: string; title?: string; icon?: string | ReactNode; bottom?: boolean; items: ShellItem[];
+export type ShellSection = { searchable?: boolean; divider?: boolean;  id: string; title?: string; icon?: string | ReactNode; bottom?: boolean; items: ShellItem[];
   panel?: (close: () => void, floating: boolean) => ReactNode; controls?: string };
 export type Brand = { name: string; suffix?: string; mark?: string | ReactNode };
 export type Profile = { name: string; detail?: string; avatar?: string | ReactNode; connection?: Connection };
@@ -98,6 +98,7 @@ export function AppShell({ id, brand, sections, current, onSelect, tools, settin
   const home = sections.find(s => s.items.some(it => it.id === current))?.id ?? sections[0]?.id;
   const [active, setActive] = useState(home);            // the category whose panel is docked
   useEffect(() => { if (home) setActive(home); }, [home]);
+  const [searches, setSearches] = useState<Record<string, string>>({});
   const [peek, setPeek] = useState<string | null>(null);  // the category whose panel is floating
   const [menu, setMenu] = useState<string | null>(null); // the foot menu that is open
   const [folded, setFolded] = useState<Record<string, boolean>>({});   // captions folded this visit; before that, as remembered
@@ -144,7 +145,8 @@ export function AppShell({ id, brand, sections, current, onSelect, tools, settin
     </button>);
   const panel = (s: ShellSection | undefined, floating: boolean) => s ? <>
     {s.title ? <div className="nx-panel-title">{s.title}</div> : null}
-    {grouped(s.items.filter(it => !it.hidden)).map(([group, items]) => {
+    {s.searchable ? <input className="nx-panel-search" type="search" aria-label="Search settings navigation" placeholder="Search settings" value={searches[s.id] || ""} onChange={e => setSearches({...searches, [s.id]:e.target.value})} /> : null}
+    {grouped(s.items.filter(it => !it.hidden && (!s.searchable || `${it.label} ${it.group ?? ""} ${it.searchText ?? ""}`.toLowerCase().includes((searches[s.id] || "").toLowerCase())))).map(([group, items]) => {
       const key = `nx-shell-${id}-fold-${s.id}-${group}`, shut = group ? folded[key] ?? remembered(key, false) : false;
       return <div key={group || items[0].id} className="nx-section-items">
         {group ? <button type="button" className="nx-caption" aria-expanded={!shut} onClick={() => { setFolded({ ...folded, [key]: !shut }); remember(key, !shut); }}>

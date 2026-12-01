@@ -110,6 +110,7 @@ class Operator:
                     "model": self.settings.agent.model or Path(self.settings.agent.model_path).name,
                     "provider": self.settings.agent.provider, "queued": len(self.requests),
                     "voice": self.engine is not None, "session": self.session,
+                    "scene": getattr(self.engine, "scene_status", {"waiting": False}),
                     "usage": self.runtime.last_usage if self.runtime else {},
                     "robot_name": self.settings.robot_name, "robot_profile": self.settings.robot_profile}
 
@@ -129,12 +130,16 @@ class Operator:
         screen = getattr(self, "robot_screen", None)
         with (screen.lock if screen else nullcontext()), self.lock:
             self._idle()
+            if settings.app.launch_at_login != self.settings.app.launch_at_login:
+                from .login_item import configure
+                configure(settings.app.launch_at_login)
             config.save(self.settings_path, settings)
             self.settings = settings
             self.integrations = Integrations(settings.integrations)
             self.avatar.configure(settings.avatar)
             if getattr(self, "robot_screen", None):
                 self.robot_screen.sync_avatar(settings.avatar)
+            self.emit("settings")
             return self.start()
 
     def configure_avatar(self, values):
@@ -174,7 +179,7 @@ class Operator:
                 self.settings = settings
                 if self.engine:
                     self.engine.config = self.engine.config.model_copy(update={
-                        "output_mode": "speech" if settings.voice.speak_replies else "text"})
+                        "output_mode": settings.voice.output_mode if settings.voice.speak_replies else "text"})
         if not hot:
             self.apply(settings.model_dump())
         self.emit("settings")
@@ -298,6 +303,9 @@ class Operator:
                 self.runtime.interrupt(session_key=self.session)
             if self.engine:
                 self.engine.force_listen()
+                end_scene = getattr(self.engine, "end_scene", None)
+                if end_scene:
+                    end_scene()
         self.avatar.stop()
         self.emit("state", "stopping")
         return {"ok": True}
@@ -461,13 +469,20 @@ class Operator:
                         self.emit("done")
                         self.current_request = ""
                 self.emit(e.kind, e.text, e.data)
-            mode = "speech" if v.speak_replies else "text"
-            self.engine = GemmaMultimodal(runtime=self.runtime, on_event=event,
-                config=MultimodalConfig(output_mode=mode, wake_required=False,
+            mode = v.output_mode if v.speak_replies else "text"
+            defaults = MultimodalConfig()
+            from ..core import context
+            context.STRUCTURED_CONTEXT = v.structured_context
+            self.engine = GemmaMultimodal(runtime=self.runtime, on_event=event, want_vision=v.vision_enabled,
+                config=MultimodalConfig(output_mode=mode, wake_required=v.wake_required,
+                    audio_mode=v.audio_mode, kokoro_language=v.kokoro_language,
+                    silero_model_path=v.silero_model_path or defaults.silero_model_path,
+                    vision_mmproj_path=v.vision_mmproj_path or defaults.vision_mmproj_path,
                     session_key=self.session, stt_model=v.hearing, kokoro_voice=v.voice,
                     input_device=v.input_device, output_device=v.output_device),
                 output_mode=mode, outputs=[Speaker(v.output_device), self.avatar])
             self.engine.load()
+            self.engine.set_barge_mode(v.barge_mode)
             if v.microphone_enabled:
                 self._open_microphone(v.input_device)
         else:
@@ -478,7 +493,15 @@ class Operator:
 
     def _work(self):
         while True:
-            job = self.jobs.get()
+            try:
+                job = self.jobs.get(timeout=1)
+            except queue.Empty:
+                from .schedules import tick
+                try:
+                    tick(self)
+                except Exception as exc:
+                    self.emit("schedule_error", str(exc))
+                continue
             if job is None:
                 break
             kind, rid, text, cancel = job
@@ -517,12 +540,17 @@ class Operator:
                                         raise ValueError("; ".join(wrong))
                                     return kept
                                 self.engine.perform(text, fit=fit)
+                            elif kind == "cue":
+                                self.engine.continue_scene(text)
                             else:
                                 self.engine.send_text(text)
                             history = self.store.history(self.session, 1)
                             latest = history[-1] if history else {}
                             result_text = latest.get("answer", "")
                             outcome = latest.get("outcome", "interrupted" if cancel.is_set() else "completed")
+                            if kind in {"scene", "cue"}:
+                                result_text = "Waiting for a human cue" if self.engine.scene_status["waiting"] else "Scripted segment finished"
+                                outcome = "interrupted" if cancel.is_set() else "completed"
                         else:
                             result = self.runtime.run_turn(text, session_key=self.session,
                                 on_delta=lambda delta: self.emit("delta", delta, {"request_id": rid}))
@@ -541,7 +569,7 @@ class Operator:
             finally:
                 with self.lock:
                     self.requests.pop(rid, None)
-                    if kind in {"turn", "scene", "read", "switch", "delete"} and self.runtime:
+                    if kind in {"turn", "scheduled", "scene", "cue", "read", "switch", "delete"} and self.runtime:
                         self.status = "working" if self.requests else "ready"
                 self.emit("conversation" if kind in {"switch", "delete"} else "done", data={"request_id": rid})
                 self.current_request = ""

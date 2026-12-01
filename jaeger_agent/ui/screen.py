@@ -213,4 +213,5 @@ def operator_screen(operator):
         width=avatar.width, height=avatar.height, fps=avatar.fps, gpu=avatar.gpu
     )
     operator.robot_screen = screen
+    screen.restart = operator.start
     return screen

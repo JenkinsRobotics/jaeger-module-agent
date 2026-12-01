@@ -1,3 +1,18 @@
+# Operator organization, Animatronics and settings — December 1, 2026
+
+The main Operator now separates Chat, Agent space, Scheduled and Customize
+from Animatronics, Robot and Avatar. Searchable Settings exposes app/native
+preferences, the existing model/agent/audio controls, credentials, data export,
+upstream comparison and CLI selfcheck. Scheduled work uses the primary queue
+and is opt-in. Animatronics provides scene saving, validation, scripted playback,
+human cues and the existing motion/bitmap editors.
+
+The previous Agent-space review commit was `de8afa1`, also in this repository
+on `dev`. JaegerAI remains a read-only reference. Full CLI parity, UI host
+consolidation and native/hardware qualification are not claimed. See the
+[control coverage report](../../../docs/operator_controls_20261201.md) for
+implemented behavior, checks and remaining boundaries.
+
 # Agent space and desktop quality review — December 1, 2026
 
 Agent → Workspace now exposes the actual working folder, editable text files,

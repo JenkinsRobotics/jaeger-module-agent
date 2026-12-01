@@ -1,6 +1,7 @@
 /** The context menu at the foot of the rail: how full the model's context window is, its protection, and the helpers at work. */
 import { useEffect, useState } from "react";
-import { api, type Settings, type State } from "./App";
+import { type Settings, type State } from "./App";
+import { api } from "./api";
 import { Row } from "./app-shell/AppShell";
 
 type Task = { kind?: string; parent: string; id: string; task: string; status: string };

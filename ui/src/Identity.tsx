@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {api} from './App';
+import { api } from "./api";
 export type IdentityChoice={id:string;name:string;provider:string;slots:string[];asset?:string};
 export function IdentityPicker({slot,value,onChange}:{slot:'app'|'menu';value:string;onChange:(value:string)=>void}) {
   const [choices,setChoices]=useState<IdentityChoice[]>([]),[error,setError]=useState('');

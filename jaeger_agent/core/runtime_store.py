@@ -71,6 +71,13 @@ class RuntimeStore:
             rows = self.db.execute("SELECT * FROM turns WHERE session=? ORDER BY id DESC LIMIT ?", (session, max(1, min(limit, 500)))).fetchall()
             return [dict(r) for r in reversed(rows)]
 
+    def export_conversations(self):
+        """Export all operator turns, without the UI's 500-row paging limit."""
+        with self._lock:
+            return [{**dict(row), "turns": [dict(turn) for turn in self.db.execute(
+                "SELECT * FROM turns WHERE session=? ORDER BY id", (row["id"],)).fetchall()]}
+                for row in self.db.execute("SELECT * FROM conversations ORDER BY created").fetchall()]
+
     def add_conversation(self, session: str):
         with self._lock, self.db:
             self.db.execute("INSERT OR IGNORE INTO conversations(id, created) VALUES (?,?)", (session, time.time()))
@@ -137,9 +144,9 @@ class RuntimeStore:
             row = self.db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
             return dict(row) if row else None
 
-    def goals(self):
+    def goals(self, *, limit=500):
         with self._lock:
-            return [dict(row) for row in self.db.execute("SELECT * FROM goals ORDER BY updated DESC LIMIT 500")]
+            return [dict(row) for row in self.db.execute("SELECT * FROM goals ORDER BY updated DESC LIMIT ?", (limit,))]
 
     def goal(self, goal_id):
         with self._lock:

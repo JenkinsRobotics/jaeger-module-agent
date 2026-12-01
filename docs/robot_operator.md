@@ -8,7 +8,7 @@ Implementation started from JaegerAgent `dev` at `da26563`.
 
 ## Agent space
 
-Open **Agent → Workspace** for Files, Tasks and Goals. The files are the same
+Open **Agent space → Workspace** for Files, Tasks and Goals. The files are the same
 `workspace/` directory used by the primary agent's file tools. Create or edit
 text, download outputs, and ask the agent to work on a selected file. Existing
 files use revision checks; unsaved edits are retained within the current window.
@@ -19,6 +19,13 @@ cancellation; **Mark complete** records your review once active steps finish.
 Temporary read-only helpers remain governed by the existing helper/tool settings.
 
 [Desktop review and remaining verification](desktop_ui_review_20261201.md).
+
+The agentic sections are followed by **Animatronics**, then **Robot** and
+**Avatar**. Animatronics owns the scripted stage, scene library, motion sequences
+and bitmap editor. **Scheduled** queues opt-in one-time/cron work on the same
+primary agent. **Settings → All settings** provides a searchable index spanning
+app, agent, connections, robot/avatar, data and maintenance controls. See the
+[control coverage report](operator_controls_20261201.md) for behavior and limits.
 
 ## Run
 
@@ -41,7 +48,8 @@ independent installation. The bundle can coexist with Jaeger AI.app.
 The main interface, menu popover and classic menu use the same service and
 primary session. Closing a desktop window hides it; **Quit Jaeger Agent** closes
 the desktop and the service it started. Attaching to an already running service
-does not transfer ownership of that service. Launch at login is not changed.
+does not transfer ownership of that service. Launch at login is opt-in through
+**Settings → Mac app**; it is not enabled by installation or startup.
 
 The existing windowed **Rich TUI** appearance is available from the menu or
 `python -m jaeger_agent.ui.desktop --rich-tui`, and `/?surface=tui` in a browser.

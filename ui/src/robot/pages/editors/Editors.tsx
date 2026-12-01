@@ -7,34 +7,47 @@ import { Pixels } from './Pixels.tsx';
 import '../pages.css';
 
 type Row = { path: string; kind: string };
+type Draft = {kind:string;open:Row;text:string;saved:string};
+function readDraft(key:string):Draft|null{
+  try {
+    const value=JSON.parse(sessionStorage.getItem(key)||'null');
+    return value && typeof value.kind==='string' && typeof value.open?.path==='string'
+      && typeof value.open?.kind==='string' && typeof value.text==='string'
+      && typeof value.saved==='string' ? value : null;
+  } catch { return null; }
+}
 const NEW: Record<string, { folder: string; ext: string; text: string }> = {
   mscript: { folder: 'assets/mscripts', ext: '.mscript', text: "[Header start]\n! A new motion script\n[Header end]\n\n[Resources start]\n[Resources end]\n\n[Main start]\nWAIT D[1.0]\n[Main end]\n" },
   bitmap: { folder: 'assets/bitmaps', ext: '.json', text: writeBitmap(blank(16, 16)) },
-  scene: { folder: 'scenes', ext: '.scene', text: '# A new scene. Steps: say, wait, hold, on, emotion, action, look, listen.\nsay: Hello!\n' },
+  scene: { folder: 'scenes', ext: '.scene', text: '# A new scene. Steps: say, wait, hold, on, emotion, action, look, listen.\nsay Hello!\n' },
 };
 
-export function Editors({ go }: { go: (id: string) => void }) {
-  const [files, setFiles] = useState<Row[]>([]), [kind, setKind] = useState('mscript');
-  const [open, setOpen] = useState<Row | null>(null), [text, setText] = useState(''), [saved, setSaved] = useState('');
+export function Editors({ go, initialKind }: { go: (id: string) => void; initialKind?: string }) {
+  const draftKey = 'agent-editor-draft-' + (initialKind || 'all');
+  const [draft] = useState(() => readDraft(draftKey));
+  const [files, setFiles] = useState<Row[]>([]), [kind, setKind] = useState(draft?.kind || initialKind || 'mscript');
+  const [open, setOpen] = useState<Row | null>(draft?.open || null), [text, setText] = useState(draft?.text || ''), [saved, setSaved] = useState(draft?.saved || '');
   const [note, setNote] = useState<{ text: string; ok?: boolean }>({ text: '' }), [name, setName] = useState('');
+  useEffect(() => {try {if (open && text !== saved) sessionStorage.setItem(draftKey, JSON.stringify({kind,open,text,saved}));else sessionStorage.removeItem(draftKey);}catch {}}, [open,text,saved,kind,draftKey]);
+  const mayLeave = () => !open || text === saved || confirm('Discard the unsaved changes in this editor?');
   const list = () => call<Row[]>('texts').then(setFiles, e => setNote({ text: said(e) }));
   useEffect(() => { list(); }, []);
-  const load = (row: Row) => call<{ text: string }>(`texts/file?path=${encodeURIComponent(row.path)}`).then(r => { setOpen(row); setText(r.text); setSaved(r.text); setNote({ text: '' }); }, e => setNote({ text: said(e) }));
-  const check = async () => { const r = await call<{ problem: string }>('texts/check', { path: open!.path, text }); setNote(r.problem ? { text: r.problem } : { text: 'This file is sound.', ok: true }); return !r.problem; };
+  const load = (row: Row) => {if (!mayLeave()) return; return call<{ text: string }>(`texts/file?path=${encodeURIComponent(row.path)}`).then(r => { setOpen(row); setText(r.text); setSaved(r.text); setNote({ text: '' }); }, e => setNote({ text: said(e) }));};
+  const check = async () => { try { const r = await call<{ problem: string }>('texts/check', { path: open!.path, text }); setNote(r.problem ? { text: r.problem } : { text: 'This file is sound.', ok: true }); return !r.problem; } catch(e) {setNote({text:said(e)}); return false;} };
   const save = () => call('texts/file', { path: open!.path, text }).then(() => { setSaved(text); setNote({ text: 'Saved.', ok: true }); list(); }, e => setNote({ text: said(e) }));
-  const create = () => { const n = NEW[kind], clean = name.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_'); if (!n || !clean) return; setOpen({ path: `${n.folder}/${clean}${n.ext}`, kind }); setText(n.text); setSaved(''); setName(''); setNote({ text: 'A new file. It is made when you save it.', ok: true }); };
+  const create = () => { if (!mayLeave()) return; const n = NEW[kind], clean = name.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_'); if (!n || !clean) return; setOpen({ path: `${n.folder}/${clean}${n.ext}`, kind }); setText(n.text); setSaved(''); setName(''); setNote({ text: 'A new file. It is made when you save it.', ok: true }); };
   const play = async () => {
     if (text !== saved) return setNote({ text: 'Save it first: what plays is the saved file.' });
     try {
-      if (open!.kind === 'scene') { await call('perform', { script: text }); return go('home'); }
+      if (open!.kind === 'scene') { sessionStorage.setItem('agent-stage-draft', text); return go('perform'); }
       await call('players', { look: `asset:${open!.path}`, size: 256 }); go('outputs');
     } catch (e) { setNote({ text: said(e) }); }
   };
-  const kinds = [...new Set([...Object.keys(NEW), ...files.map(f => f.kind)])], bitmap = open?.kind === 'bitmap' ? readBitmap(text) : null;
+  const kinds = initialKind ? [initialKind] : [...new Set([...Object.keys(NEW), ...files.map(f => f.kind)])], bitmap = open?.kind === 'bitmap' ? readBitmap(text) : null;
   return (
     <div className="tool-page">
-      <header><p>Motion scripts, scenes and bitmaps. Each is checked by the reader that plays it before it is saved.</p></header>
-      <div className="chips">{kinds.map(k => <button key={k} className={k === kind ? 'on' : ''} onClick={() => setKind(k)}>{k} · {files.filter(f => f.kind === k).length}</button>)}</div>
+      <header><h2>{initialKind === 'scene' ? 'Scenes & interactions' : initialKind === 'bitmap' ? 'Bitmap editor' : initialKind === 'mscript' ? 'Motion sequences' : 'Editors'}</h2><p>Motion scripts, scenes and bitmaps. Each is checked by the reader that plays it before it is saved.</p></header>
+      <div className="chips">{kinds.map(k => <button key={k} className={k === kind ? 'on' : ''} onClick={() => {if(mayLeave()){setKind(k);setOpen(null);setText('');setSaved('');}}}>{k} · {files.filter(f => f.kind === k).length}</button>)}</div>
       <div className="split">
         <div className="panel">
           {NEW[kind] ? <form className="row" onSubmit={e => { e.preventDefault(); create(); }}><input placeholder={`new ${kind} name`} value={name} onChange={e => setName(e.target.value)} style={{ flex: 1, minWidth: 0 }} aria-label={`New ${kind} name`} /><button className="ghost">New</button></form> : null}
@@ -49,7 +62,7 @@ export function Editors({ go }: { go: (id: string) => void }) {
           <div className="row" style={{ marginTop: 10 }}>
             <button className="ghost" onClick={check}>Check</button>
             <button className="primary" disabled={text === saved} onClick={save}>Save</button>
-            <button className="ghost" onClick={play}>{open.kind === 'scene' ? 'Perform' : 'Play'}</button>
+            <button className="ghost" onClick={play}>{open.kind === 'scene' ? 'Open on stage' : 'Play'}</button>
           </div>
         </div> : <p className="panel">Choose a file, or name a new one.</p>}
       </div>

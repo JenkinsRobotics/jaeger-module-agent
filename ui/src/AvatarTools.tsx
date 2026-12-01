@@ -1,6 +1,6 @@
 /** The avatar view's framing and action buttons: how she is seen (turn, whole body, closer), and what this look can be told to do. */
 import { useEffect, useRef, useState } from "react";
-import { api } from "./App";
+import { api } from "./api";
 import { Icon } from "./app-shell/AppShell";
 
 type View = { turn: number; full: boolean; zoom: number; can?: { turn?: boolean; full?: boolean } };

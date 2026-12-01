@@ -1,6 +1,6 @@
 /** The composer's "+": what can be added to a message or to the agent. A file's text, a skill, the tools it may use, and its integrations. */
 import { useEffect, useRef, useState } from "react";
-import { api } from "./App";
+import { api } from "./api";
 import { Icon } from "./app-shell/AppShell";
 
 type Integration = { name: string; enabled: boolean; connected?: boolean; error?: string };

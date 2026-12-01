@@ -1,7 +1,8 @@
 /** The composer's two voice buttons: a microphone that writes what you say into the message, and voice mode, where
  *  the agent listens and answers aloud in turns (half duplex: it does not listen while it speaks). */
 import { useEffect, useRef, useState } from "react";
-import { api, type Settings, type State } from "./App";
+import { type Settings, type State } from "./App";
+import { api } from "./api";
 import { Icon } from "./app-shell/AppShell";
 
 export function VoiceButtons({ settings, busy, onText, onSaved, onError }: {

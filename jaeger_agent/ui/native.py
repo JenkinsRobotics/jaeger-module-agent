@@ -27,6 +27,8 @@ class AgentMenu(AppKit.NSObject):
         self.tasks = []
         self.device = {}
         self.polling = False
+        from .native_preferences import NativePreferences
+        self.preferences = NativePreferences(window, self.quick_ask)
         self.item = AppKit.NSStatusBar.systemStatusBar().statusItemWithLength_(AppKit.NSVariableStatusItemLength)
         self.item.button().setTarget_(self)
         self.item.button().setAction_("clicked:")
@@ -158,7 +160,7 @@ class AgentMenu(AppKit.NSObject):
             add(f"{task['status']} · {task['task'][:60]}", "page:tasks")
         self.menu.addItem_(AppKit.NSMenuItem.separatorItem())
         add(f"CPU: {self.device.get('cpu_percent', '—')}% · RAM: {self.device.get('ram_percent', '—')}%")
-        for title, page in [("This robot", "device"), ("Tasks & helpers", "tasks"), ("Models", "models"), ("Voice", "voice"), ("Settings", "settings"), ("Appearance / compare designs", "appearance")]:
+        for title, page in [("This robot", "device"), ("Tasks & helpers", "tasks"), ("Models", "models"), ("Voice", "voice"), ("Settings", "settings-home"), ("Appearance / compare designs", "appearance")]:
             add(title, "page:" + page)
         self.menu.addItem_(AppKit.NSMenuItem.separatorItem())
         add("Start / reload agent", "start")
@@ -209,15 +211,21 @@ class AgentMenu(AppKit.NSObject):
                             images[slot] = self.client.icon(slot)
                         except OSError:
                             pass  # Keep the static fallback while the service reconnects.
-                AppHelper.callAfter(self.update, state, appearance, device, tasks, images)
+                AppHelper.callAfter(self.update, state, appearance, device, tasks, images, settings.get("app", {}))
             except Exception:
                 AppHelper.callAfter(self.update, {"status": "offline"}, self.appearance, {}, [])
         threading.Thread(target=poll, daemon=True).start()
 
     @objc.python_method
-    def update(self, state, appearance, device, tasks, images=None):
+    def update(self, state, appearance, device, tasks, images=None, preferences=None):
         self.polling = False
         self.state, self.device, self.tasks = state, device, tasks
+        if preferences is not None:
+            try:
+                self.preferences.apply(preferences)
+            except Exception:
+                import traceback
+                traceback.print_exc()
         images = images or {}
         status = state.get("status", "offline")
         def render(slot):

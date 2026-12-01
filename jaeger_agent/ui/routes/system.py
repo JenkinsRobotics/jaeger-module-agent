@@ -22,6 +22,7 @@ def answer(app, method, path, body):
             "avatar": app.config.get("look", ""),
             "renderer": getattr(app.avatar, "renderer", ""),
             "can_restart": app.restart is not None,
+            "runtime": "operator" if getattr(app, "operator", None) else "body",
         }
     if path == "/app/restart" and method == "POST":
         if app.restart is None:

@@ -1,6 +1,7 @@
 // Nexus control-center layout using the existing Agent service and theme.
 import { useEffect, useRef, useState } from "react";
-import { api } from "./App";
+import {usePreferences,type AppPreferences} from "./settings/preferences";
+import { api } from "./api";
 import "./menu.css";
 function bridge() {
   return (window as unknown as {webkit?:{messageHandlers?:{jaeger?:{postMessage:(v:unknown)=>void}}}}).webkit?.messageHandlers?.jaeger;
@@ -12,7 +13,7 @@ function openPage(page:string) {
 type State={status:string;model:string;provider?:string;queued:number;robot_name:string;ready:boolean};
 type Device={cpu_percent?:number;gpu_percent?:number;ram_percent?:number;ram_used_gb?:number;ram_total_gb?:number;swap_used_gb?:number;hostname?:string;pressure?:string;thermal?:string;telemetry_error?:string;modules?:{name:string;version:string|null}[]};
 type Task={id:string;task:string;status:string};
-type Settings={appearance:{app_icon:string};voice:{enabled:boolean;speak_replies?:boolean;microphone_enabled:boolean}};
+type Settings={app?:AppPreferences;appearance:{app_icon:string};voice:{enabled:boolean;speak_replies?:boolean;microphone_enabled:boolean}};
 function Metric({name,value}:{name:string;value?:number}) {
   const known=typeof value==='number' && Number.isFinite(value);
   const percentage=known?Math.max(0,Math.min(100,value)):0;
@@ -21,6 +22,7 @@ function Metric({name,value}:{name:string;value?:number}) {
 export function Menu() {
   const [state,setState]=useState<State>({status:'connecting',model:'',queued:0,robot_name:'Jaeger',ready:false});
   const [device,setDevice]=useState<Device>({}),[tasks,setTasks]=useState<Task[]>([]),[settings,setSettings]=useState<Settings|null>(null);
+  usePreferences(settings?.app);
   const [error,setError]=useState(''),[connectionError,setConnectionError]=useState(''),[pending,setPending]=useState(false);
   const root=useRef<HTMLDivElement>(null);
   const [inputMode,setInputMode]=useState("pointer");
@@ -61,7 +63,7 @@ export function Menu() {
       <button onClick={()=>openPage('models')}><strong>Models <span>›</span></strong><small>Choose model and provider</small></button>
       <button onClick={()=>openPage('device')}><strong>This robot <span>›</span></strong><small>Devices, modules and health</small></button>
     </div>
-    <details className="control-more"><summary>More controls</summary><div className="control-links"><button onClick={()=>openPage('integrations')}>Integrations</button><button onClick={()=>openPage('settings')}>Settings</button><button onClick={()=>openPage('appearance')}>Appearance</button><button onClick={()=>openPage('rich-tui')}>Rich TUI</button><button onClick={()=>native?bridge()?.postMessage({action:'browser'}):openPage('chat')}>Open in browser ↗</button>{native&&<button onClick={()=>bridge()?.postMessage({action:'hide'})}>Hide app window</button>}</div></details>
+    <details className="control-more"><summary>More controls</summary><div className="control-links"><button onClick={()=>openPage('integrations')}>Integrations</button><button onClick={()=>openPage('settings-home')}>Settings</button><button onClick={()=>openPage('appearance')}>Appearance</button><button onClick={()=>openPage('rich-tui')}>Rich TUI</button><button onClick={()=>native?bridge()?.postMessage({action:'browser'}):openPage('chat')}>Open in browser ↗</button>{native&&<button onClick={()=>bridge()?.postMessage({action:'hide'})}>Hide app window</button>}</div></details>
     <footer className="control-foot"><span>{version?`v${version}`:'Jaeger Agent'}</span><div><button disabled={pending||['starting','working'].includes(state.status)} onClick={()=>action('/api/start')}>Start / reload</button><button disabled={pending} onClick={()=>action('/api/stop')}>Stop agent work</button>{native&&<button onClick={()=>bridge()?.postMessage({action:'quit'})}>Quit</button>}</div></footer>
   </div>;
 }

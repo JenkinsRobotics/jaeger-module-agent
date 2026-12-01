@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "./App";
+import { api } from "./api";
 import { Icon } from "./app-shell/AppShell";
 import { ChatMenu, type ChatChange } from "./ChatMenu";
 

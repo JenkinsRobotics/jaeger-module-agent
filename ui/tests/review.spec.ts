@@ -16,13 +16,13 @@ test('Agent space files and goals persist and use the shared workspace',async({p
  expect((await download).suggestedFilename()).toBe('review.md');
  await page.getByRole('button',{name:'Ask agent',exact:true}).click();
  await expect(page.getByLabel('Agent task')).toHaveValue(/workspace\/notes\/review.md/);
- await page.getByRole('button',{name:/^Goals/}).click();await page.getByRole('button',{name:'New goal',exact:true}).click();
+ await page.getByRole('navigation',{name:'Agent space views'}).getByRole('button',{name:/^Goals/}).click();await page.getByRole('button',{name:'New goal',exact:true}).click();
  await page.getByLabel('Goal title').fill('Deliver the reviewed plan');await page.getByLabel('Goal notes').fill('A file and reviewed next steps.');
  await page.getByRole('button',{name:'Save goal',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Deliver the reviewed plan'})).toBeVisible();
  await page.getByRole('button',{name:'Mark complete',exact:true}).click();
  await expect(page.getByRole('button',{name:'Reopen goal',exact:true})).toBeVisible();
- await page.reload();await page.getByRole('button',{name:/^Goals/}).click();
+ await page.reload();await page.getByRole('navigation',{name:'Agent space views'}).getByRole('button',{name:/^Goals/}).click();
  await expect(page.getByRole('button',{name:'Reopen goal',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Reopen goal',exact:true}).click();await page.getByRole('button',{name:'Work on goal',exact:true}).click();
  await expect(page.getByLabel('Task goal')).not.toHaveValue('');
@@ -51,17 +51,17 @@ test('closing and deleting active tabs, moving chats into empty groups, and tray
  await expect(page.getByRole('button',{name:'Chat section',exact:true})).not.toHaveAttribute('title');
  await page.getByRole('button',{name:'New chat or view',exact:true}).click();await page.keyboard.press('Escape');await expect(page.locator('.nx-pop-top')).toHaveCount(0);
 });
-const pages=['chat','workspace','tasks','models','memory','tools','skills','integrations','device','voice','settings','instructions','helpers','appearance','menubar','avatars','editors','outputs','assets','perform','system','display-settings'];
+const pages=['chat','workspace','tasks','models','memory','tools','skills','integrations','device','voice','settings','instructions','helpers','appearance','menubar','avatars','editors','outputs','assets','perform','system','display-settings','goals','scheduled','scenes','sequences','bitmaps','settings-home','desktop-settings','preferences','runtime-settings','audio-settings','avatar-settings','data-settings','credentials','updates','diagnostics','shortcuts','config-integrations','config-tools','config-skills'];
 for(const width of [1440,1100,700]) test(`all pages fit and load at ${width}px`,async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.stack||e.message));await page.setViewportSize({width,height:980});
  for(const name of pages){
   await page.goto('/#'+name);await expect(page.locator('.nx-main')).toBeVisible();await expect(page.locator('.page-body')).toBeVisible();
-  await expect(page.locator('.nx-main').getByText(/^(Loading…|Loading workspace…|Reading device health…)$/)).toHaveCount(0);
-  await expect.poll(()=>page.locator('.nx-main button, .nx-main input, .nx-main select, .nx-main textarea').count()).toBeGreaterThan(0);
+  await expect(page.locator('.nx-main').getByText(/^(Loading…|Loading workspace…|Reading device health…|Connecting…)$/)).toHaveCount(0);
+  await expect.poll(()=>page.locator('.nx-main button, .nx-main input, .nx-main select, .nx-main textarea, .nx-main a').count()).toBeGreaterThan(0);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  const outside=await page.locator('.nx-main button, .nx-main input, .nx-main select, .nx-main textarea').evaluateAll(elements=>elements.filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.y>=0&&r.y<innerHeight&&(r.left < -1||r.right > innerWidth+1);}).map(el=>el.getAttribute('aria-label')||el.textContent?.slice(0,60)));
+  const outside=await page.locator('.nx-main button, .nx-main input, .nx-main select, .nx-main textarea, .nx-main a').evaluateAll(elements=>elements.filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.y>=0&&r.y<innerHeight&&(r.left < -1||r.right > innerWidth+1);}).map(el=>el.getAttribute('aria-label')||el.textContent?.slice(0,60)));
   expect(outside,`${name}: controls outside viewport`).toEqual([]);
-  if(['workspace','chat','models','display-settings'].includes(name))await page.screenshot({path:`/tmp/jaeger-review-${name}-${width}.png`});
+  if(['workspace','chat','models','display-settings','settings-home','perform','scheduled','runtime-settings','preferences'].includes(name))await page.screenshot({path:`/tmp/jaeger-review-${name}-${width}.png`});
  }
  expect(errors).toEqual([]);
 });

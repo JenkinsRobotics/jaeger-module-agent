@@ -73,14 +73,14 @@ body {font-family:var(--aether-font-family);-webkit-font-smoothing:antialiased}
 .operator-page .chat-options button[aria-pressed=true],.operator-page .chat-menu-option[aria-pressed=true] {background:var(--aether-color-bg-hover);font-weight:600}
 .operator-page .chat-options button:hover,.operator-page .chat-menu-option:hover {background:var(--aether-color-bg-control-hover)}
 .operator-page .chat-popover button.primary {margin-top:6px;padding:6px 10px;font-size:12px}
-.operator-page :is(.toggle,.chat-toggle) input[type=checkbox] {appearance:none;-webkit-appearance:none;position:relative;flex:none;width:30px;height:18px;min-height:0;padding:0;border:1px solid #ffffff1a;border-radius:999px;background:#ffffff24;cursor:pointer;transition:background .15s}
-.operator-page :is(.toggle,.chat-toggle) input[type=checkbox]::after {content:'';position:absolute;width:14px;height:14px;top:1px;left:1px;border-radius:50%;background:#f6f8fc;box-shadow:0 1px 3px #0004;transition:transform .15s}
-.operator-page :is(.toggle,.chat-toggle) input[type=checkbox]:checked {background:var(--accent);border-color:var(--accent)}
-.operator-page :is(.toggle,.chat-toggle) input[type=checkbox]:checked::after {transform:translateX(12px)}
-.operator-page :is(.toggle,.chat-toggle) input[type=checkbox]:disabled {opacity:.45;cursor:default}
+.operator-page :is(.toggle,.chat-toggle,.setting-row) input[type=checkbox] {appearance:none;-webkit-appearance:none;position:relative;flex:none;width:30px;height:18px;min-height:0;padding:0;border:1px solid #ffffff1a;border-radius:999px;background:#ffffff24;cursor:pointer;transition:background .15s}
+.operator-page :is(.toggle,.chat-toggle,.setting-row) input[type=checkbox]::after {content:'';position:absolute;width:14px;height:14px;top:1px;left:1px;border-radius:50%;background:#f6f8fc;box-shadow:0 1px 3px #0004;transition:transform .15s}
+.operator-page :is(.toggle,.chat-toggle,.setting-row) input[type=checkbox]:checked {background:var(--accent);border-color:var(--accent)}
+.operator-page :is(.toggle,.chat-toggle,.setting-row) input[type=checkbox]:checked::after {transform:translateX(12px)}
+.operator-page :is(.toggle,.chat-toggle,.setting-row) input[type=checkbox]:disabled {opacity:.45;cursor:default}
 .identity-avatar-symbol {display:grid;place-items:center;width:60px;height:60px;font-size:42px;color:var(--aether-color-accent-icon)}
 .menu-surface {font-family:var(--aether-font-family)}
 .menu-surface button {box-shadow:var(--mac-edge)}
 @media(max-width:800px){.operator-page .chat-controls .composer-model{max-width:150px;padding-inline:3px}.operator-page .chat-controls .composer-icon{width:30px;height:30px;padding:6px}.operator-page .chat-popover{max-height:58vh}}
-@media(prefers-reduced-motion:reduce){:is(.operator-page,.robot-ui) button,.operator-page :is(.toggle,.chat-toggle) input[type=checkbox],.operator-page :is(.toggle,.chat-toggle) input[type=checkbox]::after{transition:none}}
+@media(prefers-reduced-motion:reduce){:is(.operator-page,.robot-ui) button,.operator-page :is(.toggle,.chat-toggle,.setting-row) input[type=checkbox],.operator-page :is(.toggle,.chat-toggle,.setting-row) input[type=checkbox]::after{transition:none}}
 @media(prefers-contrast:more){:root{--aether-color-border:#8094ac;--aether-color-border-control:#9baac0;--mac-material:#202a38}.operator-page .message-actions button{color:var(--ink)}}

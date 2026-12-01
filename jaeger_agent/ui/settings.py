@@ -18,6 +18,33 @@ class VoiceSettings(BaseModel):
     hearing: str = "base.en"
     input_device: int | str | None = None
     output_device: int | str | None = None
+    audio_mode: Literal["plain", "structured", "quasi", "full"] = "structured"
+    output_mode: Literal["speech", "dynamic", "mirror"] = "speech"
+    wake_required: bool = False
+    barge_mode: Literal["stop", "continue"] = "stop"
+    structured_context: bool = True
+    vision_enabled: bool = False
+    kokoro_language: str = Field(default="a", min_length=1, max_length=16)
+    silero_model_path: str = ""
+    vision_mmproj_path: str = ""
+
+
+class AppSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    theme: Literal["dark", "light", "system"] = "dark"
+    text_size: Literal["small", "normal", "large"] = "normal"
+    reduce_motion: bool = False
+    send_with_enter: bool = True
+    notify_tasks: bool = False
+    show_dock_icon: bool = True
+    window_on_top: bool = False
+    quick_ask_hotkey: Literal["off", "ctrl-opt-j", "ctrl-opt-k", "ctrl-opt-space"] = "off"
+    launch_at_login: bool = False
+
+
+class AutomationSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = False
 
 
 def default_agent():
@@ -62,6 +89,8 @@ class Settings(BaseModel):
     avatar: AvatarSettings = Field(default_factory=AvatarSettings)
     appearance: Appearance = Field(default_factory=Appearance)
     voice: VoiceSettings = Field(default_factory=VoiceSettings)
+    app: AppSettings = Field(default_factory=AppSettings)
+    automation: AutomationSettings = Field(default_factory=AutomationSettings)
     integrations: list[Integration] = Field(default_factory=list, max_length=32)
 
 

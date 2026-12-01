@@ -18,7 +18,10 @@ import urllib.request
 PAGES = frozenset({"chat", "tasks", "device", "voice", "models", "integrations",
                    "memory", "tools", "skills", "settings", "appearance", "workspace",
                    "instructions", "helpers", "menubar", "avatars", "editors", "outputs",
-                   "assets", "perform", "system", "display-settings"})
+                   "assets", "perform", "system", "display-settings", "goals", "scheduled", "scenes", "sequences", "bitmaps",
+                   "settings-home", "desktop-settings", "preferences", "runtime-settings", "audio-settings", "avatar-settings",
+                   "data-settings", "credentials", "updates", "diagnostics", "shortcuts",
+                   "config-integrations", "config-tools", "config-skills"})
 
 
 class Client:

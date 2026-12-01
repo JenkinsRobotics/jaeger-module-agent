@@ -8,6 +8,6 @@ def answer(app, method, path, body):
             return 400, {"error": "A scene is its steps as text"}
         if app.device is None or not app.worker.ready:
             return 503, {"error": "The agent is not ready to perform yet"}
-        app.device.scene(script)
-        return 200, {}
+        result = app.device.scene(script)
+        return 200, result or {}
     return None
