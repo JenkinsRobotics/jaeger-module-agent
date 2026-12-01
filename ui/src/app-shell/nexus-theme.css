@@ -1,0 +1,66 @@
+/* NexusUI's look (December 2026): neutral dark greys, soft rounded surfaces, one quiet accent.
+ *
+ * Load it after the Aether tokens an app already copies. It gives the same variable names new values, so every rule
+ * written against --aether-* takes the new look without being edited, and it adds the --nx-* sizes the shell uses.
+ * An app with no Aether tokens can load this file alone: it defines everything the shell needs.
+ *
+ * The greys carry no blue. Selection is a lighter grey, not the accent: the accent is kept for focus, links, status
+ * and the one primary action on a page.
+ */
+:root {
+  color-scheme: dark;
+  /* surfaces, darkest to lightest */
+  --aether-color-bg-app: #181818;            /* the window: the rail and the sidebar sit on it */
+  --aether-color-bg-shell: #181818;
+  --aether-color-bg-rail: #181818;
+  --aether-color-bg-bar: #181818;
+  --aether-color-bg-panel: #1f1f1f;          /* a card or a pane on the page */
+  --aether-color-bg-inset: #141414;
+  --aether-color-bg-control: #262626;        /* buttons, fields */
+  --aether-color-bg-control-hover: #303030;
+  --aether-color-bg-hover: #242424;
+  --aether-color-bg-row-hover: #242424;
+  --aether-color-bg-selected: #2e2e2e;
+  --aether-color-text-on-selected: #ffffff;
+  --aether-color-bg-segment-selected: #2e2e2e;
+  --aether-color-border: #2a2a2a;
+  --aether-color-border-subtle: #232323;
+  --aether-color-border-control: #343434;
+  --aether-color-border-control-hover: #4a4a4a;
+  --aether-color-border-focus: #4c8dff;
+  --aether-color-shadow: #000000;
+  --aether-color-scrim: rgba(0, 0, 0, 0.55);
+  /* text */
+  --aether-color-text: #ececec;
+  --aether-color-text-soft: #cfcfcf;
+  --aether-color-text-dim: #9a9a9a;
+  --aether-color-text-faint: #6f6f6f;
+  /* the accent, and what things mean */
+  --aether-color-accent: #4c8dff;
+  --aether-color-accent-strong: #2f6fe0;
+  --aether-color-accent-icon: #7fb0ff;
+  --aether-color-selection-edge: #7fb0ff;
+  --aether-color-ok: #3fb97c;
+  --aether-color-warn: #d9a441;
+  --aether-color-error: #ef5f5f;
+  --aether-viewport-bg-top: #1c1c1c;
+  --aether-viewport-bg-bottom: #101010;
+  /* shapes */
+  --aether-radius-control: 8px;
+  --aether-radius-button: 10px;
+  --aether-radius-field: 10px;
+  --aether-radius-row: 8px;
+  --aether-radius-panel: 14px;
+  --aether-font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Segoe UI", system-ui, sans-serif;
+
+  /* the shell's own sizes */
+  --nx-surface: #121212;                     /* the page: one rounded surface set into the window */
+  --nx-float: #212121;                       /* a floating panel: the sidebar opened over the page, a menu */
+  --nx-rail: 52px;                           /* the collapsed sidebar */
+  --nx-sidebar: 248px;                       /* the sidebar open and pinned */
+  --nx-float-width: 288px;
+  --nx-gap: 8px;                             /* between the window's edge, the sidebar and the page */
+  --nx-radius-surface: 12px;
+  --nx-radius-float: 14px;
+  --nx-shadow-float: 0 18px 48px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .4);
+}

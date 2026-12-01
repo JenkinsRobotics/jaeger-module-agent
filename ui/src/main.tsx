@@ -6,6 +6,7 @@ import { Menu } from "./Menu";
 import { App } from "./App";
 import "./mac-controls.css";
 import "./conversation-window.css";
+import "./nexus-look.css";
 
 async function boot() {
 const cfg: { runtime?: string } = await fetch('/ui/config').then(r => r.ok ? r.json() : {}).catch(() => ({}));

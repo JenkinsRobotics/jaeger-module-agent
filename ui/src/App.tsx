@@ -267,6 +267,9 @@ function Badge({
   return <span className={`badge ${tone}`}>{children}</span>;
 }
 
+/** The robot pages that are about the avatar: they sit in the Avatar category; the rest are the robot's. */
+const AVATAR_PAGES = ["avatars", "outputs", "assets", "editors", "perform"];
+
 export function App({ compact = false }: { compact?: boolean }) {
   const [page, setPage] = useState(() =>
     !compact && location.hash.slice(1) in TITLES ? location.hash.slice(1) : "chat",
@@ -526,6 +529,15 @@ export function App({ compact = false }: { compact?: boolean }) {
   const historyDrawer = historyOpen && <ConversationHistory conversations={conversations} selected={state.session}
     busy={chatBusy} onSelect={id => void changeChat(id)} onNew={() => void changeChat()}
     onClose={() => setHistoryOpen(false)} />;
+  const toggleAvatar = () => { setAvatarVisible(!avatarVisible); localStorage.setItem("agent-avatar-visible", avatarVisible ? "0" : "1"); };
+  // The header's right-panel toggle: the activity panel beside the conversation.
+  const [activityVisible, setActivityVisible] = useState(() => localStorage.getItem("agent-activity-visible") !== "0");
+  const toggleActivity = () => { setActivityVisible(!activityVisible); localStorage.setItem("agent-activity-visible", activityVisible ? "0" : "1"); };
+  // The popup's chats panel also opens while the pointer is on its button or on the panel, floating over the chat.
+  const [peek, setPeek] = useState(false);
+  const leaving = useRef<number>();
+  const peekIn = () => { window.clearTimeout(leaving.current); setPeek(true); };
+  const peekOut = () => { window.clearTimeout(leaving.current); leaving.current = window.setTimeout(() => setPeek(false), 220); };
   const openMain = (page: string) => {
     const bridge = (window as unknown as {pywebview?: {api?: {open_page: (page: string) => Promise<void>}}}).pywebview?.api;
     if (bridge) void bridge.open_page(page).catch(e => setError(String(e)));
@@ -552,20 +564,9 @@ export function App({ compact = false }: { compact?: boolean }) {
         <section className="card conversation">
           <div className="conversation-actions">
             {!compact && <button aria-label="Conversation history" aria-controls="conversation-history" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><Icon name="list" /></button>}
-            {!compact && <button
-              onClick={() => {
-                setAvatarVisible(!avatarVisible);
-                localStorage.setItem(
-                  "agent-avatar-visible",
-                  avatarVisible ? "0" : "1",
-                );
-              }}
-            >
-              {avatarVisible ? "Hide avatar" : "Show avatar"}
-            </button>}
-            {compact ? <><span className="chat-title" title={chatTitle}>{chatTitle}</span><span className="chat-status" role="status"><i data-ready={state.ready} />{state.status}</span></> : <><Badge tone={state.ready ? "ok" : ""}>{state.status}</Badge><span className="dim">{state.model || "No model selected"}</span></>}
+            {!compact && <button onClick={toggleAvatar}>{avatarVisible ? "Hide avatar" : "Show avatar"}</button>}
+            {compact ? null : <><Badge tone={state.ready ? "ok" : ""}>{state.status}</Badge><span className="dim">{state.model || "No model selected"}</span></>}
             {state.status === "stopped" && <button onClick={() => act(() => api("/api/start", {}))}>Start agent</button>}
-            {!compact && <button disabled={chatBusy} onClick={() => void changeChat()}>New chat</button>}
             {!compact && <button aria-label="Open chat window" title="Open chat window" onClick={openChat}><Icon name="window" /></button>}
           </div>
           <div className="messages" role="log" aria-label="Conversation">
@@ -654,7 +655,7 @@ export function App({ compact = false }: { compact?: boolean }) {
             </div>
           </form>
         </section>
-        {!compact && <Activity events={feed} />}
+        {!compact && activityVisible && <Activity events={feed} />}
       </div>
     );
   if (page === "models" && settings) {
@@ -1501,16 +1502,24 @@ export function App({ compact = false }: { compact?: boolean }) {
     );
   const extra = PAGES.find(p => p.id === page);
   if (extra) content = <div className="robot-ui"><extra.Page go={setPage} /></div>;
-  if (compact) return <div className={`operator-page quick-chat${historyOpen ? " history-open" : ""}`}>
+  if (compact) return <div className={`operator-page quick-chat${historyOpen ? " history-open" : peek ? " history-peek" : ""}`}>
+    <header className="nx-header quick-header">
+      <button className="nx-head-btn" aria-label="Keep chats open" title="Keep the chats panel open" aria-pressed={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><Icon name="sidebar-left" /></button>
+      <span className="nx-head-title chat-title" title={chatTitle}>{chatTitle}</span>
+      <span className="chat-status" role="status"><i data-ready={state.ready} />{state.status}</span>
+      <button className="nx-head-btn" aria-label="New chat" title="New chat" disabled={chatBusy} onClick={() => void changeChat()}><Icon name="plus" /></button>
+    </header>
     <nav className="chat-rail" aria-label="Chat navigation">
       <button className="chat-brand" aria-label="Open Jaeger Agent" title="Open Jaeger Agent" onClick={() => openMain("chat")}><img src={`/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}`} alt="" /></button>
-      <button aria-label="Conversation history" title="Conversation history" aria-expanded={historyOpen} aria-controls="conversation-history" onClick={() => setHistoryOpen(!historyOpen)}><Icon name="list" /></button>
-      <button aria-label="New chat" title="New chat" disabled={chatBusy} onClick={() => void changeChat()}><Icon name="edit" /></button>
+      <button aria-label="Conversation history" title="Chats" aria-expanded={historyOpen} aria-controls="conversation-history" onClick={() => setHistoryOpen(!historyOpen)}
+        onMouseEnter={peekIn} onMouseLeave={peekOut}><Icon name="comment" /></button>
       <span className="rail-spacer" />
-      <button aria-label="Open this robot" title="This robot" onClick={() => openMain("device")}><Icon name="window" /></button>
+      <button aria-label="Open this robot" title="This robot" onClick={() => openMain("device")}><Icon name="hardware" /></button>
       <button aria-label="Open settings" title="Settings" onClick={() => openMain("settings")}><Icon name="settings" /></button>
     </nav>
-    {historyDrawer}
+    {(historyOpen || peek) && <div className="history-holder" onMouseEnter={peekIn} onMouseLeave={peekOut}>
+      <ConversationHistory conversations={conversations} selected={state.session} busy={chatBusy} onSelect={id => { setPeek(false); void changeChat(id); }}
+        onNew={() => { setPeek(false); void changeChat(); }} onClose={() => { setPeek(false); setHistoryOpen(false); }} /></div>}
     <main className="quick-main">
       {(error || state.error) && <div className="banner error" role="alert">{error || state.error}</div>}
       <div className="page-body chat-body">{content}</div>
@@ -1525,42 +1534,42 @@ export function App({ compact = false }: { compact?: boolean }) {
         mark: `/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}`,
       }}
       sections={[
-        {
-          id: "workspace",
-          title: "Workspace",
-          items: [
-            { id: "chat", label: "Conversation", icon: "comment" },
-            { id: "tasks", label: "Tasks & helpers", icon: "workflow" },
-          ],
-        },
-        {
-          id: "robot",
-          title: "Robot",
-          items: [
-            { id: "device", label: "This robot", icon: "monitor" },
-            { id: "voice", label: "Voice", icon: "mic" },
-            ...PAGES.map(p => ({ id: p.id, label: p.label, icon: p.icon })),
-          ],
-        },
-        {
-          id: "configuration",
-          title: "Configuration",
-          items: [
-            { id: "models", label: "Models", icon: "cpu" },
-            { id: "integrations", label: "Integrations", icon: "plug" },
-            { id: "memory", label: "Memory", icon: "brain" },
-            { id: "tools", label: "Tools", icon: "wrench" },
-            { id: "skills", label: "Skills", icon: "sparkles" },
-          ],
-        },
+        { id: "conversation", title: "Conversation", icon: "comment", items: [
+          { id: "chat", label: "Conversation", icon: "comment" },
+          { id: "tasks", label: "Tasks & helpers", icon: "workflow" },
+        ] },
+        { id: "avatar", title: "Avatar", icon: "character", items: [
+          ...PAGES.filter(p => AVATAR_PAGES.includes(p.id)).map(p => ({ id: p.id, label: p.label, icon: p.icon })),
+          { id: "voice", label: "Voice", icon: "mic" },
+        ] },
+        { id: "agent", title: "Agent", icon: "brain", items: [
+          { id: "models", label: "Models", icon: "cpu" },
+          { id: "memory", label: "Memory", icon: "history" },
+          { id: "tools", label: "Tools", icon: "wrench" },
+          { id: "skills", label: "Skills", icon: "sparkles" },
+          { id: "integrations", label: "Integrations", icon: "plug" },
+        ] },
+        { id: "robot", title: "Robot", icon: "hardware", items: [
+          { id: "device", label: "This robot", icon: "hardware" },
+          ...PAGES.filter(p => !AVATAR_PAGES.includes(p.id) && p.id !== "display-settings").map(p => ({ id: p.id, label: p.label, icon: p.icon })),
+        ] },
+        { id: "settings", title: "Settings", icon: "settings", bottom: true, items: [
+          { id: "appearance", label: "Appearance", icon: "monitor" },
+          ...PAGES.filter(p => p.id === "display-settings").map(p => ({ id: p.id, label: p.label, icon: "display" })),
+          { id: "settings", label: "Settings", icon: "settings" },
+        ] },
       ]}
       current={page}
       onSelect={(id) => {
         location.hash = id;
         setPage(id);
       }}
-      tools={[{ id: "appearance", label: "Appearance", icon: "monitor" }]}
-      settings={{ id: "settings", label: "Settings", icon: "settings" }}
+      header={{
+        title: TITLES[page],
+        newLabel: "New chat",
+        onNew: () => { if (chatBusy) return; location.hash = "chat"; setPage("chat"); void changeChat(); },
+        right: page === "chat" ? { open: activityVisible, onToggle: toggleActivity, label: activityVisible ? "Hide activity" : "Show activity" } : undefined,
+      }}
       profile={{
         name: state.robot_name,
         detail: state.model || "Configure a model",
