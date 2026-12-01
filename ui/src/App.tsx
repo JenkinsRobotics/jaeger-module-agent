@@ -1,87 +1,1610 @@
-/** Jaeger Agent's own UI: talk to the running loop, watch everything it does — in today's Jaeger design.
- * Owned by this module. Its container and navigation are the NexusUI app shell (app-shell/, copied from NexusUI:
- * Aether Studio's sidebar, no header); the page inside it is unchanged. */
-import { useEffect, useRef, useState } from "react";
-import { FEED_SKIP, feedBody, feedLabel, type LoopEvent } from "./events";
+import {
+  useCallback,
+  useId,
+  cloneElement,
+  isValidElement,
+  Children,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { AppShell } from "./app-shell/AppShell";
+import { Activity, type ActivityEvent } from "./Activity";
+import { Avatar, type AvatarSettings } from "./Avatar";
+import { Icon } from "./app-shell/AppShell";
 
-const MARK = <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#1c2034" /><rect x="14" y="20" width="13" height="24" rx="6" fill="#5fe0d0" /><rect x="37" y="20" width="13" height="24" rx="6" fill="#5fe0d0" /></svg>;
+type AgentSettings = {
+  provider: string;
+  model: string;
+  model_path: string;
+  base_url: string;
+  api_key_env: string;
+  system_prompt: string;
+  ctx: number;
+  max_tokens: number;
+  temperature: number;
+  max_iterations: number;
+  max_tool_calls: number;
+  turn_timeout_s: number;
+  turn_token_budget: number;
+  tools_enabled: boolean;
+  context_protection: boolean;
+  persist_sessions: boolean;
+  helpers_enabled: boolean;
+  helper_workers: number;
+  helper_timeout_s: number;
+  disabled_tools: string[];
+};
+type Connection = {
+  name: string;
+  url: string;
+  token_env: string;
+  enabled: boolean;
+  allowed_tools: string[];
+  timeout_s: number;
+  connected?: boolean;
+  error?: string;
+};
+type Settings = {
+  robot_name: string;
+  robot_profile: string;
+  agent: AgentSettings;
+  voice: {
+    enabled: boolean;
+    microphone_enabled: boolean;
+    voice: string;
+    hearing: string;
+    input_device: string | number | null;
+    output_device: string | number | null;
+  };
+  avatar: AvatarSettings;
+  appearance: {
+    app_icon: "legacy" | "shield";
+    menu_icon: "legacy" | "pillbot";
+    menu_style: "classic" | "control_center";
+  };
+  integrations: Connection[];
+};
+type State = {
+  ready: boolean;
+  status: string;
+  error?: string;
+  model: string;
+  provider: string;
+  queued: number;
+  voice: boolean;
+  robot_name: string;
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    model_rounds?: number;
+  };
+};
+type Turn = {
+  id: number;
+  user: string;
+  answer: string;
+  outcome: string;
+  error?: string;
+};
+type Tool = {
+  name: string;
+  description: string;
+  category: string;
+  permission: string;
+  side_effect: string;
+  available: boolean;
+  enabled: boolean;
+};
+type Skill = {
+  name: string;
+  description: string;
+  category: string;
+  origin: string;
+  path: string;
+};
+type Task = {
+  id: string;
+  parent: string;
+  task: string;
+  status: string;
+  result: string;
+};
+type Device = {
+  hostname: string;
+  platform: string;
+  machine: string;
+  cpu_percent?: number;
+  ram_percent?: number;
+  ram_total_gb?: number;
+  disk_free_gb: number;
+  state_dir: string;
+  modules: { name: string; installed: boolean; version: string | null }[];
+  capabilities: { name: string; status: string }[];
+  audio_devices: {
+    id: number;
+    name: string;
+    inputs: number;
+    outputs: number;
+  }[];
+};
+type Model = { id: string; path?: string; source: string };
+type CatalogTool = { name: string; description: string; schema: unknown };
 
-type Msg = { who: "user" | "agent"; text: string };
+export async function api<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch(
+    path,
+    body === undefined
+      ? undefined
+      : {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Jaeger-Request": "1",
+          },
+          body: JSON.stringify(body),
+        },
+  );
+  const value = await response.json();
+  if (!response.ok)
+    throw new Error(value.error || `Request failed (${response.status})`);
+  return value as T;
+}
+const MARK = (
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+    <rect width="64" height="64" rx="18" fill="currentColor" opacity=".12" />
+    <rect x="14" y="20" width="13" height="24" rx="6" fill="currentColor" />
+    <rect x="37" y="20" width="13" height="24" rx="6" fill="currentColor" />
+  </svg>
+);
+const TITLES: Record<string, string> = {
+  chat: "Conversation",
+  tasks: "Tasks & helpers",
+  device: "This robot",
+  models: "Models",
+  memory: "Memory",
+  tools: "Tools",
+  skills: "Skills",
+  integrations: "Integrations",
+  voice: "Voice",
+  appearance: "Appearance",
+  settings: "Settings",
+};
+const HINTS: Record<string, string> = {
+  chat: "One primary agent. Your robot, its tools, and your conversation.",
+  tasks: "Follow real work and the temporary helpers assigned by your agent.",
+  device:
+    "Live host health, installed modules, and connected robot capabilities.",
+  models: "Choose where the robot thinks and how much work each turn can do.",
+  memory: "Inspect and manage the facts your agent remembers.",
+  tools: "Choose the capabilities available to the primary agent.",
+  skills: "Browse installed instructions or add your own Markdown skill.",
+  integrations:
+    "Connect MCP services and explicitly choose the tools your agent may use.",
+  voice: "Configure the robot’s speech and hearing.",
+  appearance: "Review the preserved app icons and desktop menu designs.",
+  settings: "Identity, conversation storage, and supervised helper limits.",
+};
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="card">
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+function Field({
+  label,
+  children,
+  hint,
+}: {
+  label: string;
+  children: ReactNode;
+  hint?: string;
+}) {
+  const id = useId();
+  const controls = (nodes: ReactNode): ReactNode =>
+    Children.map(nodes, (child) => {
+      if (!isValidElement<{ children?: ReactNode }>(child)) return child;
+      if (["input", "select", "textarea"].includes(String(child.type)))
+        return cloneElement(child, {
+          id,
+          "aria-label": label,
+          "aria-describedby": hint ? `${id}-hint` : undefined,
+        } as never);
+      return child.props.children
+        ? cloneElement(child, {}, controls(child.props.children))
+        : child;
+    });
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {controls(children)}
+      {hint && <small id={`${id}-hint`}>{hint}</small>}
+    </div>
+  );
+}
+function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (b: boolean) => void;
+}) {
+  return (
+    <label className="toggle">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span>{label}</span>
+    </label>
+  );
+}
+function Badge({
+  children,
+  tone = "",
+}: {
+  children: ReactNode;
+  tone?: string;
+}) {
+  return <span className={`badge ${tone}`}>{children}</span>;
+}
 
 export function App() {
-  const [ready, setReady] = useState(false);
-  const [model, setModel] = useState("");
-  const [status, setStatus] = useState("starting…");
-  const [feed, setFeed] = useState<LoopEvent[]>([]);
-  const [messages, setMessages] = useState<Msg[]>([]);
-  const [draft, setDraft] = useState("");
-  const bottom = useRef<HTMLDivElement>(null);
-
+  const [page, setPage] = useState(() =>
+    location.hash.slice(1) in TITLES ? location.hash.slice(1) : "chat",
+  );
   useEffect(() => {
-    const health = () => fetch("/health").then(r => r.json()).then(h => { setReady(!!h.ready); setModel(h.model ?? ""); }, () => setReady(false));
-    health();
-    const t = window.setInterval(health, 3000);
-    const es = new EventSource("/events");
-    es.onmessage = m => {
-      let e: LoopEvent; try { e = JSON.parse(m.data); } catch { return; }
-      if (!e.event) return;
-      if (e.event === "state" || e.event === "status") setStatus(e.text ?? "");
-      if (e.event === "user" && e.text) setMessages(ms => [...ms, { who: "user", text: e.text! }]);
-      if (e.event === "assistant" && e.text) setMessages(ms => {
-        const last = ms[ms.length - 1];
-        return last?.who === "agent" && !(e as { n?: number }).n ? ms : [...ms, { who: "agent", text: e.text! }];
-      });
-      if (e.event === "tool" && e.text === "scene") {   // a reply the model performed: its say-lines are the words
-        const said = String((e.data as { value?: unknown })?.value ?? "").split("|").map(s => s.trim()).filter(s => s.startsWith("say ")).map(s => s.slice(4)).join(" ");
-        if (said) setMessages(ms => [...ms, { who: "agent", text: said }]);
-      }
-      if (!FEED_SKIP.has(e.event)) setFeed(f => [e, ...f].slice(0, 250));
-    };
-    return () => { window.clearInterval(t); es.close(); };
+    const change = () =>
+      setPage(
+        location.hash.slice(1) in TITLES ? location.hash.slice(1) : "chat",
+      );
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
   }, []);
-  useEffect(() => { bottom.current?.scrollIntoView(); }, [messages]);
-
-  const send = () => {
-    const text = draft.trim();
-    if (!text) return;
-    setDraft("");
-    setMessages(ms => [...ms, { who: "user", text }]);
-    void fetch("/say", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+  const [state, setState] = useState<State>({
+    ready: false,
+    status: "connecting",
+    model: "",
+    provider: "",
+    queued: 0,
+    voice: false,
+    robot_name: "Jaeger",
+  });
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [history, setHistory] = useState<Turn[]>([]);
+  const [pending, setPending] = useState<{
+    id: string;
+    user: string;
+    answer: string;
+  } | null>(null);
+  const [feed, setFeed] = useState<ActivityEvent[]>([]);
+  const [avatarVisible, setAvatarVisible] = useState(
+    () => localStorage.getItem("agent-avatar-visible") !== "0",
+  );
+  const [draft, setDraft] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [tools, setTools] = useState<Tool[]>([]);
+  const [skills, setSkills] = useState<Skill[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [facts, setFacts] = useState<Record<string, string>>({});
+  const [device, setDevice] = useState<Device | null>(null);
+  const [models, setModels] = useState<Model[]>([]);
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [catalogs, setCatalogs] = useState<Record<string, CatalogTool[]>>({});
+  const [filter, setFilter] = useState("");
+  const [factKey, setFactKey] = useState("");
+  const [factValue, setFactValue] = useState("");
+  const [skillName, setSkillName] = useState("");
+  const [skillText, setSkillText] = useState("");
+  const [connectionName, setConnectionName] = useState("");
+  const [connectionUrl, setConnectionUrl] = useState("");
+  const [secret, setSecret] = useState("");
+  const bottom = useRef<HTMLDivElement>(null);
+  const act = async (fn: () => Promise<unknown>, message = "") => {
+    setError("");
+    setNotice("");
+    try {
+      await fn();
+      if (message) setNotice(message);
+    } catch (e) {
+      setError(String((e as Error).message));
+    }
   };
-
-  const line = ready ? [model, status].filter(Boolean).join(" · ") : "loading the agent…";
+  const refresh = useCallback(async () => {
+    const [s, h] = await Promise.all([
+      api<State>("/api/state"),
+      api<Turn[]>("/api/history"),
+    ]);
+    setState(s);
+    setHistory(h);
+  }, []);
+  useEffect(() => {
+    api<ActivityEvent[]>("/api/activity")
+      .then(setFeed)
+      .catch(() => {});
+    api<Settings>("/api/settings")
+      .then(setSettings)
+      .catch((e) => setError(e.message));
+    refresh().catch((e) => setError(e.message));
+    const timer = window.setInterval(
+      () =>
+        api<State>("/api/state")
+          .then(setState)
+          .catch(() =>
+            setState((s) => ({ ...s, status: "offline", ready: false })),
+          ),
+      2500,
+    );
+    const es = new EventSource("/events");
+    es.onmessage = (message) => {
+      const e = JSON.parse(message.data);
+      if (e.event === "resync") {
+        void api<ActivityEvent[]>("/api/activity").then(setFeed);
+        void refresh().catch((err) => setError(err.message));
+        return;
+      }
+      if (e.event === "user")
+        setPending({ id: e.data?.request_id || "", user: e.text, answer: "" });
+      if (e.event === "delta")
+        setPending((p) => (p ? { ...p, answer: p.answer + e.text } : p));
+      if (e.event === "assistant")
+        setPending((p) => (p ? { ...p, answer: e.text } : p));
+      if (e.event === "error") setError(e.text);
+      if (e.event === "done") {
+        void refresh()
+          .then(() =>
+            setPending((p) =>
+              !e.data?.request_id || p?.id === e.data.request_id ? null : p,
+            ),
+          )
+          .catch((err) => setError(err.message));
+      }
+      if (
+        e.request_id &&
+        [
+          "user",
+          "assistant",
+          "thinking",
+          "model_step",
+          "tool",
+          "helper",
+          "error",
+          "done",
+        ].includes(e.event)
+      )
+        setFeed((f) => [...f, e].slice(-500));
+    };
+    return () => {
+      window.clearInterval(timer);
+      es.close();
+    };
+  }, [refresh]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView?.({ block: "end" });
+  }, [history, pending]);
+  useEffect(() => {
+    let current = true;
+    const load = async () => {
+      if (page === "tools") {
+        const v = await api<Tool[]>("/api/tools");
+        if (current) setTools(v);
+      }
+      if (page === "skills") {
+        const v = await api<Skill[]>("/api/skills");
+        if (current) setSkills(v);
+      }
+      if (page === "memory") {
+        const v = await api<Record<string, string>>("/api/memory");
+        if (current) setFacts(v);
+      }
+      if (page === "tasks") {
+        const v = await api<Task[]>("/api/tasks");
+        if (current) setTasks(v);
+      }
+      if (page === "device" || page === "voice") {
+        const v = await api<Device>("/api/device");
+        if (current) setDevice(v);
+      }
+      if (page === "models") {
+        const v = await api<Model[]>("/api/models");
+        if (current) setModels(v);
+      }
+      if (page === "integrations") {
+        const v = await api<Connection[]>("/api/integrations");
+        if (current) setConnections(v);
+      }
+    };
+    setFilter("");
+    void load().catch((e) => setError(e.message));
+    const timer = window.setInterval(
+      () => void load().catch(() => {}),
+      page === "device" || page === "tasks" ? 3000 : 30000,
+    );
+    return () => {
+      current = false;
+      window.clearInterval(timer);
+    };
+  }, [page]);
+  const agent = (patch: Partial<AgentSettings>) =>
+    setSettings((s) => (s ? { ...s, agent: { ...s.agent, ...patch } } : s));
+  const voice = (patch: Partial<Settings["voice"]>) =>
+    setSettings((s) => (s ? { ...s, voice: { ...s.voice, ...patch } } : s));
+  const save = () =>
+    act(async () => {
+      setSaving(true);
+      try {
+        await api("/api/settings", settings);
+        await refresh();
+      } finally {
+        setSaving(false);
+      }
+    }, "Settings saved. The agent is starting with this configuration.");
+  const saveButton = (
+    <button
+      className="primary"
+      disabled={
+        !settings || saving || state.queued > 0 || state.status === "starting"
+      }
+      onClick={save}
+    >
+      {saving ? "Applying…" : "Save & apply"}
+    </button>
+  );
+  const search = (
+    <input
+      className="search"
+      aria-label="Filter items"
+      type="search"
+      placeholder="Search…"
+      value={filter}
+      onChange={(e) => setFilter(e.target.value)}
+    />
+  );
+  const matches = (value: string) =>
+    value.toLowerCase().includes(filter.toLowerCase());
+  const send = () =>
+    act(async () => {
+      await api("/api/chat", { text: draft });
+      setDraft("");
+      await refresh();
+    });
+  let content: ReactNode = null;
+  if (page === "chat")
+    content = (
+      <div
+        className={`conversation-grid${avatarVisible ? " with-avatar" : ""}`}
+      >
+        {avatarVisible && settings && (
+          <Avatar
+            settings={settings.avatar}
+            onSettings={(avatar) => setSettings({ ...settings, avatar })}
+            status={state.status}
+          />
+        )}
+        <section className="card conversation">
+          <div className="conversation-actions">
+            <button
+              onClick={() => {
+                setAvatarVisible(!avatarVisible);
+                localStorage.setItem(
+                  "agent-avatar-visible",
+                  avatarVisible ? "0" : "1",
+                );
+              }}
+            >
+              {avatarVisible ? "Hide avatar" : "Show avatar"}
+            </button>
+            <Badge tone={state.ready ? "ok" : ""}>{state.status}</Badge>
+            <span className="dim">{state.model || "No model selected"}</span>
+            <button
+              onClick={() =>
+                act(
+                  () => api("/api/topic", {}),
+                  "New topic started. Saved history is retained.",
+                )
+              }
+            >
+              New topic
+            </button>
+          </div>
+          <div className="messages" role="log" aria-label="Conversation">
+            {!history.length && !pending && (
+              <div className="empty">
+                <div className="hero-mark">{MARK}</div>
+                <h2>Your robot’s primary agent</h2>
+                <p>
+                  Choose a model to begin. Configure its capabilities from the
+                  sidebar.
+                </p>
+                <button onClick={() => setPage("models")}>Choose model</button>
+              </div>
+            )}
+            {history.map((t) => (
+              <div key={t.id} className="exchange">
+                <div className="msg user">{t.user}</div>
+                <div className="msg assistant">
+                  {t.answer || t.error || "Turn ended without a spoken reply."}
+                  {t.outcome !== "completed" && <small>{t.outcome}</small>}
+                </div>
+              </div>
+            ))}
+            {pending && (
+              <div className="exchange">
+                <div className="msg user">{pending.user}</div>
+                <div className="msg assistant">
+                  {pending.answer || "Thinking…"}
+                </div>
+              </div>
+            )}
+            <div ref={bottom} />
+          </div>
+          <form
+            className="composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send();
+            }}
+          >
+            <textarea
+              rows={2}
+              aria-label="Message the agent"
+              placeholder={`Message ${state.robot_name || "Jaeger"}…`}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+            />
+            <div className="composer-footer">
+              <button
+                type="button"
+                className="composer-icon"
+                title="Tools and integrations"
+                aria-label="Tools and integrations"
+                onClick={() => setPage("tools")}
+              >
+                ＋
+              </button>
+              <button
+                type="button"
+                className="composer-icon"
+                title="Agent permissions"
+                aria-label="Agent permissions"
+                onClick={() => setPage("settings")}
+              >
+                <Icon name="shield" />
+              </button>
+              <button
+                type="button"
+                className="composer-model"
+                onClick={() => setPage("models")}
+              >
+                {state.model || "Choose local model"} ·{" "}
+                {state.provider === "llama_cpp" || state.provider === "mlx"
+                  ? "Local"
+                  : state.provider}
+              </button>
+              {state.status === "working" && (
+                <button
+                  type="button"
+                  className="composer-icon"
+                  aria-label="Stop agent"
+                  title="Stop agent"
+                  onClick={() => act(() => api("/api/stop", {}))}
+                >
+                  ■
+                </button>
+              )}
+              {draft.trim() ? (
+                <button
+                  className="composer-send"
+                  aria-label="Send message"
+                  disabled={!["ready", "working"].includes(state.status)}
+                >
+                  ↑
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="composer-send"
+                  aria-label="Voice settings"
+                  title="Voice and microphone settings"
+                  onClick={() => setPage("voice")}
+                >
+                  <Icon name="mic" />
+                </button>
+              )}
+            </div>
+          </form>
+        </section>
+        <Activity events={feed} />
+      </div>
+    );
+  if (page === "models" && settings) {
+    const a = settings.agent;
+    content = (
+      <>
+        <div className="page-actions">
+          {saveButton}
+          <button
+            onClick={() =>
+              act(async () => {
+                setModels(await api<Model[]>("/api/models/discover", {}));
+              }, "Provider models refreshed.")
+            }
+          >
+            Discover provider models
+          </button>
+        </div>
+        <div className="cards-grid">
+          <Card title="Primary model">
+            <div className="form-grid">
+              <Field label="Provider">
+                <select
+                  value={a.provider}
+                  onChange={(e) => agent({ provider: e.target.value })}
+                >
+                  {[
+                    "llama_cpp",
+                    "mlx",
+                    "openai",
+                    "ollama",
+                    "lmstudio",
+                    "anthropic",
+                    "gemini",
+                  ].map((p) => (
+                    <option key={p}>{p}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Model ID">
+                <input
+                  value={a.model}
+                  onChange={(e) => agent({ model: e.target.value })}
+                />
+              </Field>
+              <Field
+                label="Local model path"
+                hint="GGUF for llama.cpp; model directory for MLX."
+              >
+                <input
+                  value={a.model_path}
+                  onChange={(e) => agent({ model_path: e.target.value })}
+                />
+              </Field>
+              <Field label="Provider endpoint">
+                <input
+                  placeholder="http://127.0.0.1:11434/v1"
+                  value={a.base_url}
+                  onChange={(e) => agent({ base_url: e.target.value })}
+                />
+              </Field>
+              <Field label="API key environment variable">
+                <input
+                  placeholder="OPENAI_API_KEY"
+                  value={a.api_key_env}
+                  onChange={(e) => agent({ api_key_env: e.target.value })}
+                />
+              </Field>
+              <Field
+                label="Store API key"
+                hint="Stored locally; never returned by the settings API."
+              >
+                <div className="inline">
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={secret}
+                    onChange={(e) => setSecret(e.target.value)}
+                  />
+                  <button
+                    disabled={!a.api_key_env || !secret}
+                    onClick={() =>
+                      act(async () => {
+                        await api("/api/credentials", {
+                          name: a.api_key_env,
+                          value: secret,
+                        });
+                        setSecret("");
+                      }, "Credential saved.")
+                    }
+                  >
+                    Store
+                  </button>
+                </div>
+              </Field>
+            </div>
+          </Card>
+          <Card title="Turn limits">
+            <div className="form-grid">
+              {(
+                [
+                  "ctx",
+                  "max_tokens",
+                  "max_iterations",
+                  "max_tool_calls",
+                  "turn_timeout_s",
+                  "turn_token_budget",
+                ] as const
+              ).map((k) => (
+                <Field
+                  key={k}
+                  label={
+                    {
+                      ctx: "Context tokens",
+                      max_tokens: "Reply tokens",
+                      max_iterations: "Model rounds",
+                      max_tool_calls: "Tool calls",
+                      turn_timeout_s: "Turn timeout (seconds)",
+                      turn_token_budget: "Total token cap (0 = off)",
+                    }[k]
+                  }
+                >
+                  <input
+                    type="number"
+                    min={k === "turn_token_budget" ? 0 : 1}
+                    value={a[k]}
+                    onChange={(e) => agent({ [k]: Number(e.target.value) })}
+                  />
+                </Field>
+              ))}
+            </div>
+            <Toggle
+              label="Protect the model’s context window"
+              checked={a.context_protection}
+              onChange={(b) => agent({ context_protection: b })}
+            />
+          </Card>
+        </div>
+        <Card title="Available models">
+          {models.length ? (
+            models.map((m) => (
+              <div className="list-row" key={m.source + m.id}>
+                <div>
+                  <strong>{m.id}</strong>
+                  <small>{m.path || m.source}</small>
+                </div>
+                <button
+                  onClick={() =>
+                    agent(
+                      m.path
+                        ? {
+                            provider: "llama_cpp",
+                            model: m.id,
+                            model_path: m.path,
+                          }
+                        : { model: m.id },
+                    )
+                  }
+                >
+                  Select
+                </button>
+              </div>
+            ))
+          ) : (
+            <p className="dim">
+              Enter a model ID or local path, or save a provider endpoint and
+              discover its models.
+            </p>
+          )}
+        </Card>
+      </>
+    );
+  }
+  if (page === "device")
+    content = device ? (
+      <>
+        <div className="stats">
+          <Card title="Processor">
+            <strong className="metric">
+              {device.cpu_percent === undefined
+                ? "Unavailable"
+                : `${device.cpu_percent}%`}
+            </strong>
+            <small>{device.machine}</small>
+          </Card>
+          <Card title="Memory">
+            <strong className="metric">
+              {device.ram_percent === undefined
+                ? "Unavailable"
+                : `${device.ram_percent}%`}
+            </strong>
+            <small>
+              {device.ram_total_gb ? `${device.ram_total_gb} GB total` : ""}
+            </small>
+          </Card>
+          <Card title="Storage">
+            <strong className="metric">{device.disk_free_gb} GB</strong>
+            <small>Free on the state volume</small>
+          </Card>
+        </div>
+        <div className="cards-grid">
+          <Card title="Robot connection">
+            <h3>{state.robot_name}</h3>
+            <p>{device.hostname}</p>
+            <p className="dim">{device.platform}</p>
+            <div className="page-actions">
+              <button onClick={() => act(() => api("/api/start", {}))}>
+                Start / restart agent
+              </button>
+              <button
+                className="danger"
+                onClick={() => act(() => api("/api/stop", {}))}
+              >
+                Stop agent work
+              </button>
+            </div>
+            <p className="dim">
+              Agent Stop cancels software work. Physical emergency stops remain
+              on the robot.
+            </p>
+            {device.capabilities.length ? (
+              device.capabilities.map((c) => (
+                <div className="list-row" key={c.name}>
+                  {c.name}
+                  <Badge>{c.status}</Badge>
+                </div>
+              ))
+            ) : (
+              <p className="dim">
+                No hardware capabilities reported by a connected robot.
+              </p>
+            )}
+          </Card>
+          <Card title="Installed modules">
+            {device.modules.map((m) => (
+              <div className="list-row" key={m.name}>
+                <strong>{m.name}</strong>
+                <Badge tone={m.installed ? "ok" : ""}>
+                  {m.version || "Not installed"}
+                </Badge>
+              </div>
+            ))}
+            <p className="dim">
+              Installed modules are listed separately from connected hardware.
+            </p>
+          </Card>
+        </div>
+      </>
+    ) : (
+      <p className="dim">Reading device health…</p>
+    );
+  if (page === "tasks")
+    content = (
+      <>
+        <div className="page-actions">
+          <button
+            className="danger"
+            onClick={() => act(() => api("/api/stop", {}))}
+          >
+            Stop all agent work
+          </button>
+          {search}
+        </div>
+        <Card title="Task history">
+          {!tasks.length && (
+            <p className="dim">
+              No tasks yet. Helpers are created only when the primary agent
+              delegates work.
+            </p>
+          )}
+          {tasks
+            .filter((t) => matches(t.task))
+            .map((t) => (
+              <div className="task" key={t.id}>
+                <div className="list-row">
+                  <div>
+                    <Badge>
+                      {t.parent === "operator" ? "Primary agent" : "Helper"}
+                    </Badge>
+                    <strong>{t.task}</strong>
+                  </div>
+                  <Badge tone={t.status === "completed" ? "ok" : ""}>
+                    {t.status}
+                  </Badge>
+                  {["running", "queued"].includes(t.status) && (
+                    <button
+                      onClick={() =>
+                        act(() => api("/api/tasks/cancel", { id: t.id }))
+                      }
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+                {t.result && (
+                  <details>
+                    <summary>Result</summary>
+                    <pre>{t.result}</pre>
+                  </details>
+                )}
+              </div>
+            ))}
+        </Card>
+      </>
+    );
+  if (page === "memory")
+    content = (
+      <>
+        <Card title="Remember a fact">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act(async () => {
+                await api("/api/memory", { key: factKey, value: factValue });
+                setFacts(await api("/api/memory"));
+                setFactKey("");
+                setFactValue("");
+              }, "Fact saved.");
+            }}
+          >
+            <div className="form-grid">
+              <Field label="Key">
+                <input
+                  required
+                  value={factKey}
+                  onChange={(e) => setFactKey(e.target.value)}
+                />
+              </Field>
+              <Field label="Value">
+                <input
+                  required
+                  value={factValue}
+                  onChange={(e) => setFactValue(e.target.value)}
+                />
+              </Field>
+            </div>
+            <button className="primary" disabled={!factKey || !factValue}>
+              Save fact
+            </button>
+          </form>
+        </Card>
+        <Card title="Saved facts">
+          {search}
+          {Object.entries(facts)
+            .filter(([k, v]) => matches(k + " " + v))
+            .map(([k, v]) => (
+              <div className="list-row" key={k}>
+                <div>
+                  <strong>{k}</strong>
+                  <span>{v}</span>
+                </div>
+                <button
+                  onClick={() => {
+                    setFactKey(k);
+                    setFactValue(v);
+                  }}
+                >
+                  Edit
+                </button>
+                <button
+                  onClick={() =>
+                    act(async () => {
+                      await api("/api/memory", { key: k, delete: true });
+                      setFacts(await api("/api/memory"));
+                    }, "Fact forgotten.")
+                  }
+                >
+                  Forget
+                </button>
+              </div>
+            ))}
+          {!Object.keys(facts).length && <p className="dim">No saved facts.</p>}
+        </Card>
+      </>
+    );
+  if (page === "tools" && settings)
+    content = (
+      <>
+        <div className="page-actions">
+          {search}
+          {saveButton}
+          <Toggle
+            label="Agentic tools enabled"
+            checked={settings.agent.tools_enabled}
+            onChange={(b) => agent({ tools_enabled: b })}
+          />
+        </div>
+        <Card title="Tool registry">
+          {tools
+            .filter((t) => matches(t.name + " " + t.description))
+            .map((t) => (
+              <div className="list-row" key={t.name}>
+                <div>
+                  <strong>{t.name}</strong>
+                  <span>{t.description}</span>
+                  <small>
+                    {t.category} · {t.side_effect}
+                    {t.permission ? ` · ${t.permission}` : ""}
+                  </small>
+                </div>
+                <Badge tone={t.available ? "ok" : ""}>
+                  {t.available ? "Available" : "Unavailable"}
+                </Badge>
+                <Toggle
+                  label={`Enable ${t.name}`}
+                  checked={!settings.agent.disabled_tools.includes(t.name)}
+                  onChange={(b) =>
+                    agent({
+                      disabled_tools: b
+                        ? settings.agent.disabled_tools.filter(
+                            (n) => n !== t.name,
+                          )
+                        : [...settings.agent.disabled_tools, t.name],
+                    })
+                  }
+                />
+              </div>
+            ))}
+        </Card>
+      </>
+    );
+  if (page === "skills")
+    content = (
+      <>
+        <Card title="Add or update a personal skill">
+          <div className="form-grid">
+            <Field label="Skill name">
+              <input
+                placeholder="robot-inspection"
+                value={skillName}
+                onChange={(e) => setSkillName(e.target.value)}
+              />
+            </Field>
+            <Field label="Instructions (Markdown)">
+              <textarea
+                rows={5}
+                value={skillText}
+                onChange={(e) => setSkillText(e.target.value)}
+              />
+            </Field>
+          </div>
+          <button
+            className="primary"
+            disabled={!skillName || !skillText}
+            onClick={() =>
+              act(async () => {
+                await api("/api/skills", {
+                  name: skillName,
+                  content: skillText,
+                });
+                setSkills(await api("/api/skills"));
+              }, "Skill saved. Its instructions are discoverable by the agent.")
+            }
+          >
+            Save skill
+          </button>
+          <p className="dim">
+            Instructions use the agent’s existing permissions. Saving a skill
+            does not grant access to tools or devices.
+          </p>
+        </Card>
+        <Card title="Installed skills">
+          {search}
+          {skills
+            .filter((s) => matches(s.name + " " + s.description))
+            .map((s) => (
+              <div className="list-row" key={s.path}>
+                <div>
+                  <strong>{s.name}</strong>
+                  <span>{s.description}</span>
+                  <small>{s.category}</small>
+                </div>
+                <Badge>{s.origin}</Badge>
+              </div>
+            ))}
+        </Card>
+      </>
+    );
+  if (page === "integrations" && settings)
+    content = (
+      <>
+        <div className="page-actions">{saveButton}</div>
+        <Card title="Add MCP service">
+          <div className="form-grid">
+            <Field label="Connection name">
+              <input
+                value={connectionName}
+                onChange={(e) => setConnectionName(e.target.value)}
+              />
+            </Field>
+            <Field label="Streamable HTTP endpoint">
+              <input
+                placeholder="http://127.0.0.1:8780/mcp"
+                value={connectionUrl}
+                onChange={(e) => setConnectionUrl(e.target.value)}
+              />
+            </Field>
+          </div>
+          <button
+            disabled={!connectionName || !connectionUrl}
+            onClick={() => {
+              setSettings({
+                ...settings,
+                integrations: [
+                  ...settings.integrations,
+                  {
+                    name: connectionName,
+                    url: connectionUrl,
+                    token_env: "",
+                    enabled: false,
+                    allowed_tools: [],
+                    timeout_s: 20,
+                  },
+                ],
+              });
+              setConnectionName("");
+              setConnectionUrl("");
+            }}
+          >
+            Add connection
+          </button>
+        </Card>
+        {settings.integrations.map((c, index) => {
+          const change = (patch: Partial<Connection>) =>
+            setSettings({
+              ...settings,
+              integrations: settings.integrations.map((s, i) =>
+                i === index ? { ...s, ...patch } : s,
+              ),
+            });
+          const health = connections.find((s) => s.name === c.name);
+          return (
+            <Card key={c.name + index} title={c.name}>
+              <div className="list-row">
+                <span>{c.url}</span>
+                <Badge tone={health?.connected ? "ok" : ""}>
+                  {health?.connected ? "Connection tested" : "Not connected"}
+                </Badge>
+                <button
+                  onClick={() =>
+                    act(async () => {
+                      const r = await api<{
+                        ok: boolean;
+                        tools: CatalogTool[];
+                        error?: string;
+                      }>("/api/integrations/test", { name: c.name });
+                      if (!r.ok) throw new Error(r.error);
+                      setCatalogs((v) => ({ ...v, [c.name]: r.tools }));
+                      setConnections(await api("/api/integrations"));
+                    }, "Connection tested. Select permitted tools, then save.")
+                  }
+                >
+                  Test & discover
+                </button>
+                <button
+                  onClick={() =>
+                    setSettings({
+                      ...settings,
+                      integrations: settings.integrations.filter(
+                        (_, i) => i !== index,
+                      ),
+                    })
+                  }
+                >
+                  Remove
+                </button>
+              </div>
+              <Field label="Token environment variable">
+                <input
+                  value={c.token_env}
+                  onChange={(e) => change({ token_env: e.target.value })}
+                />
+              </Field>
+              <Toggle
+                label="Enable this connection"
+                checked={c.enabled}
+                onChange={(b) => change({ enabled: b })}
+              />
+              <Field label="Granted tool names (comma-separated)">
+                <input
+                  value={c.allowed_tools.join(", ")}
+                  onChange={(e) =>
+                    change({
+                      allowed_tools: e.target.value
+                        .split(",")
+                        .map((t) => t.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                />
+              </Field>
+              {catalogs[c.name]?.map((t) => (
+                <div className="list-row" key={t.name}>
+                  <div>
+                    <strong>{t.name}</strong>
+                    <span>{t.description}</span>
+                  </div>
+                  <Toggle
+                    label={`Grant ${t.name}`}
+                    checked={c.allowed_tools.includes(t.name)}
+                    onChange={(b) =>
+                      change({
+                        allowed_tools: b
+                          ? [...c.allowed_tools, t.name]
+                          : c.allowed_tools.filter((n) => n !== t.name),
+                      })
+                    }
+                  />
+                </div>
+              ))}
+              {health?.error && <p className="error">{health.error}</p>}
+            </Card>
+          );
+        })}
+      </>
+    );
+  if (page === "voice" && settings)
+    content = (
+      <>
+        <div className="page-actions">{saveButton}</div>
+        <Card title="Speech on this robot">
+          <Toggle
+            label="Enable the existing speech and hearing pipeline"
+            checked={settings.voice.enabled}
+            onChange={(b) => voice({ enabled: b })}
+          />
+          <Toggle
+            label="Listen on the selected microphone"
+            checked={settings.voice.microphone_enabled}
+            onChange={(b) => voice({ microphone_enabled: b })}
+          />
+          <div className="form-grid">
+            <Field label="Kokoro voice">
+              <input
+                value={settings.voice.voice}
+                onChange={(e) => voice({ voice: e.target.value })}
+              />
+            </Field>
+            <Field label="Whisper model">
+              <input
+                value={settings.voice.hearing}
+                onChange={(e) => voice({ hearing: e.target.value })}
+              />
+            </Field>
+            <Field label="Speaker">
+              <select
+                value={settings.voice.output_device ?? ""}
+                onChange={(e) =>
+                  voice({
+                    output_device:
+                      e.target.value === "" ? null : Number(e.target.value),
+                  })
+                }
+              >
+                <option value="">System default</option>
+                {device?.audio_devices
+                  .filter((d) => d.outputs > 0)
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+            <Field label="Microphone">
+              <select
+                value={settings.voice.input_device ?? ""}
+                onChange={(e) =>
+                  voice({
+                    input_device:
+                      e.target.value === "" ? null : Number(e.target.value),
+                  })
+                }
+              >
+                <option value="">System default</option>
+                {device?.audio_devices
+                  .filter((d) => d.inputs > 0)
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+          </div>
+          <p className="dim">
+            Voice replies play on the robot’s speaker. Audio modules and their
+            models must be installed on that device.
+          </p>
+        </Card>
+      </>
+    );
+  if (page === "settings" && settings)
+    content = (
+      <>
+        <div className="page-actions">{saveButton}</div>
+        <div className="cards-grid">
+          <Card title="Robot identity">
+            <Field label="Robot name">
+              <input
+                value={settings.robot_name}
+                onChange={(e) =>
+                  setSettings({ ...settings, robot_name: e.target.value })
+                }
+              />
+            </Field>
+            <Field label="Profile">
+              <select
+                value={settings.robot_profile}
+                onChange={(e) =>
+                  setSettings({ ...settings, robot_profile: e.target.value })
+                }
+              >
+                {["generic", "mochi", "jp01"].map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Standing instructions">
+              <textarea
+                rows={5}
+                value={settings.agent.system_prompt}
+                onChange={(e) => agent({ system_prompt: e.target.value })}
+              />
+            </Field>
+            <Toggle
+              label="Restore conversation context after restart"
+              checked={settings.agent.persist_sessions}
+              onChange={(b) => agent({ persist_sessions: b })}
+            />
+          </Card>
+          <Card title="Temporary helpers">
+            <Toggle
+              label="Allow the primary agent to delegate read-only work"
+              checked={settings.agent.helpers_enabled}
+              onChange={(b) => agent({ helpers_enabled: b })}
+            />
+            <Field label="Maximum helpers">
+              <input
+                type="number"
+                min="1"
+                max="4"
+                value={settings.agent.helper_workers}
+                onChange={(e) =>
+                  agent({ helper_workers: Number(e.target.value) })
+                }
+              />
+            </Field>
+            <Field label="Helper timeout (seconds)">
+              <input
+                type="number"
+                min="1"
+                max="600"
+                value={settings.agent.helper_timeout_s}
+                onChange={(e) =>
+                  agent({ helper_timeout_s: Number(e.target.value) })
+                }
+              />
+            </Field>
+            <p className="dim">
+              Helpers return findings to the primary agent. They cannot delegate
+              again or control physical devices.
+            </p>
+          </Card>
+        </div>
+      </>
+    );
+  if (page === "appearance" && settings)
+    content = (
+      <>
+        <div className="toolbar">
+          <button
+            onClick={() =>
+              act(async () => {
+                await api("/api/appearance", settings.appearance);
+              }, "Appearance saved. The desktop icon and menu update automatically.")
+            }
+          >
+            Save appearance
+          </button>
+        </div>
+        <div className="card-grid">
+          <Card title="App icon">
+            <p>
+              Both existing Jaeger designs are included. Choose the Dock and
+              sidebar icon.
+            </p>
+            <div className="identity-choices">
+              {(["legacy", "shield"] as const).map((icon) => (
+                <button
+                  key={icon}
+                  aria-pressed={settings.appearance.app_icon === icon}
+                  onClick={() =>
+                    setSettings({
+                      ...settings,
+                      appearance: { ...settings.appearance, app_icon: icon },
+                    })
+                  }
+                >
+                  <img src={`/identity/${icon}-app.png`} alt="" />
+                  <span>
+                    {icon === "legacy" ? "Original ribbon" : "Jaeger shield"}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="original-mark">
+              {MARK}
+              <span>Previous Agent web mark, preserved for comparison.</span>
+            </div>
+          </Card>
+          <Card title="Menu bar">
+            <Field label="Menu icon">
+              <select
+                value={settings.appearance.menu_icon}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    appearance: {
+                      ...settings.appearance,
+                      menu_icon: e.target.value as "legacy" | "pillbot",
+                    },
+                  })
+                }
+              >
+                <option value="legacy">Original ribbon</option>
+                <option value="pillbot">Nexus Pill-Bot</option>
+              </select>
+            </Field>
+            <Field label="Left-click menu">
+              <select
+                value={settings.appearance.menu_style}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    appearance: {
+                      ...settings.appearance,
+                      menu_style: e.target.value as
+                        "classic" | "control_center",
+                    },
+                  })
+                }
+              >
+                <option value="control_center">Nexus control center</option>
+                <option value="classic">Classic menu</option>
+              </select>
+            </Field>
+            <p>
+              Right-click always opens the classic menu. Quick Ask, task status,
+              model, device and Stop use this robot’s primary agent.
+            </p>
+            <p>
+              Open the installed Jaeger Agent app to see the native menu bar and
+              Dock icon.
+            </p>
+          </Card>
+          <Card title="Nexus menu preview">
+            <iframe
+              title="Nexus menu preview"
+              className="menu-preview"
+              src="/?surface=menu"
+            />
+          </Card>
+          <Card title="Desktop integration">
+            <p>
+              The desktop app and browser share this Nexus interface.
+              Conversation, Settings, Models and This robot open the same pages
+              from the menu bar.
+            </p>
+            <p>
+              JaegerAI stays a separate app for comparison. Avatar and robot
+              hardware attach through their module contracts.
+            </p>
+          </Card>
+        </div>
+      </>
+    );
   return (
-    <AppShell id="jaeger-agent" brand={{ name: "Jaeger", suffix: "Agent", mark: MARK }}
-      sections={[{ id: "workspace", title: "Workspace", items: [{ id: "home", label: "Conversation", icon: "comment" }] }]} current="home"
-      tools={[{ id: "stop", label: "Stop speaking", icon: "close", onSelect: () => void fetch("/interrupt", { method: "POST" }) }]}
-      profile={{ name: "Jaeger Agent", detail: line, avatar: MARK, connection: ready ? "connected" : "waiting" }}
-      status={{ name: "Jaeger Agent", connection: ready ? "connected" : "waiting", message: line, company: "Jenkins Robotics" }}>
-    <div id="app">
-      <section className="panel" aria-label="Conversation">
-        <h2>Conversation</h2>
-        <div id="messages" role="log">
-          {messages.length === 0 && <p className="note">Say or type anything. The agent hears and speaks on this machine's own microphone and speaker.</p>}
-          {messages.map((m, i) => <div key={i} className="msg" data-who={m.who}>{m.text}</div>)}
-          <div ref={bottom} />
+    <AppShell
+      id="jaeger-agent"
+      brand={{
+        name: "Jaeger",
+        suffix: "Agent",
+        mark: `/identity/${settings?.appearance.app_icon || "legacy"}-app.png`,
+      }}
+      sections={[
+        {
+          id: "workspace",
+          title: "Workspace",
+          items: [
+            { id: "chat", label: "Conversation", icon: "comment" },
+            { id: "tasks", label: "Tasks & helpers", icon: "workflow" },
+          ],
+        },
+        {
+          id: "robot",
+          title: "Robot",
+          items: [
+            { id: "device", label: "This robot", icon: "monitor" },
+            { id: "voice", label: "Voice", icon: "mic" },
+          ],
+        },
+        {
+          id: "configuration",
+          title: "Configuration",
+          items: [
+            { id: "models", label: "Models", icon: "cpu" },
+            { id: "integrations", label: "Integrations", icon: "plug" },
+            { id: "memory", label: "Memory", icon: "brain" },
+            { id: "tools", label: "Tools", icon: "wrench" },
+            { id: "skills", label: "Skills", icon: "sparkles" },
+          ],
+        },
+      ]}
+      current={page}
+      onSelect={(id) => {
+        location.hash = id;
+        setPage(id);
+      }}
+      tools={[{ id: "appearance", label: "Appearance", icon: "monitor" }]}
+      settings={{ id: "settings", label: "Settings", icon: "settings" }}
+      profile={{
+        name: state.robot_name,
+        detail: state.model || "Configure a model",
+        avatar: `/identity/${settings?.appearance.app_icon || "legacy"}-app.png`,
+        connection: state.ready ? "connected" : "waiting",
+      }}
+      status={{
+        name: "Jaeger Agent",
+        connection: state.ready ? "connected" : "waiting",
+        message: `${state.status} · ${state.provider || "no provider"}${state.usage?.completion_tokens ? ` · ${state.usage.completion_tokens} reply tokens` : ""}`,
+        company: "Jenkins Robotics",
+      }}
+    >
+      <div className="operator-page">
+        <header className="page-heading">
+          <div>
+            <div className="eyebrow">JAEGER AGENT</div>
+            <h1>{TITLES[page]}</h1>
+            <p>{HINTS[page]}</p>
+          </div>
+          <div className="page-actions">
+            <Badge tone={state.ready ? "ok" : ""}>{state.status}</Badge>
+            {state.status === "stopped" && (
+              <button onClick={() => act(() => api("/api/start", {}))}>
+                Start agent
+              </button>
+            )}
+          </div>
+        </header>
+        {(error || state.error) && (
+          <div role="alert" className="banner error">
+            {error || state.error}
+            <button
+              aria-label="Dismiss error"
+              onClick={() => {
+                setError("");
+                setState((s) => ({ ...s, error: undefined }));
+              }}
+            >
+              ×
+            </button>
+          </div>
+        )}
+        {notice && (
+          <div role="status" className="banner">
+            {notice}
+            <button aria-label="Dismiss notice" onClick={() => setNotice("")}>
+              ×
+            </button>
+          </div>
+        )}
+        <div className={page === "chat" ? "page-body chat-body" : "page-body"}>
+          {content}
         </div>
-        <form onSubmit={e => { e.preventDefault(); send(); }}>
-          <textarea rows={2} value={draft} aria-label="Message the agent" placeholder="Talk to the agent"
-            onChange={e => setDraft(e.target.value)}
-            onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
-          <button type="button" onClick={() => void fetch("/interrupt", { method: "POST" })}>Stop</button>
-          <button type="submit" className="send" aria-label="Send">↑</button>
-        </form>
-      </section>
-      <section className="panel" aria-label="Agent telemetry">
-        <h2>Agent telemetry</h2>
-        <div className="note">{status}</div>
-        <div id="feed" role="log" aria-label="Everything the agent does, as it happens">
-          {feed.length === 0 && <span className="note">Waiting for the loop…</span>}
-          {feed.map((e, i) => <div key={feed.length - i} className="tele" data-kind={e.event}><b>{feedLabel(e)}</b> {feedBody(e)}</div>)}
-        </div>
-      </section>
-    </div>
+      </div>
     </AppShell>
   );
 }

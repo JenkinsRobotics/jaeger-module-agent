@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Mapping, Protocol, runtime_checkable
 
 
@@ -12,6 +12,9 @@ class TurnResult:
 
     text: str = ""
     error: str | None = None
+    outcome: str = "completed"
+    halt_reason: str | None = None
+    usage: dict[str, int] = field(default_factory=dict)
 
 
 @runtime_checkable
@@ -60,6 +63,9 @@ def normalize_turn_result(value: TurnResult | Mapping[str, Any] | str | None) ->
     return TurnResult(
         text=str(value.get("text") or ""),
         error=str(value["error"]) if value.get("error") else None,
+        outcome=str(value.get("outcome") or "completed"),
+        halt_reason=value.get("halt_reason"),
+        usage=dict(value.get("usage") or {}),
     )
 
 

@@ -5,6 +5,31 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react()],
   build: { outDir: "../jaeger_agent/ui/static", emptyOutDir: true },
-  server: { proxy: { "/events": "http://127.0.0.1:8791", "/say": "http://127.0.0.1:8791", "/health": "http://127.0.0.1:8791", "/interrupt": "http://127.0.0.1:8791" } },
-  test: { environment: "jsdom" },
+  server: {
+    proxy: Object.fromEntries(
+      ["/api", "/events", "/say", "/health", "/interrupt"].map((path) => [
+        path,
+        {
+          target: "http://127.0.0.1:8791",
+          changeOrigin: true,
+          configure(proxy: {
+            on: (
+              event: string,
+              cb: (request: {
+                setHeader: (name: string, value: string) => void;
+              }) => void,
+            ) => void;
+          }) {
+            proxy.on("proxyReq", (request) =>
+              request.setHeader("Origin", "http://127.0.0.1:8791"),
+            );
+          },
+        },
+      ]),
+    ),
+  },
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+  },
 });

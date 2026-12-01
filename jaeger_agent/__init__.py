@@ -1,7 +1,8 @@
 """JaegerAgent public API.
 
-Applications import this package to add a headless agent brain.  Product
-surfaces, model bundles, and robot-specific policy remain outside it.
+Applications import this package to add a headless agent brain. Optional
+operator and desktop surfaces live in ui; robot-specific policy stays with
+the host and avatar rendering stays in the animation module.
 """
 
 import os

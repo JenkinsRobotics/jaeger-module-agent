@@ -3,18 +3,20 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Jaeger Agent's own UI: conversation and live telemetry for a running voice loop. React on the Jaeger design tokens; the built bundle ships in jaeger_agent/ui/static.",
+  "description": "Jaeger Agent Nexus operator UI: conversation, avatar, nested activity and robot configuration.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@testing-library/react": "^16.1.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",

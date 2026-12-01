@@ -71,3 +71,6 @@ htmlcov/
 # files), never source.
 .jaeger_agent/
 ui/node_modules/
+
+ui/test-results/
+ui/playwright-report/

@@ -121,6 +121,7 @@ class JaegerAgent:
         toolset_resolver: ToolsetResolver | None = None,
         tool_visibility: ToolVisibility | None = None,
         turn_start_hook: TurnStartHook | None = None,
+        turn_limits: Any = None,
     ) -> None:
         self.primary_adapter = adapter
         self.fallback_adapters: list[ProviderAdapter] = list(fallback_adapters or [])
@@ -194,6 +195,8 @@ class JaegerAgent:
         # (the ``/runtime`` panel surfaces this); not used by the loop.
         self.toolsets: frozenset[str] = frozenset(toolsets or ())
         self.max_iterations = int(max_iterations)
+        self.turn_limits = turn_limits
+        self._turn_budget = None
         self.callbacks = callbacks or AgentCallbacks()
 
         # Skip-final: tools whose dict result IS the answer (``get_time``,
@@ -395,6 +398,9 @@ class JaegerAgent:
         self.last_completion_tokens = 0
         self.last_ttft_s = None
 
+        from .budget import TurnBudget
+        self._turn_budget = TurnBudget(self.turn_limits) if self.turn_limits else None
+
         # Pick up tools registered since construction (a skill
         # activated mid-session) so they're visible AND dispatchable
         # without rebuilding the agent. No-op for explicit ``tools=``
@@ -469,6 +475,14 @@ class JaegerAgent:
         tool_calls_made = 0
         for iteration in range(1, self.max_iterations + 1):
             self.last_iteration_count = iteration
+
+            if self._turn_budget:
+                reason = self._turn_budget.exhausted(self.last_prompt_tokens + self.last_completion_tokens)
+                if reason:
+                    self.last_halt_reason = reason
+                    return self._halt_turn()
+            if self.last_halt_reason and "budget exhausted" in self.last_halt_reason:
+                return self._halt_turn()
 
             if self._interrupt_event.is_set():
                 self.last_halt_reason = "interrupted"
@@ -654,7 +668,7 @@ class JaegerAgent:
                     self.last_halt_reason = "interrupted"
                     return self._halt_turn()
                 halt = loop_halt_reason(
-                    tool_calls_made,
+                    0 if self._turn_budget else tool_calls_made,
                     self._call_signature_counts,
                     self._failure_signature_counts,
                 )
@@ -702,7 +716,7 @@ class JaegerAgent:
                 # response. The reason string is human-readable so the
                 # TUI / log row can surface it unchanged.
                 halt = loop_halt_reason(
-                    tool_calls_made,
+                    0 if self._turn_budget else tool_calls_made,
                     self._call_signature_counts,
                     self._failure_signature_counts,
                 )
@@ -1243,6 +1257,7 @@ class JaegerAgent:
             # prompt.
             if self.context_guard is None:
                 return
+            self.messages = self.context_guard.prune_stale_results(self.messages)
             trim = self.context_guard.trim_to_fit(
                 self.messages,
                 system_prompt=self.system_prompt,
@@ -1588,6 +1603,9 @@ class JaegerAgent:
                 self._call_signature_counts.get(sig, 0) + 1
             )
 
+        budget_error = self._turn_budget.reserve_tool(self.last_prompt_tokens + self.last_completion_tokens) if self._turn_budget else None
+        if budget_error:
+            self.last_halt_reason = budget_error
         started = time.perf_counter()
         self.callbacks.on_tool_progress(name, "start", args)
         # Pre-dispatch hook — guardrail returns optional guidance text.
@@ -1601,6 +1619,7 @@ class JaegerAgent:
             "is_read": is_read_tool,
             "guidance": guidance,
             "started": started,
+            "budget_error": budget_error,
         }
 
     def _execute_prepared(self, prep: dict[str, Any]) -> Any:
@@ -1608,6 +1627,10 @@ class JaegerAgent:
         for read-only tools. Exceptions become error-result dicts."""
         name = prep["name"]
         args = prep["args"]
+        if self._interrupt_event.is_set():
+            return {"ok": False, "error": "cancelled before dispatch", "retryable": False}
+        if prep.get("budget_error"):
+            return {"ok": False, "error": prep["budget_error"], "retryable": False}
         try:
             tool_def = prep["tool_def"]
             if tool_def is None:

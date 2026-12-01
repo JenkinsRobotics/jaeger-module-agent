@@ -1,13 +1,19 @@
 # JaegerAgent
 
-JaegerAgent is the reusable, headless agent-brain module for JaegerOS.
+JaegerAgent is the robot’s primary agent runtime and its optional operator app.
+It keeps one primary agent in charge of the robot, with bounded, read-only helpers
+for delegated research. The existing JaegerAgent loop, local inference, tool
+permissions and interruption remain the foundation.
 
-It is the piece an application or robot imports when it needs a working
-agent — not a loop you then have to furnish. A bare install brings its own
-tool surface, skill corpus, prompt assembly, workspace sandbox and local
-inference. It does not own a desktop window, installer, default character,
-or complete product experience; those belong to applications such as
-JaegerAI.
+The operator app uses the Nexus UI: conversation and avatar, expandable activity,
+model and voice settings, device health, memory, tools, skills and integrations.
+It runs in a browser or its own desktop window with a Dock icon and menu bar.
+Applications such as Mochi and JP01 can still import the headless runtime without
+installing a desktop toolkit. JaegerAI is a reference application, not a dependency.
+
+**Development:** this work belongs to `dev`. The release branch remains unchanged.
+See [operator setup and architecture](docs/robot_operator.md) for the implementation,
+JaegerAI v1.0.5 comparison and the remaining robot/avatar integration boundaries.
 
 ```bash
 pip install jaeger-agent          # llama.cpp included; no server, no API key
@@ -56,10 +62,10 @@ the loop — roughly 43,000 lines across 178 modules:
 
 What remains in JaegerAI:
 
-- Windowed, TUI, tray, and installer experiences
+- Its own desktop, virtual-office and business workflow experiences
 - Characters, personas and the personality system
 - Desktop/personal-assistant tools that need a Mac rather than an agent
-- Instance management, model catalogue, plugins, and product policy
+- Its instance management, product plugins and cloud-first routing policy
 - Its own `AgentRuntime` implementation over that pipeline
 
 A short list of seams still reaching back into the host — a memory backend,

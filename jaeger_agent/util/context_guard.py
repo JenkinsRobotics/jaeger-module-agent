@@ -81,6 +81,7 @@ class ContextBudget:
     # bound). The agent wires this from ``layout.logs_dir`` at
     # construction time when the layout is available.
     artifact_dir: Any = None    # pathlib.Path | None
+    prune_stale_results: bool = False
 
     @property
     def prompt_budget(self) -> int:
@@ -300,6 +301,26 @@ class ContextGuard:
         return cost
 
     # ── trim ───────────────────────────────────────────────────────
+
+    def prune_stale_results(self, messages: list[Message]) -> list[Message]:
+        """JaegerAI 1.0.5 pattern: keep four recent results, offload verbose older ones.
+
+        Pruning requires a durable full result. A failed artifact write leaves
+        the original evidence in context.
+        """
+        if not self.budget.prune_stale_results or self.budget.artifact_dir is None:
+            return messages
+        indices = [i for i, m in enumerate(messages) if m.get("role") == "tool"]
+        result = list(messages)
+        for index in indices[:-4]:
+            content = messages[index].get("content")
+            if not isinstance(content, str) or len(content) <= 2400 or "[earlier tool output:" in content:
+                continue
+            artifact = self._persist_artifact(content)
+            if artifact is not None:
+                result[index] = {**messages[index], "content": content[:900] +
+                    f"\n[earlier tool output: full result at {artifact}]\n" + content[-500:]}
+        return result
 
     def trim_to_fit(
         self,

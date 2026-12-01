@@ -26,6 +26,17 @@ Companion docs live beside this one:
 
 ---
 
+## Operator application (development)
+
+The robot platform update adds an optional `jaeger_agent.ui` application around
+the same runtime described below. The desktop shell and browser share a loopback
+service; the primary loop is not replaced. Avatar rendering is consumed through
+`jaeger-animation`, and physical capability policy remains with the robot host.
+See [the operator implementation and loop comparison](robot_operator.md).
+
+The extraction history below predates this explicit expansion of application
+scope. Its core execution and host-boundary rules still apply.
+
 ## 0. What belongs here at all
 
 **Applications are where things are designed, developed and tested. Only

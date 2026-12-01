@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/JenkinsRobotics/JaegerAvatar",
+  "path": "avatars/jaeger/avatar.yaml",
+  "sha256": "cff3ac3ab2e63fd076b3c8c18833ae579ce850818e3cbf467100767a8ed0e61e",
+  "representations": [
+    "mascot_2d",
+    "mascot_3d",
+    "mascot_led"
+  ],
+  "renderer": "jaeger-animation \u00b7 jaeger-head",
+  "rebuild": "python scripts/sync_default_avatar.py /path/to/JaegerAvatar/avatars/jaeger"
+}

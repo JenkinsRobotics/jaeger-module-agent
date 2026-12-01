@@ -1,0 +1,73 @@
+"""Validated, atomic configuration for the standalone robot application."""
+import json
+import os
+import tempfile
+from pathlib import Path
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field
+from ..core.config import AgentConfig
+from ..core.integrations import Integration
+
+
+class VoiceSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = False
+    microphone_enabled: bool = False
+    voice: str = "af_heart"
+    hearing: str = "base.en"
+    input_device: int | str | None = None
+    output_device: int | str | None = None
+
+
+def default_agent():
+    from ..core.policy import DEFAULT_LLM, LLMS
+    choice = LLMS[DEFAULT_LLM]
+    return AgentConfig(provider="llama_cpp", model=choice.path.stem, model_path=str(choice.path),
+                       persist_sessions=True, record_history=True, helpers_enabled=True)
+
+
+class AvatarSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = True
+    library_dir: str = str(Path(__file__).parent / "avatars")
+    pack: str = Field(default="jaeger", pattern=r"^[a-zA-Z0-9_-]{1,80}$")
+    representation: str = "mascot_2d"
+    accent: str = Field(default="#5b8fff", pattern=r"^#[0-9a-fA-F]{6}$")
+    width: int = Field(default=512, ge=16, le=2048)
+    height: int = Field(default=512, ge=16, le=2048)
+
+
+class Appearance(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    app_icon: Literal["legacy", "shield"] = "legacy"
+    menu_icon: Literal["legacy", "pillbot"] = "legacy"
+    menu_style: Literal["classic", "control_center"] = "control_center"
+
+
+class Settings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    robot_name: str = Field(default="Jaeger", min_length=1, max_length=80)
+    robot_profile: str = Field(default="generic", pattern=r"^[a-zA-Z0-9_-]{1,40}$")
+    agent: AgentConfig = Field(default_factory=default_agent)
+    avatar: AvatarSettings = Field(default_factory=AvatarSettings)
+    appearance: Appearance = Field(default_factory=Appearance)
+    voice: VoiceSettings = Field(default_factory=VoiceSettings)
+    integrations: list[Integration] = Field(default_factory=list, max_length=32)
+
+
+def load(path: Path) -> Settings:
+    return Settings.model_validate_json(path.read_text()) if path.exists() else Settings()
+
+
+def save(path: Path, settings: Settings):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=".settings-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            json.dump(settings.model_dump(), stream, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)

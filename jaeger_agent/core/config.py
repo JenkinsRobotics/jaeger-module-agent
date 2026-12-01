@@ -128,6 +128,18 @@ class AgentConfig(BaseModel):
         ),
     )
 
+    context_protection: bool = True
+    prune_stale_results: bool = True
+    max_tool_calls: int = Field(24, ge=1, le=256)
+    turn_timeout_s: float = Field(180, ge=1, le=3600)
+    turn_token_budget: int = Field(0, ge=0, le=2_000_000)
+    persist_sessions: bool = False
+    record_history: bool = False
+    helpers_enabled: bool = False
+    helper_workers: int = Field(2, ge=1, le=4)
+    helper_timeout_s: float = Field(120, ge=1, le=600)
+    disabled_tools: list[str] = Field(default_factory=list)
+
     # ── llama_cpp only ───────────────────────────────────────────────
     # Defaults match jaeger_agent.adapters.local_llama._LLAMA_DEFAULTS,
     # which in turn match JaegerAI's LlamaCppPythonClient — so a robot

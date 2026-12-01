@@ -34,6 +34,8 @@ import json
 import os
 import pathlib
 import time
+import threading
+from urllib.parse import urlsplit
 from typing import Any, Mapping
 
 from .config import AgentConfig
@@ -140,6 +142,13 @@ def build_adapter(cfg: AgentConfig) -> Any:
             temperature=cfg.temperature,
         )
 
+    if provider == "mlx":
+        if not cfg.model_path:
+            raise ValueError("MLX requires a local model directory or Hugging Face model id in model_path")
+        from ..adapters.mlx import MLXAdapter
+        return MLXAdapter(model_path=cfg.model_path, model_name=cfg.model or cfg.model_path,
+                          defaults={"max_tokens": cfg.max_tokens})
+
     if provider == "anthropic":
         if not api_key:
             raise RuntimeError(
@@ -170,7 +179,7 @@ def build_adapter(cfg: AgentConfig) -> Any:
     return OpenAIAdapter(
         provider=provider,
         model=cfg.model or "gpt-4o-mini",
-        api_key=api_key or None,
+        api_key=api_key or ("local" if base_url and urlsplit(base_url).hostname in {"127.0.0.1", "localhost", "::1"} else None),
         base_url=base_url,
         max_tokens=cfg.max_tokens,
         temperature=cfg.temperature,
@@ -206,6 +215,7 @@ class DefaultAgentRuntime:
         from .workspace import ensure_bound
 
         workspace = ensure_bound()
+        self.workspace = workspace
         self.skills = _load_skills(workspace)
         # A caller-supplied adapter wins — this is the seam for
         # in-process weights the config language cannot describe.
@@ -214,6 +224,17 @@ class DefaultAgentRuntime:
         self._sessions: dict[str, JaegerAgent] = {}
         self._events: Any = None
         self._closed = False
+        self.extra_tools = []
+        self.last_usage = {}
+        self.store = None
+        self.helpers = None
+        if self.config.persist_sessions or self.config.record_history or self.config.helpers_enabled:
+            from .runtime_store import RuntimeStore
+            self.store = RuntimeStore(workspace.memory_dir / "runtime.sqlite3")
+        if self.config.helpers_enabled:
+            from .helpers import BoundedHelpers
+            self.helpers = BoundedHelpers(self.store, max_workers=self.config.helper_workers,
+                                          timeout_s=self.config.helper_timeout_s)
 
     def start(self, *, events: Any = None, bus: Any = None) -> None:
         """Optional lifecycle hook — the bridge hands us its event sink.
@@ -238,7 +259,7 @@ class DefaultAgentRuntime:
         def tool_progress(name: str, phase: str, data: Any) -> None:
             if phase == "start":
                 started[name] = time.monotonic()
-                events.tool(name, "start")
+                events.tool(name, "start", detail=json.dumps({"arguments": data}, default=str)[:8000])
                 return
             # The loop times the call itself and passes the number in
             # ``data``; prefer it over timing from here, which also
@@ -252,14 +273,27 @@ class DefaultAgentRuntime:
             events.tool(name, phase, elapsed_s=elapsed)
 
         def thinking(state: str) -> None:
-            events.activity("thinking", str(state)[:200])
+            events.activity("thinking", str(state)[:8000])
 
-        return AgentCallbacks(tool_progress=tool_progress, thinking=thinking)
+        def step(index, message):
+            events.activity("model_step", f"Model round {index}")
+
+        def tool_done(name, args, content, ok, error, elapsed_s):
+            observer = getattr(events, "tool_result", None)
+            if observer:
+                observer(name, elapsed_s=elapsed_s,
+                         detail=json.dumps({"ok": ok, "result": content, "error": error}, default=str)[:12000])
+
+        return AgentCallbacks(tool_progress=tool_progress, thinking=thinking, step=step, tool_done=tool_done)
 
     @property
     def adapter(self) -> Any:
         if self._adapter is None:
             self._adapter = build_adapter(self.config)
+        if self.config.helpers_enabled:
+            from .helpers import SerializedAdapter
+            if not isinstance(self._adapter, SerializedAdapter):
+                self._adapter = SerializedAdapter(self._adapter)
         self._apply_vision_handler(self._adapter)
         return self._adapter
 
@@ -285,6 +319,12 @@ class DefaultAgentRuntime:
         """The agent owning ``session_key``'s transcript, built on first use."""
         agent = self._sessions.get(session_key)
         if agent is None:
+            from ..loop.budget import TurnLimits
+            from ..util.context_guard import ContextBudget, ContextGuard
+            guard = ContextGuard(ContextBudget(ctx_window=self.config.ctx,
+                reserve_for_completion=min(self.config.max_tokens, self.config.ctx // 2),
+                artifact_dir=self.workspace.logs_dir / "tool_results",
+                prune_stale_results=self.config.prune_stale_results)) if self.config.context_protection else None
             agent = JaegerAgent(
                 adapter=self.adapter,
                 system_prompt=self.config.system_prompt or system_prompt,
@@ -294,9 +334,72 @@ class DefaultAgentRuntime:
                 tools=None if self.config.tools_enabled else [],
                 max_iterations=self.config.max_iterations,
                 callbacks=self._callbacks(),
+                context_guard=guard,
+                turn_limits=TurnLimits(self.config.max_tool_calls, self.config.turn_timeout_s,
+                                       self.config.turn_token_budget),
             )
+            if self.config.persist_sessions and self.store:
+                agent.messages = self.store.load(session_key)
             self._sessions[session_key] = agent
+        self._configure_tools(session_key, agent)
         return agent
+
+    def _configure_tools(self, session_key, agent):
+        if not self.config.tools_enabled:
+            agent._all_tools, agent._dispatch_by_name = [], {}
+            agent._tools_filter_locked = True
+        elif self.config.disabled_tools or self.helpers or self.extra_tools:
+            from jaeger_os.core.tools.tool_registry import get_tools
+            from ..loop.jaeger_agent import _exclude_beta
+            tools = _exclude_beta(get_tools()) + list(self.extra_tools)
+            if self.helpers:
+                tools += self.helpers.tools(session_key, agent)
+            agent._all_tools = [t for t in tools if t.name not in self.config.disabled_tools]
+            agent._dispatch_by_name = {t.name: t for t in agent._all_tools}
+            agent._tools_filter_locked = True
+
+    def _turn(self, text, *, session_key, on_delta=None, system_prompt="", content=None):
+        if self._closed:
+            return TurnResult(error="runtime is closed", outcome="failed")
+        agent = None
+        timer = None
+        expired = threading.Event()
+        result = TurnResult()
+        try:
+            agent = self.agent_for(session_key, system_prompt=system_prompt)
+            agent.callbacks.stream_delta = on_delta
+            from .cancellation import current_cancellation, turn_cancellation
+            cancel = current_cancellation() or threading.Event()
+            def deadline():
+                expired.set()
+                cancel.set()
+            timer = threading.Timer(self.config.turn_timeout_s, deadline)
+            timer.daemon = True
+            timer.start()
+            with turn_cancellation(cancel):
+                result.text = agent.run_turn(text, content=content)
+            if expired.is_set():
+                agent.last_halt_reason = "turn time budget exhausted"
+            result.halt_reason = agent.last_halt_reason
+            if result.halt_reason:
+                result.outcome = "interrupted" if result.halt_reason == "interrupted" else "incomplete"
+        except Exception as exc:
+            result.error = f"{type(exc).__name__}: {exc}"
+            result.outcome = "failed"
+        finally:
+            if timer:
+                timer.cancel()
+            if agent is not None:
+                agent.callbacks.stream_delta = None
+                result.usage = {"prompt_tokens": agent.last_prompt_tokens,
+                                "completion_tokens": agent.last_completion_tokens,
+                                "model_rounds": agent.last_iteration_count}
+                self.last_usage = result.usage
+                if self.config.persist_sessions and self.store:
+                    self.store.save(session_key, agent.messages)
+            if (self.config.persist_sessions or self.config.record_history) and self.store:
+                self.store.record(session_key, text, result.text, result.outcome, result.error)
+        return result
 
     def warmup(
         self,
@@ -326,17 +429,7 @@ class DefaultAgentRuntime:
         self, text: str, *, session_key: str = "default", on_delta: Any = None,
     ) -> TurnResult:
         """Run one turn. ``on_delta`` gets the reply's text as it is written."""
-        if self._closed:
-            return TurnResult(error="runtime is closed")
-        try:
-            agent = self.agent_for(session_key)
-            agent.callbacks.stream_delta = on_delta
-            try:
-                return TurnResult(text=agent.run_turn(text))
-            finally:
-                agent.callbacks.stream_delta = None
-        except Exception as exc:  # noqa: BLE001 — one bad turn must not kill the node
-            return TurnResult(error=f"{type(exc).__name__}: {exc}")
+        return self._turn(text, session_key=session_key, on_delta=on_delta)
 
     def run_multimodal_turn(
         self,
@@ -353,17 +446,8 @@ class DefaultAgentRuntime:
         the exact provider payload.  Both land in the runtime-owned transcript;
         no framework history is involved.
         """
-        if self._closed:
-            return TurnResult(error="runtime is closed")
-        try:
-            agent = self.agent_for(session_key, system_prompt=system_prompt)
-            agent.callbacks.stream_delta = on_delta
-            try:
-                return TurnResult(text=agent.run_turn(text, content=content))
-            finally:
-                agent.callbacks.stream_delta = None
-        except Exception as exc:  # noqa: BLE001 — match run_turn's boundary
-            return TurnResult(error=f"{type(exc).__name__}: {exc}")
+        return self._turn(text, session_key=session_key, on_delta=on_delta,
+                          system_prompt=system_prompt, content=content)
 
     def prime(self, session_key: str, examples: Any) -> None:
         """Open a conversation with example exchanges, each ``(user_text,
@@ -401,6 +485,10 @@ class DefaultAgentRuntime:
         agent = self._sessions.pop(session_key, None)
         if agent is not None:
             agent.interrupt()
+        if getattr(self, "helpers", None):
+            self.helpers.cancel(parent=session_key)
+        if self.store:
+            self.store.reset(session_key)
 
     def steer(self, text: str) -> bool:
         """Mid-turn redirect. Only a session actually running can take one."""
@@ -411,6 +499,8 @@ class DefaultAgentRuntime:
         agent = self._sessions.get(session_key)
         if agent is not None:
             agent.interrupt()
+        if getattr(self, "helpers", None):
+            self.helpers.cancel(parent=session_key)
 
     def health(self) -> dict[str, Any]:
         # Report the ADAPTER's model label, not the config field. Under
@@ -437,12 +527,16 @@ class DefaultAgentRuntime:
         self._closed = True
         for agent in self._sessions.values():
             agent.interrupt()
+        if self.helpers:
+            self.helpers.close()
         self._sessions.clear()
         self._vision_handler = None
         adapter, self._adapter = self._adapter, None
         close = getattr(adapter, "close", None)
         if callable(close):
             close()
+        if self.store:
+            self.store.close()
 
 
 def create_runtime(
