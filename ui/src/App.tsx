@@ -1493,6 +1493,7 @@ export function App({ compact = false }: { compact?: boolean }) {
   if (extra) content = <div className="robot-ui"><extra.Page go={setPage} /></div>;
   // The same sections in both windows: the main window starts with the panel docked, the chat window with it floating.
   const item = (id: string, label: string, icon: string) => ({ id, label, icon });
+  const under = <T,>(group: string, rows: T[]) => rows.map(row => ({ ...row, group }));   // rows under one folding caption in a section's panel
   const robotPages = (wanted: (id: string) => boolean) => PAGES.filter(p => wanted(p.id)).map(p => item(p.id, p.label, p.icon));
   const sections: ShellSection[] = [
     { id: "chat", title: "Chat", icon: "comment", controls: "conversation-history",
@@ -1500,12 +1501,14 @@ export function App({ compact = false }: { compact?: boolean }) {
       items: [{ ...item("chat", "Conversation", "comment"), hidden: true }, item("tasks", "Tasks & helpers", "workflow")],
       panel: (close, floating) => <ConversationHistory conversations={conversations} selected={state.session} busy={chatBusy} floating={floating}
         onSelect={id => { close(); void changeChat(id); }} onNew={() => { close(); void changeChat(); }} onClose={close} /> },
-    { id: "avatar", title: "Avatar", icon: "character", items: [...robotPages(id => AVATAR_PAGES.includes(id)), item("voice", "Voice", "mic")] },
-    { id: "agent", title: "Agent", icon: "brain", items: [item("models", "Models", "cpu"), item("memory", "Memory", "history"), item("tools", "Tools", "wrench"),
-      item("skills", "Skills", "sparkles"), item("integrations", "Integrations", "plug")] },
+    { id: "avatar", title: "Avatar", icon: "character", items: [
+      ...under("Packs", robotPages(id => ["avatars", "assets", "editors"].includes(id))), ...under("Playback", [...robotPages(id => ["outputs", "perform"].includes(id)), item("voice", "Voice", "mic")])] },
+    { id: "agent", title: "Agent", icon: "brain", items: [...under("Model", [item("models", "Models", "cpu"), item("memory", "Memory", "history")]),
+      ...under("Abilities", [item("tools", "Tools", "wrench"), item("skills", "Skills", "sparkles"), item("integrations", "Integrations", "plug")])] },
     { id: "robot", title: "Robot", icon: "hardware", divider: true, items: [item("device", "This robot", "hardware"), ...robotPages(id => !AVATAR_PAGES.includes(id) && id !== "display-settings")] },
     { id: "settings", title: "Settings", icon: "settings", bottom: true,
-      items: [item("appearance", "Appearance", "monitor"), ...robotPages(id => id === "display-settings").map(p => ({ ...p, icon: "display" })), item("settings", "Settings", "settings")] },
+      items: [...under("Look", [item("appearance", "Appearance", "monitor"), ...robotPages(id => id === "display-settings").map(p => ({ ...p, icon: "display" }))]),
+        ...under("App", [item("settings", "Settings", "settings")])] },
   ];
   const brand = { name: "Jaeger", suffix: "Agent", mark: `/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}` };
   const newChat = () => { if (!chatBusy) void changeChat(); };

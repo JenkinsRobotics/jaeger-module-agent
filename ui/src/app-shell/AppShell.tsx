@@ -19,7 +19,7 @@ import './app-shell.css';
 
 export type Connection = 'connected' | 'offline' | 'local' | 'waiting';
 /** `hidden`: a page of the category that its panel does not list, because pressing the category itself opens it. */
-export type ShellItem = { id: string; label: string; icon: string | ReactNode; badge?: number | string; href?: string; disabled?: boolean; pressed?: boolean; hidden?: boolean; onSelect?: () => void };
+export type ShellItem = { id: string; label: string; icon: string | ReactNode; badge?: number | string; href?: string; disabled?: boolean; pressed?: boolean; hidden?: boolean; /** Rows with the same `group` sit under one caption that folds them away. */ group?: string; onSelect?: () => void };
 /** A category: one button in the rail, and a panel of its own. `icon` is the button (its first item's icon when not
  *  given). `bottom` keeps it at the foot of the rail (settings). The panel lists `items`; `panel` adds the category's
  *  own content under them (a list of chats); it is handed `close`, to shut a floating panel, and whether it is floating. `controls` is the id of
@@ -51,6 +51,12 @@ export function Row({ item, current, onSelect }: { item: ShellItem; current?: bo
     ? <a {...shared} href={item.href} target="_blank" rel="noreferrer">{body}</a>
     : <button {...shared} type="button" disabled={item.disabled} aria-pressed={item.pressed} onClick={go}>{body}</button>;
 }
+
+/** Rows in order, as runs that share a `group` ('' for rows with none). */
+const grouped = (items: ShellItem[]) => items.reduce<[string, ShellItem[]][]>((runs, it) => {
+  const last = runs[runs.length - 1];
+  if (last && last[0] === (it.group ?? '')) last[1].push(it); else runs.push([it.group ?? '', [it]]);
+  return runs; }, []);
 
 const NARROW = '(max-width: 760px)';      // too narrow to give a docked panel a column: it floats
 
@@ -90,6 +96,7 @@ export function AppShell({ id, brand, sections, current, onSelect, tools, settin
   useEffect(() => { if (home) setActive(home); }, [home]);
   const [peek, setPeek] = useState<string | null>(null);  // the category whose panel is floating
   const [menu, setMenu] = useState<string | null>(null); // the foot menu that is open
+  const [folded, setFolded] = useState<Record<string, boolean>>({});   // captions folded this visit; before that, as remembered
   const leaving = useRef<number>();
   const stay = () => window.clearTimeout(leaving.current);
   const close = () => { stay(); setPeek(null); };
@@ -129,8 +136,13 @@ export function AppShell({ id, brand, sections, current, onSelect, tools, settin
     </button>);
   const panel = (s: ShellSection | undefined, floating: boolean) => s ? <>
     {s.title ? <div className="nx-panel-title">{s.title}</div> : null}
-    {s.items.some(it => !it.hidden) ? <div className="nx-section-items">{s.items.filter(it => !it.hidden).map(it =>
-      <Row key={it.id} item={it} current={it.id === current} onSelect={() => { go(it); if (floating) close(); }} />)}</div> : null}
+    {grouped(s.items.filter(it => !it.hidden)).map(([group, items]) => {
+      const key = `nx-shell-${id}-fold-${s.id}-${group}`, shut = group ? folded[key] ?? remembered(key, false) : false;
+      return <div key={group || items[0].id} className="nx-section-items">
+        {group ? <button type="button" className="nx-caption" aria-expanded={!shut} onClick={() => { setFolded({ ...folded, [key]: !shut }); remember(key, !shut); }}>
+          <span>{group}</span><Icon name={shut ? 'chevron-right' : 'chevron-down'} /></button> : null}
+        {shut ? null : items.map(it => <Row key={it.id} item={it} current={it.id === current} onSelect={() => { go(it); if (floating) close(); }} />)}
+      </div>; })}
     {s.panel?.(close, floating)}
   </> : null;
   const mark = typeof brand.mark === 'string' ? <img src={brand.mark} alt="" /> : brand.mark;

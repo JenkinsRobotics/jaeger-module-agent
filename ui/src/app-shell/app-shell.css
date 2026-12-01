@@ -132,3 +132,9 @@
 .nx-inset .nx-head-btn { width: 28px; height: 26px; margin-bottom: 4px; } .nx-inset .nx-head-title { padding-bottom: 4px; }
 .nx-inset .nx-tray { padding-top: 34px; }
 .nx-pop .nx-sep { margin: 4px 0; background: var(--aether-color-border); }
+/* A caption over a group of rows in a panel; pressing it folds the group away. */
+.nx-caption { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 28px; margin-top: 8px; padding: 0 8px; box-sizing: border-box; border: 0; border-radius: 6px;
+  background: transparent; color: var(--aether-color-text-dim); font: 400 12px var(--aether-font-family); text-align: left; cursor: pointer; --nx-icon: 12px; }
+.nx-caption .nx-icon { opacity: 0; } .nx-caption:hover .nx-icon, .nx-caption:focus-visible .nx-icon, .nx-caption[aria-expanded="false"] .nx-icon { opacity: 1; }
+.nx-caption:hover { color: var(--aether-color-text); }
+.nx-caption:focus-visible { outline: 2px solid var(--aether-color-border-focus, var(--aether-color-accent)); outline-offset: -2px; }
