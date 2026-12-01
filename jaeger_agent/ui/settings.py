@@ -35,6 +35,8 @@ class AvatarSettings(BaseModel):
     accent: str = Field(default="#5b8fff", pattern=r"^#[0-9a-fA-F]{6}$")
     width: int = Field(default=512, ge=16, le=2048)
     height: int = Field(default=512, ge=16, le=2048)
+    fps: int = Field(default=30, ge=1, le=60)
+    gpu: Literal["webgpu", "webgl"] = "webgpu"
 
 
 class Appearance(BaseModel):

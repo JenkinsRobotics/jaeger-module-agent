@@ -1,0 +1,16 @@
+.robot-ui .library { height: 100%; overflow-y: auto; padding: 22px 26px; }
+.robot-ui .library header h2 { margin: 0 0 4px; font-size: 20px; }
+.robot-ui .library header p, .robot-ui .library small { color: var(--aether-color-text-dim); }
+.robot-ui .library header p { margin: 0 0 12px; }
+.robot-ui .library input[type=search] { width: min(320px, 100%); padding: 7px 10px; font: inherit; color: var(--aether-color-text); background: var(--aether-color-bg-panel); border: 1px solid var(--aether-color-border-control); border-radius: var(--aether-radius-button); }
+.robot-ui .library .note { margin: 10px 0 0; color: var(--aether-color-accent); }
+.robot-ui .library .packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 16px; }
+.robot-ui .library article { padding: 12px 14px; background: var(--aether-color-bg-panel); border: 1px solid var(--aether-color-border-subtle); border-radius: var(--aether-radius-panel); }
+.robot-ui .library h3 { margin: 0 0 8px; font-size: 15px; text-transform: capitalize; }
+.robot-ui .library ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.robot-ui .library li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.robot-ui .library li > span:first-child { display: grid; min-width: 0; }
+.robot-ui .library li small { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.robot-ui .library .do { display: flex; gap: 6px; flex: none; }
+.robot-ui .library .do .ghost { padding: 3px 10px; font-size: 12px; }
+.robot-ui .library .do .ghost:disabled { color: var(--aether-color-accent); border-color: var(--aether-color-accent); cursor: default; }

@@ -244,13 +244,18 @@ class Loop:
                 if op == 'text': self.engine.send_text(str(r.get('text', '')))
                 elif op == 'persona':   # who it is now, and (when the app names one) the character's voice in the same voice module
                     voice = r.get('voice')
-                    self.engine.switch_session(r['session'], told(r), **({'voice': voice} if voice else {}))
+                    if r.get('preserve_history'):
+                        self.engine.update_persona(told(r), **({'voice': voice} if voice else {}))
+                    else:
+                        self.engine.switch_session(r['session'], told(r), **({'voice': voice} if voice else {}))
                     self.engine.manner = how(r)
-                    if self.examples: self.engine.prime(self.examples)
+                    if self.examples and not r.get('preserve_history'): self.engine.prime(self.examples)
+                    if r.get('id'): self.emit({'id': r['id'], 'ok': True})
                     if voice: self.emit({'report': self.report()})
                 elif op == 'say': self.say(r)
                 elif op == 'scene': self.engine.perform(r.get('script'), fit=self.fitter(strict=True)[0])
             except Exception as exc:
+                if op == 'persona' and r.get('id'): self.emit({'id': r['id'], 'error': str(exc)})
                 if op == 'scene' and isinstance(exc, ValueError): self.emit({'event': 'scene', 'text': 'refused', 'data': str(exc)})   # a script it could not read: the director is told, nothing is said
                 elif not getattr(exc, 'told', False): self.emit({'event': 'status', 'text': f'error: {exc}'})   # the engine reports a turn's own failure
             finally:
@@ -287,9 +292,10 @@ def schema():
 
 
 def main():
-    # The short tool list: the model reads ~15,000 tokens of tool text at start-up with every tool shown
-    # (about 48 s here against about 15 s). JAEGER_FULL_TOOLS=1 shows every tool.
-    os.environ.setdefault('JAEGER_TOOLSET_SCOPING', '1')
+    # Robots get the complete registry by default. Opt into the shorter scoped
+    # list explicitly when startup cost matters more than the full catalog.
+    os.environ.setdefault('JAEGER_TOOLSET_SCOPING', '0')
+    os.environ.setdefault('JAEGER_FULL_TOOLS', '1' if os.environ['JAEGER_TOOLSET_SCOPING'] != '1' else '0')
     wire = os.fdopen(os.dup(1), 'w')                         # the app's pipe; everything else that prints goes to the log
     os.dup2(2, 1); sys.stdout = sys.stderr
     lock = threading.Lock()
@@ -339,6 +345,18 @@ def main():
                                 **({'kokoro_voice': start['voice']} if start.get('voice') else {})),   # the character's own voice, when the host names one
         runtime_config={**({} if key == DEFAULT_LLM else {'model_path': str(LLMS[key].path)}),   # no path: the agent loads its default
                         **{k: start[k] for k in ('max_tokens', 'temperature', 'timeout_s') if k in start}})
+    class Events:
+        def activity(self, kind, text, **_):
+            emit({'event': kind, 'text': text})
+        def tool(self, name, phase, **data):
+            if any(word in name.lower() for word in ('credential', 'secret', 'token')):
+                data = {'detail': '[credential details hidden]'}
+            emit({'event': 'tool', 'text': name, 'data': {'phase': phase, **data}})
+        def tool_result(self, name, **data):
+            if any(word in name.lower() for word in ('credential', 'secret', 'token')):
+                data = {'detail': '[credential details hidden]'}
+            emit({'event': 'tool', 'text': name, 'data': {'phase': 'result', **data}})
+    engine.observe(Events())
     engine.manner = how(start)
     engine.load()                                            # on this, the main thread: the MLX voice crashes at exit otherwise
     if loop.examples: engine.prime(loop.examples)            # the conversation it starts in; each later one is shown them as it opens

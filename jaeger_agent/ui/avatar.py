@@ -5,9 +5,7 @@ agent identity, memory, permissions, or model. Audio is played by the existing
 speech engine; this adapter follows its PCM envelope without replaying it.
 """
 from pathlib import Path
-import queue
 import threading
-import time
 from urllib.parse import urlencode
 
 
@@ -18,11 +16,6 @@ class AvatarView:
         self.preview = None
         self.url = self.renderer_url = self.error = ""
         self.lock = threading.RLock()
-        self.generation = 0
-        self.closed = False
-        self.clips = queue.Queue(maxsize=8)
-        self.worker = threading.Thread(target=self._mouth, daemon=True, name="avatar-envelope")
-        self.worker.start()
 
     def configure(self, settings):
         with self.lock:
@@ -67,7 +60,9 @@ class AvatarView:
                         raise ValueError("Pack must be inside the selected avatar library")
                     self.body, _ = open_part("animation", "open_body", pack=pack,
                                              representation=self.settings.representation or None,
-                                             width=self.settings.width, height=self.settings.height, fps=30)
+                                             width=self.settings.width, height=self.settings.height, fps=self.settings.fps, gpu=self.settings.gpu)
+                    from ..body.tools import avatar_tool
+                    self.body.on_cue = lambda call, body=self.body: avatar_tool(body.control)(**{k: v for k, v in call.items() if k != 'hold'})
                     self.renderer_url = self.body.serve() if self.body.live else ""
                     if self.renderer_url:
                         self.renderer_url += "&" + urlencode({"accent": self.settings.accent, "preview": "1"})
@@ -99,7 +94,8 @@ class AvatarView:
     def control(self, op, value=None, ttl_ms=5000):
         with self.lock:
             if self.body:
-                self.body.control(op, value, ttl_ms)
+                return self.body.control(op, value, ttl_ms)
+            return {"ok": False, "error": "No avatar attached"}
 
     def event(self, event, text):
         if event in {"user", "thinking", "model_step"}:
@@ -117,44 +113,18 @@ class AvatarView:
             self.control("emotion", "neutral")
 
     def audio(self, pcm, sample_rate):
-        if not self.body:
-            return
-        try:
-            self.clips.put_nowait((self.generation, pcm, sample_rate))
-        except queue.Full:
-            pass  # presentation drops stale work rather than delaying speech
-
-    def _mouth(self):
-        while not self.closed:
-            try:
-                generation, pcm, rate = self.clips.get(timeout=.1)
-            except queue.Empty:
-                continue
-            if generation != self.generation:
-                continue
-            import numpy as np
-            frames = np.asarray(pcm, dtype=np.float32).reshape(-1)
-            step = max(1, int(rate / 30))
-            start = time.monotonic()
-            for offset in range(0, len(frames), step):
-                if self.closed or generation != self.generation:
-                    break
-                part = frames[offset:offset+step]
-                opening = min(1.0, float(np.sqrt(np.mean(part * part))) * 7)
-                self.control("speaking", True, 300)
-                self.control("jaw", opening, 150)
-                time.sleep(max(0, start + (offset + step) / rate - time.monotonic()))
-            self.control("jaw", 0, 100)
+        with self.lock:
+            if self.body:
+                self.body.player.play(pcm, sample_rate, getattr(pcm, 'marks', ()), getattr(pcm, 'cues', ()))
 
     def stop(self):
         with self.lock:
-            self.generation += 1
+            if self.body:
+                self.body.player.stop()
             self.control("stop")
 
     def close(self):
-        self.closed = True
         self.stop()
-        self.worker.join(timeout=1)
         with self.lock:
             if self.body:
                 self.body.close()

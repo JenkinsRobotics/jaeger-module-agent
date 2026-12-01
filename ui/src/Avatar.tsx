@@ -8,6 +8,8 @@ export type AvatarSettings = {
   accent: string;
   width: number;
   height: number;
+  fps?: number;
+  gpu?: "webgpu" | "webgl";
 };
 type Snapshot = {
   url: string;
@@ -52,6 +54,8 @@ export function Avatar({
     settings.accent,
     settings.width,
     settings.height,
+    settings.fps,
+    settings.gpu,
   ]);
   async function save(next: AvatarSettings) {
     try {

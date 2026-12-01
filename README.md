@@ -13,7 +13,7 @@ installing a desktop toolkit. JaegerAI is a reference application, not a depende
 
 **Development:** this work belongs to `dev`. The release branch remains unchanged.
 See [operator setup and architecture](docs/robot_operator.md) for the implementation,
-JaegerAI v1.0.5 comparison and the remaining robot/avatar integration boundaries.
+JaegerAI v1.0.5 comparison. The [Mochi import](docs/mochi_import.md) adds the shared robot launcher, project pages, players, live body swaps and display settings.
 
 ```bash
 pip install jaeger-agent          # llama.cpp included; no server, no API key

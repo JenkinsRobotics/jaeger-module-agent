@@ -335,6 +335,7 @@ def test_avatar_consumes_module_body_without_changing_the_agent(tmp_path,monkeyp
     calls=[]
     class Body:
         live=True
+        player=type("Player", (), {"stop": lambda self: None})()
         status=""
         viewer="http://127.0.0.1:9999/view/index.html?token=test"
         def serve(self): return "http://127.0.0.1:9999/host/index.html?token=test"

@@ -11,7 +11,11 @@ from pathlib import Path
 import queue
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit, unquote
+from urllib.parse import urlsplit, unquote, parse_qsl
+import mimetypes
+import shutil
+from . import guard
+from .replies import File, Bytes, Stream
 import webbrowser
 
 from .service import Operator, BusyError
@@ -40,14 +44,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def trusted(self, mutation=False):
-        port = self.server.server_address[1]
-        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
-        if self.headers.get("Host") not in hosts:
-            self.reply(403, {"error": "Invalid local host"})
-            return False
-        origin = self.headers.get("Origin")
-        if origin and origin not in {f"http://{h}" for h in hosts}:
-            self.reply(403, {"error": "Cross-origin requests are not allowed"})
+        why = guard.refused(self.headers, self.server.server_address[1])
+        if why:
+            self.reply(403, {'error': why})
             return False
         if mutation and (self.headers.get("X-Jaeger-Request") != "1" or
                          self.headers.get("Content-Type", "").split(";")[0] != "application/json"):
@@ -55,43 +54,88 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def route(self, method, path, body):
+        screen = getattr(self.server, 'screen', None)
+        if screen is None or (path == '/health' and self.app is not None):
+            return False
+        from . import routes
+        request = {**body, '?': dict(parse_qsl(urlsplit(self.path).query))}
+        found = routes.answer(screen, method, path, request)
+        if found is None:
+            return False
+        self.route_reply(*found)
+        return True
+
+    def route_reply(self, code, value):
+        if isinstance(value, File):
+            with value.path.open('rb') as stream:
+                self.send_response(code)
+                self.send_header('Content-Type', value.kind or mimetypes.guess_type(value.path.name)[0] or 'application/octet-stream')
+                self.send_header('Content-Length', str(value.path.stat().st_size))
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.end_headers()
+                shutil.copyfileobj(stream, self.wfile, 64 * 1024)
+        elif isinstance(value, Bytes):
+            self.reply(code, value.data, value.kind)
+        elif isinstance(value, Stream):
+            self.send_response(code)
+            self.send_header('Content-Type', value.kind)
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            try:
+                for chunk in value.chunks:
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+            except OSError:
+                pass
+            finally:
+                close = getattr(value.chunks, 'close', None)
+                if close:
+                    close()
+                self.close_connection = True
+        else:
+            self.reply(code, value)
+
     def do_GET(self):
         if not self.trusted():
             return
         path = urlsplit(self.path).path
         try:
-            if path in {"/health", "/api/state"}:
-                return self.reply(200, self.app.snapshot())
-            if path == "/api/settings":
-                return self.reply(200, self.app.settings.model_dump())
-            if path == "/api/avatar":
-                return self.reply(200, self.app.avatar.snapshot())
-            if path == "/api/activity":
-                return self.reply(200, self.app.store.activity())
-            if path == "/api/history":
-                return self.reply(200, self.app.store.history(self.app.session))
-            if path == "/api/tasks":
-                return self.reply(200, self.app.store.tasks())
-            if path == "/api/tools":
-                return self.reply(200, self.app.tools())
-            if path == "/api/skills":
-                return self.reply(200, self.app.skills())
-            if path == "/api/memory":
-                return self.reply(200, memory.list_facts())
-            if path == "/api/device":
-                return self.reply(200, self.app.device())
-            if path == "/api/models":
-                return self.reply(200, self.app.models())
-            if path == "/api/integrations":
-                return self.reply(200, [{**c.model_dump(), **self.app.integrations.health.get(c.name, {})}
-                                        for c in self.app.settings.integrations])
-            if path == "/events":
-                return self.events()
+            if self.route('GET', path, {}):
+                return
+            if self.app is not None:
+                if path in {"/health", "/api/state"}:
+                    return self.reply(200, self.app.snapshot())
+                if path == "/api/settings":
+                    return self.reply(200, self.app.settings.model_dump())
+                if path == "/api/avatar":
+                    return self.reply(200, self.app.avatar.snapshot())
+                if path == "/api/activity":
+                    return self.reply(200, self.app.store.activity())
+                if path == "/api/history":
+                    return self.reply(200, self.app.store.history(self.app.session))
+                if path == "/api/tasks":
+                    return self.reply(200, self.app.store.tasks())
+                if path == "/api/tools":
+                    return self.reply(200, self.app.tools())
+                if path == "/api/skills":
+                    return self.reply(200, self.app.skills())
+                if path == "/api/memory":
+                    return self.reply(200, memory.list_facts())
+                if path == "/api/device":
+                    return self.reply(200, self.app.device())
+                if path == "/api/models":
+                    return self.reply(200, self.app.models())
+                if path == "/api/integrations":
+                    return self.reply(200, [{**c.model_dump(), **self.app.integrations.health.get(c.name, {})}
+                                            for c in self.app.settings.integrations])
+                if path == "/events":
+                    return self.events()
             asset = (STATIC / unquote(path.lstrip("/") or "index.html")).resolve()
             if STATIC.resolve() not in asset.parents or not asset.is_file():
                 return self.reply(404, {"error": "Not found"})
             kind = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".icns": "image/x-icns"}.get(asset.suffix, "application/octet-stream")
-            self.reply(200, asset.read_bytes(), kind)
+            self.route_reply(200, File(asset, kind))
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception as exc:
@@ -132,6 +176,10 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 raise ValueError("Expected a JSON object")
             path = urlsplit(self.path).path
+            if self.route('POST', path, data):
+                return
+            if self.app is None:
+                return self.reply(404, {'error': 'No such route'})
             if path in {"/say", "/api/chat"}:
                 value = self.app.submit(data.get("text"))
             elif path in {"/interrupt", "/api/stop"}:
@@ -181,10 +229,14 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(500, {"error": str(exc)[:500]})
 
 
-def create_server(operator, port=8791):
+def create_server(operator, port=8791, *, screen=None):
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
     server.operator = operator
+    if screen is None and operator is not None:
+        from .screen import operator_screen
+        screen = operator_screen(operator)
+    server.screen = screen
     return server
 
 

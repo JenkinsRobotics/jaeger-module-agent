@@ -11,6 +11,8 @@ import {
 } from "react";
 import { AppShell } from "./app-shell/AppShell";
 import { Activity, type ActivityEvent } from "./Activity";
+import { PAGES } from "./robot/pages/registry";
+import "./robot/app.css";
 import { Avatar, type AvatarSettings } from "./Avatar";
 import { Icon } from "./app-shell/AppShell";
 
@@ -159,6 +161,7 @@ const MARK = (
   </svg>
 );
 const TITLES: Record<string, string> = {
+  ...Object.fromEntries(PAGES.map(p => [p.id, p.label])),
   chat: "Conversation",
   tasks: "Tasks & helpers",
   device: "This robot",
@@ -1506,6 +1509,8 @@ export function App() {
         </div>
       </>
     );
+  const extra = PAGES.find(p => p.id === page);
+  if (extra) content = <div className="robot-ui"><extra.Page go={setPage} /></div>;
   return (
     <AppShell
       id="jaeger-agent"
@@ -1529,6 +1534,7 @@ export function App() {
           items: [
             { id: "device", label: "This robot", icon: "monitor" },
             { id: "voice", label: "Voice", icon: "mic" },
+            ...PAGES.map(p => ({ id: p.id, label: p.label, icon: p.icon })),
           ],
         },
         {

@@ -57,7 +57,7 @@ def main():
         "CFBundleName": "Jaeger Agent", "CFBundleDisplayName": "Jaeger Agent",
         "CFBundleExecutable": "JaegerAgent", "CFBundleIdentifier": identity,
         "CFBundleIconFile": "AppIcon", "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "1.2.0", "CFBundleVersion": "1",
+        "CFBundleShortVersionString": "1.3.0", "CFBundleVersion": "1",
         "LSMinimumSystemVersion": "12.0", "NSHighResolutionCapable": True,
         "NSMicrophoneUsageDescription": "Jaeger Agent uses the microphone when you enable robot hearing.",
         "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},

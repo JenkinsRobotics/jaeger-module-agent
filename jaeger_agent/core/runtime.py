@@ -344,6 +344,19 @@ class DefaultAgentRuntime:
         self._configure_tools(session_key, agent)
         return agent
 
+    def update_persona(self, session_key, system_prompt):
+        """Replace presentation instructions between turns, retaining the transcript."""
+        agent = self.agent_for(session_key)
+        previous = agent.system_prompt
+        agent.system_prompt = system_prompt
+        try:
+            # A new persona invalidates the local model's large system/tool prefix.
+            # Prefill it before acknowledging the swap, outside turn stale timers.
+            self.warmup(session_key=session_key)
+        except Exception:
+            agent.system_prompt = previous
+            raise
+
     def _configure_tools(self, session_key, agent):
         if not self.config.tools_enabled:
             agent._all_tools, agent._dispatch_by_name = [], {}

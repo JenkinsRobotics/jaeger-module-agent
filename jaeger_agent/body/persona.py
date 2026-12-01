@@ -5,7 +5,7 @@ The rules are tuned to how Gemma 4 E4B behaves (JaegerAvatar dev/docs/reality/ST
 exchanges the worker opens each conversation with (EXAMPLES in loop.py).
 """
 RULES = ("You know a lot: answer general questions from your own knowledge, right away. Do not search the web unless the user asks you "
-    "to search or look something up. Use get_time for the time or date.\n"
+    "to search or look something up. Use get_time for the time or date. Use calculate for arithmetic. When a tool is needed, call it and use its result before answering; moving the avatar does not answer the question.\n"
     "If asked who you are, answer as this AI character by name, and never call yourself Gemma or mention Google. "
     "Match the length to the question: a sentence or two for small talk, three or four to explain something. Asked for a story, "
     "the short-answer rule does not apply: tell the whole story in this reply, about six short sentences, with its ending. "
@@ -20,24 +20,13 @@ BODY_RULE = ("Show how you feel with this body: begin every reply with one avata
 
 
 def profile(character):
-    """A character sheet (a pack profile's `character`, or the character.yaml a bundle carries) as the words the model is given."""
-    prompt, identity, lore = character.get('prompt', {}), character.get('identity', {}), character.get('lore', {})
-    lines = [str(prompt[k]) for k in ('custom_instructions', 'soul', 'backstory') if prompt.get(k)]
-    if identity.get('role'): lines.insert(0, f"You are {identity['role']}.")
-    if identity.get('voice_tone'): lines.append(f"Your voice: {identity['voice_tone']}.")
-    if prompt.get('speech_patterns'): lines.append('How you talk: ' + '; '.join(map(str, prompt['speech_patterns'])) + '.')
-    if lore.get('quotes'): lines.append('Things you have said: ' + ' / '.join(map(str, lore['quotes'][:4])))
-    # Only the traits far from the middle change how a reply sounds; the rest would be noise in the prompt.
-    style = character.get('traits', {}).get('expression', {})
-    high = [k for k, v in style.items() if isinstance(v, (int, float)) and v >= .7]
-    low = [k for k, v in style.items() if isinstance(v, (int, float)) and v <= .15]
-    if high or low: lines.append('Style: ' + ', '.join([f'very high {k}' for k in high] + [f'almost no {k}' for k in low]) + '.')
-    return '\n'.join(lines)
+    from .character import profile as words
+    return words(character)
 
 
 def who(character, name):
-    """The first line of the instructions: an AI character, by name, then its profile."""
-    return f"You are {name}, an AI character. {profile(character)}"
+    from .character import who as words
+    return words(character, name)
 
 
 def persona(who, body='', controls=None):

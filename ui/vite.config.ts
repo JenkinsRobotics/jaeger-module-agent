@@ -7,7 +7,7 @@ export default defineConfig({
   build: { outDir: "../jaeger_agent/ui/static", emptyOutDir: true },
   server: {
     proxy: Object.fromEntries(
-      ["/api", "/events", "/say", "/health", "/interrupt"].map((path) => [
+      ["/api", "/events", "/say", "/health", "/interrupt", "/ui/config", "/agent", "/avatar", "/looks", "/players", "/settings", "/hardware", "/perform", "/texts", "/system", "/assets/file"].map((path) => [
         path,
         {
           target: "http://127.0.0.1:8791",

@@ -21,7 +21,9 @@ test("default Jaeger avatar renders and saves its view and accent", async ({ pag
   await page.getByLabel("Avatar representation", { exact: true }).selectOption("mascot_led");
   await page.getByLabel("Avatar output resolution", { exact: true }).selectOption("64x64");
   await page.getByRole("button", { name: "Apply avatar", exact: true }).click();
-  await expect.poll(() => canvas.evaluate((c: HTMLCanvasElement) => [c.width,c.height])).toEqual([64,64]);
+  await expect(async () => {
+    expect(await canvas.evaluate((c: HTMLCanvasElement) => [c.width,c.height])).toEqual([64,64]);
+  }).toPass({timeout:10000});
   expect(errors).toEqual([]);
 });
 
@@ -157,4 +159,21 @@ test("Rich TUI keeps its banner and commands and shares the primary session", as
     path: "/tmp/jaeger-agent-rich-tui.png",
     fullPage: true,
   });
+});
+
+test('imported robot pages share the operator server and apply display settings', async ({ page, request }) => {
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Avatar library', exact: true}).click();
+  await expect(page.getByRole('heading', {name:'Avatar library',exact:true})).toHaveCount(2);
+  await page.getByPlaceholder('Find a pack').fill('jaeger');
+  await expect(page.getByRole('button', {name:'Play',exact:true}).first()).toBeVisible();
+  await page.getByRole('button', {name:'Display settings',exact:true}).click();
+  await page.getByLabel('Brightness', {exact:false}).fill('0.6');
+  await page.getByLabel('Brightness', {exact:false}).press('Tab');
+  await expect(page.getByRole('status').filter({hasText:'Applied'})).toBeVisible();
+  expect((await (await request.get('/settings')).json()).settings.panel.brightness).toBe(.6);
+  for (const name of ['Outputs', 'Assets', 'Editors', 'Perform', 'System']) {
+    await page.getByRole('button', {name,exact:true}).click();
+    await expect(page.locator('.robot-ui')).toBeVisible();
+  }
 });

@@ -412,3 +412,26 @@ def test_the_engine_shows_the_examples_to_the_conversation_it_is_in() -> None:
     engine.switch_session("vita", "You are Vita.")
     assert rt.agent_for("vita").messages == []                       # each conversation is shown its own
     rt.close()
+
+
+def test_persona_swap_warms_new_prompt_and_preserves_conversation():
+    class WarmAdapter(ScriptedAdapter):
+        def warmup(self, *, system_prompt, tools):
+            self.warmed = system_prompt
+            if system_prompt == "broken":
+                raise RuntimeError("prefill failed")
+
+    adapter = WarmAdapter()
+    rt = DefaultAgentRuntime(config={"tools_enabled": False}, adapter=adapter)
+    rt.run_turn("remember cobalt", session_key="robot")
+    agent = rt.agent_for("robot")
+    transcript = list(agent.messages)
+    rt.update_persona("robot", "new face")
+    assert rt.agent_for("robot") is agent
+    assert agent.messages == transcript
+    assert adapter.warmed == agent.system_prompt == "new face"
+    with pytest.raises(RuntimeError, match="prefill failed"):
+        rt.update_persona("robot", "broken")
+    assert agent.system_prompt == "new face"
+    assert agent.messages == transcript
+    rt.close()

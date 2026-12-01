@@ -536,3 +536,18 @@ def test_builtin_runtime_interrupt_is_session_scoped():
     runtime.interrupt(session_key="missing")
     runtime.interrupt(session_key="one")
     assert calls == ["one"]
+
+
+def test_persona_swap_warms_with_the_same_output_scope_as_speech_turns():
+    from jaeger_agent.core.outputs import multimodal_output_active
+    class PersonaRuntime(RecordingRuntime):
+        def update_persona(self, session_key, system_prompt):
+            assert multimodal_output_active()
+            self.updated = (session_key, system_prompt)
+    runtime = PersonaRuntime()
+    engine = GemmaMultimodal(play=False, runtime=runtime, audio_mode="plain")
+    before = engine.node_llm.session_key
+    engine.update_persona("You are Jaeger in a new body.")
+    assert runtime.updated[0] == before
+    assert "You are Jaeger in a new body." in runtime.updated[1]
+    assert not multimodal_output_active()

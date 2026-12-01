@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import deque
+from contextlib import nullcontext
 from contextvars import ContextVar
 import importlib.metadata
 import os
@@ -117,20 +118,27 @@ class Operator:
         names = [c.name for c in settings.integrations]
         if len(names) != len(set(names)):
             raise ValueError("Integration names must be unique")
-        with self.lock:
+        screen = getattr(self, "robot_screen", None)
+        with (screen.lock if screen else nullcontext()), self.lock:
             self._idle()
             config.save(self.settings_path, settings)
             self.settings = settings
             self.integrations = Integrations(settings.integrations)
             self.avatar.configure(settings.avatar)
+            if getattr(self, "robot_screen", None):
+                self.robot_screen.sync_avatar(settings.avatar)
             return self.start()
 
     def configure_avatar(self, values):
         settings = config.AvatarSettings.model_validate(values)
-        with self.lock:
+        screen = getattr(self, "robot_screen", None)
+        # Screen settings also enter here: always acquire screen before operator.
+        with (screen.lock if screen else nullcontext()), self.lock:
             self.settings = self.settings.model_copy(update={"avatar": settings})
             config.save(self.settings_path, self.settings)
             self.avatar.configure(settings)
+            if getattr(self, "robot_screen", None):
+                self.robot_screen.sync_avatar(settings)
         return self.avatar.snapshot()
 
     def appearance(self, values):
@@ -150,7 +158,7 @@ class Operator:
         self.emit("state", "starting")
         return {"ok": True, "status": "starting"}
 
-    def submit(self, text):
+    def submit(self, text, *, kind="turn"):
         if not isinstance(text, str) or not text.strip() or len(text) > 16000:
             raise ValueError("Send 1–16000 characters")
         with self.lock:
@@ -161,9 +169,16 @@ class Operator:
             rid, cancel = uuid.uuid4().hex, threading.Event()
             self.requests[rid] = cancel
             self.store.task(rid, "operator", text, "queued")
-            self.jobs.put_nowait(("turn", rid, text.strip(), cancel))
+            self.jobs.put_nowait((kind, rid, text.strip(), cancel))
         self.emit("queue", data={"request_id": rid})
         return {"ok": True, "request_id": rid}
+
+    def perform(self, script):
+        if self.engine is None:
+            raise BusyError('Start voice before performing a scene')
+        from ..core.scene import beats
+        beats(script)
+        return self.submit(script, kind='scene')
 
     def stop(self):
         with self.lock:
@@ -280,7 +295,19 @@ class Operator:
                     self.emit("user", text, {"request_id": rid})
                     with turn_cancellation(cancel):
                         if self.engine:
-                            self.engine.send_text(text)
+                            if kind == "scene":
+                                from ..body.tools import fitted
+                                def fit(call):
+                                    body = self.avatar.body
+                                    if body is None:
+                                        raise ValueError("No avatar attached")
+                                    kept, wrong = fitted(call, body.offers)
+                                    if wrong:
+                                        raise ValueError("; ".join(wrong))
+                                    return kept
+                                self.engine.perform(text, fit=fit)
+                            else:
+                                self.engine.send_text(text)
                             history = self.store.history(self.session, 1)
                             latest = history[-1] if history else {}
                             result_text = latest.get("answer", "")
@@ -303,7 +330,7 @@ class Operator:
             finally:
                 with self.lock:
                     self.requests.pop(rid, None)
-                    if kind == "turn" and self.runtime:
+                    if kind in {"turn", "scene"} and self.runtime:
                         self.status = "working" if self.requests else "ready"
                 self.emit("done", data={"request_id": rid})
                 self.current_request = ""
@@ -452,6 +479,8 @@ class Operator:
             self.worker.join(timeout=10)
         else:
             self._shutdown_runtime()
+        if getattr(self, "robot_screen", None):
+            self.robot_screen.players.close_all()
         self.avatar.close()
         if not self.worker or not self.worker.is_alive():
             self.store.close()

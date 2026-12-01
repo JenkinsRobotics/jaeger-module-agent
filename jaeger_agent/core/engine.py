@@ -1153,7 +1153,22 @@ class GemmaMultimodal:
             self.extra_prompt = extra_prompt.strip()
             self._scene = None            # a scene waiting for the other person belonged to the conversation being left
             self.node_llm.switch(session_key)
-            self.node_llm.load(None, self._say, system_prompt=self._system_prompt())
+            with multimodal_output_scope():
+                self.node_llm.load(None, self._say, system_prompt=self._system_prompt())
+
+    def observe(self, events):
+        """Send model/tool activity to the host's event observer before loading."""
+        self.node_llm.runtime.start(events=events)
+
+    def update_persona(self, extra_prompt, *, voice=None):
+        """Same primary agent and conversation, now speaking through another body."""
+        with self._floor:
+            if voice:
+                self.node_tts.set_voice(voice)
+            self.extra_prompt = extra_prompt.strip()
+            self._scene = None
+            with multimodal_output_scope():
+                self.node_llm.runtime.update_persona(self.node_llm.session_key, self._system_prompt())
 
     def prime(self, examples: Any) -> None:
         """Open the current conversation with example exchanges, each

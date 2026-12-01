@@ -222,3 +222,58 @@ def test_a_feeling_the_body_took_from_the_model_is_told_to_the_voice_too() -> No
 def test_with_a_body_each_conversation_opens_with_an_avatar_call() -> None:
     made = body_loop.Loop(lambda line: None)
     assert made.examples and made.examples[0][2][0][0] == "avatar"   # main() empties this for a host with no body
+
+
+def test_pack_options_and_persona_are_taken_without_a_bundle_dictionary(monkeypatch):
+    class Pack(Body):
+        sheet = {'identity': {'role': 'a test robot'}, 'traits': {'expression': {'formality': 1}}}
+    fill_slots(monkeypatch, animation=SimpleNamespace(__name__='pack_engine', __version__='0.4', open_body=Pack))
+    d = Device(Host(), pack='/packs/jaeger', representation='mascot_2d', width=64, height=32, fps=15, gpu='webgl')
+    try:
+        assert d.body.bundle is None
+        assert d.body.options['pack'] == '/packs/jaeger'
+        assert d.body.options['representation'] == 'mascot_2d'
+        assert (d.body.options['width'], d.body.options['height'], d.body.options['fps'], d.body.options['gpu']) == (64, 32, 15, 'webgl')
+        assert 'test robot' in d.first['persona']
+        assert 'no contractions' in d.first['manner']
+    finally:
+        d.close()
+
+
+def test_swap_keeps_worker_and_session_and_updates_control_and_persona(monkeypatch):
+    class SwappableHost(Host):
+        def ask(self, data, **options):
+            self.sent.append(data)
+            return {'ok': True}
+    animation(monkeypatch)
+    host = SwappableHost()
+    d = Device(host, 'first', session='same-conversation')
+    old = d.body
+    d.start()
+    try:
+        new = d.swap_body(pack='/packs/other', width=64, height=64)
+        assert new is d.body and old is not new
+        assert host.first['op'] == 'start' and host.first['session'] == 'same-conversation'
+        assert host.sent[-1]['op'] == 'persona' and host.sent[-1]['preserve_history'] is True
+        assert host.sent[-1]['session'] == 'same-conversation'
+        assert ('close',) in old.player.calls
+        host.on_control('emotion', 'joy', 5000)
+        assert new.told[-1] == ('emotion', 'joy') and old.told == []
+    finally:
+        d.close()
+
+
+def test_failed_swap_retains_current_body(monkeypatch):
+    class RefusingHost(Host):
+        def ask(self, data, **options): raise RuntimeError('persona refused')
+    animation(monkeypatch)
+    d = Device(RefusingHost(), 'first')
+    old = d.body
+    try:
+        import pytest
+        with pytest.raises(RuntimeError, match='persona refused'):
+            d.swap_body('second')
+        assert d.body is old and ('close',) not in old.player.calls
+        assert not d.swapping.is_set()
+    finally:
+        d.close()

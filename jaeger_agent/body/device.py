@@ -30,6 +30,7 @@ import time
 import numpy as np
 
 from .persona import persona, voice_only
+from .character import who as sheet_who, manner
 
 STATE = {'thinking': 'thinking', 'hearing you': 'listening'}   # the agent's state -> the activity the character's pack gives a feeling for
 
@@ -47,14 +48,20 @@ class Device:
     """The agent (through an AgentHost) in a body from the animation slot, with the host's speaker and microphone."""
 
     def __init__(self, host, bundle=None, *, checksum=None, who=None, name='', speaker=None, session='device', hearing='large-v3-turbo',
-                 workspace=None, show=print, on_event=None, delay_s=0.0, open_mic=False, **start):
+                 workspace=None, show=print, on_event=None, delay_s=0.0, open_mic=False,
+                 pack=None, representation=None, width=256, height=256, fps=30, gpu='webgpu', **start):
         self.host, self.show, self.on_event = host, show, on_event
-        self.body, self.part = open_body(bundle, checksum=checksum, speaker=speaker, delay_s=delay_s) if bundle else (None, {})
+        self.lock = threading.RLock()
+        self.swapping = threading.Event()
+        self.speaker, self.delay_s = speaker, delay_s
+        options = dict(checksum=checksum, speaker=speaker, delay_s=delay_s)
+        if pack is not None: options.update(pack=pack, representation=representation, width=width, height=height, fps=fps, gpu=gpu)
+        self.body, self.part = open_body(bundle, **options) if bundle or pack is not None else (None, {})
         if open_mic: start['open_mic'] = True                # this device has an echo canceller: the agent keeps hearing while she speaks
         self.turns = threading.Semaphore(0)                  # one for each turn the agent has finished
         body = self.body
         self.name, self.activity = (body.name, body.activity) if body else (name or 'Agent', {})
-        character = body.character if body else {}           # who the character is and its voice, as its bundle says (a host may say otherwise)
+        character = self._character(body) if body else {}           # who the character is and its voice, as its bundle says (a host may say otherwise)
         who = who or character.get('who') or f'You are {self.name}, an AI character.'
         if character.get('voice'): start.setdefault('voice', character['voice'])
         if not body: start['body'] = False                   # the agent then offers no avatar or scene tool, and plays its own voice
@@ -62,12 +69,61 @@ class Device:
         self.first = {'op': 'start', 'persona': persona(who, body.name, body.offers) if body else voice_only(who), 'session': session,
                       'hearing': hearing, **({'workspace': str(workspace)} if workspace else {}), **start}
 
+    @staticmethod
+    def _character(body):
+        character = dict(body.character)
+        if hasattr(body, 'sheet'):
+            character.update(who=sheet_who(body.sheet, body.name), manner=manner(body.sheet))
+        return character
+
+    def control(self, op, value=None, ttl_ms=5000):
+        with self.lock:
+            return self.body.control(op, value, ttl_ms) if self.body else {'ok': False, 'error': 'No avatar attached'}
+
+    def swap_body(self, bundle=None, *, checksum=None, pack=None, representation=None,
+                  width=256, height=256, fps=30, gpu='webgpu', who=None):
+        """Prepare a new body, then swap it without replacing the primary worker.
+
+        Preparation failure retains the old body. The persona update is queued
+        between turns and preserves the current conversation and permissions.
+        """
+        options = dict(checksum=checksum, speaker=self.speaker, delay_s=self.delay_s)
+        if pack is not None:
+            options.update(pack=pack, representation=representation, width=width, height=height, fps=fps, gpu=gpu)
+        body, part = open_body(bundle, **options)
+        if body is None:
+            raise RuntimeError('No animation module is available')
+        try:
+            character = self._character(body)
+            first = {**self.first, 'persona': persona(who or character.get('who') or sheet_who({}, body.name), body.name, body.offers),
+                     'manner': character.get('manner', '')}
+            if getattr(body, 'status', ''): raise ValueError(body.status)
+            if character.get('voice'): first['voice'] = character['voice']
+            with self.lock:
+                # Body presence controls the worker's audio wiring and tool registration at boot.
+                if self.body is None: raise ValueError('Start with a body before swapping avatars')
+            self.swapping.set()
+            self.stop()
+            self.host.ask({**first, 'op': 'persona', 'preserve_history': True}, timeout=180)
+            with self.lock:
+                old = self.body
+                self.body, self.part, self.name, self.activity = body, part, body.name, body.activity
+                self.first = first
+                body.on_cue = lambda call: self._send({'op': 'cue', 'call': call})
+        except Exception:
+            body.close()
+            raise
+        finally:
+            self.swapping.clear()
+        old.close()
+        return body
+
     @property
     def ready(self): return self.host.ready
 
     def start(self):
         if self.body:
-            self.host.on_control = self.body.control         # the agent's avatar tool moves this body
+            self.host.on_control = self.control         # the agent's avatar tool moves this body
             self.body.on_cue = lambda call: self._send({'op': 'cue', 'call': call})   # a scene move's moment has come: the agent makes it
         self.events = self.host.listen()
         self.host.start(self.first)
@@ -80,7 +136,8 @@ class Device:
     def _listen(self):
         while (e := self.events.get()) is not None:
             kind, text = e.get('event'), e.get('text') or ''
-            if self.body: self._play(e, kind, text)
+            with self.lock:
+                if self.body and not self.swapping.is_set(): self._play(e, kind, text)
             if kind == 'user': self.show(f'You: {text}')
             elif kind == 'assistant' and text: self.show(f'{self.name}: {text}')
             elif kind == 'scene' and text == 'listen': self.show(f"Your line: “{e['data']['expect']}”" if (e.get('data') or {}).get('expect') else 'Your turn')
@@ -96,7 +153,7 @@ class Device:
             player.play(np.frombuffer(base64.b64decode(e['pcm']), '<i2').astype(np.float32) / 32768, e['rate'], e.get('marks') or [], e.get('cues') or [])
         elif kind == 'scene' and text == 'begin': player.hold()   # a scene's clips are held until every line is voiced, so no gap waits on a line
         elif (kind == 'scene' and text == 'end') or kind in ('done', 'voiced'): player.release()
-        if kind == 'voiced': threading.Thread(target=self._played, args=(e.get('n'),), daemon=True).start()
+        if kind == 'voiced': threading.Thread(target=self._played, args=(e.get('n'), self.body.player), daemon=True).start()
         if kind == 'state' and self.activity.get(STATE.get(text)): self.body.control('emotion', self.activity[STATE[text]], 4000)
 
     def _stop_playing(self):
@@ -104,18 +161,21 @@ class Device:
 
     def text(self, words):
         """Typed words: what she was saying stops, as it does when a person talks over her."""
+        if self.swapping.is_set(): raise RuntimeError('The avatar is changing; try again in a moment')
         self._stop_playing(); self._send({'op': 'text', 'text': words})
 
     def scene(self, script):
+        if self.swapping.is_set(): raise RuntimeError('The avatar is changing; try again in a moment')
         self._stop_playing(); self._send({'op': 'scene', 'script': script})
 
-    def _played(self, n):
+    def _played(self, n, player):
         """The agent has voiced a part and keeps its microphone shut until the speaker has played it: say when.
         The player's clock includes delay_s, so a slow speaker is waited for."""
-        self.body.player.wait(); self._send({'op': 'played', 'n': n})
+        player.wait(); self._send({'op': 'played', 'n': n})
 
     def hear(self, frame):
         """Microphone sound: 16 kHz mono floats, any length. All of it goes to the agent, which shuts its own ears while she speaks."""
+        if self.swapping.is_set(): return
         self._send({'op': 'audio', 'pcm': base64.b64encode((np.clip(frame, -1, 1) * 32767).astype('<i2').tobytes()).decode()})
 
     def run(self, rows, wait_s=120):
@@ -153,3 +213,6 @@ class Device:
     def close(self):
         if self.body: self.body.close()
         self.host.close()
+        if hasattr(self, "events"):
+            if hasattr(self.host, "unlisten"): self.host.unlisten(self.events)
+            self.events.put(None)
