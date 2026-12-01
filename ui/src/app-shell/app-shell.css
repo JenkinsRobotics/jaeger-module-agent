@@ -159,3 +159,6 @@
 /* The header's + menu: under the header, at the right. */
 .nx-pop.nx-pop-top { left: auto; bottom: auto; right: var(--nx-gap, 8px); top: var(--nx-top); }
 .nx-pop .nx-row[aria-pressed="true"]::after { content: "✓"; margin-left: auto; color: var(--aether-color-text-dim); }
+/* Under a title bar the rail's divider starts below the window's buttons, not behind them. */
+.nx-inset .nx-tray { position: relative; border-right-color: transparent; }
+.nx-inset .nx-tray::after { content: ""; position: absolute; top: 38px; bottom: 0; right: -1px; width: 1px; background: var(--aether-color-border-subtle, var(--aether-color-border)); }
