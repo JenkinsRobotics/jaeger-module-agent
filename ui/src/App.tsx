@@ -1554,7 +1554,6 @@ export function App({ compact = false }: { compact?: boolean }) {
         setPage(id);
       }}
       header={{
-        title: TITLES[page],
         newLabel: "New chat",
         onNew: () => { location.hash = "chat"; setPage("chat"); newChat(); },
         right: page === "chat" ? { open: activityVisible, onToggle: toggleActivity, label: activityVisible ? "Hide activity" : "Show activity" } : undefined,
