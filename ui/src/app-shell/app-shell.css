@@ -13,7 +13,7 @@
  *   - the page: one rounded surface; and a status bar under it.
  * The app's pages go inside .nx-main unchanged.
  */
-.nx-app { position: relative; display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; min-height: 0;
+.nx-app { position: relative; display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; height: 100%; min-height: 0;
   background: var(--aether-color-bg-app); color: var(--aether-color-text); font-family: var(--aether-font-family); --nx-tray: var(--nx-rail, 52px); --nx-top: var(--nx-gap, 8px); }
 .nx-app.nx-wide { --nx-tray: var(--nx-rail-wide, 172px); }
 .nx-app.nx-has-header { --nx-top: 40px; }
@@ -83,7 +83,7 @@
 
 /* A category's panel: its pages, and anything of its own under them. */
 .nx-dock, .nx-fly { display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; min-height: 0; overflow-y: auto; --nx-row: 34px; --nx-icon: 18px; }
-.nx-dock { grid-column: 2; grid-row: 2; width: var(--nx-dock, 248px); padding: 2px 10px 8px 8px; }
+.nx-dock { grid-column: 2; grid-row: 2 / 4; width: var(--nx-dock, 248px); padding: 2px 10px 8px 8px; }
 .nx-app:not(.nx-docked) > .nx-main { margin-left: var(--nx-gap, 8px); }
 .nx-fly { position: absolute; z-index: 40; left: calc(var(--nx-tray) + 4px); top: var(--nx-top); bottom: calc(24px + var(--nx-gap, 8px)); width: var(--nx-float-width, 288px); padding: 12px 10px;
   background: var(--nx-float, var(--aether-color-bg-panel)); border: 1px solid var(--aether-color-border); border-radius: var(--nx-radius-float, 14px);
@@ -109,7 +109,7 @@
 .nx-row[aria-current="page"] .nx-badge { background: color-mix(in srgb, #fff 14%, transparent); color: inherit; }
 
 /* The status bar: connection and product left, a message, the company right. */
-.nx-status { grid-column: 2 / -1; grid-row: 3; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 24px; padding: 0 12px;
+.nx-status { grid-column: 2 / -1; grid-row: 4; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 24px; padding: 0 12px;
   background: transparent; color: var(--aether-color-text-faint, var(--aether-color-text-dim)); font: 11px var(--aether-font-family); }
 .nx-status-name { font-weight: 600; white-space: nowrap; }
 .nx-status-message { flex: 1; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -148,5 +148,13 @@
 .nx-pop-line span.nx-pill { padding: 1px 9px; border: 1px solid currentColor; border-radius: 999px; font-size: 11px; color: var(--aether-color-warn); }
 .nx-pop-line span.nx-pill[data-connection="connected"] { color: var(--aether-color-ok); }
 /* No status bar: the page and the panels run to the foot of the window. */
-.nx-app:not(:has(> .nx-status)) > :is(.nx-main, .nx-dock) { margin-bottom: var(--nx-gap, 8px); }
+.nx-app:not(:has(> .nx-status)) { padding-bottom: var(--nx-gap, 8px); box-sizing: border-box; }
 .nx-app:not(:has(> .nx-status)) > .nx-fly { bottom: var(--nx-gap, 8px); }
+/* The header's toggles sit together on the right: the section panel, the bottom tray, the right-hand panel. */
+.nx-head-group { display: flex; gap: 2px; margin-left: 6px; -webkit-app-region: no-drag; }
+.nx-head-btn[aria-pressed="false"] { opacity: .6; }
+/* The bottom tray: a pane under the page, the same surface. */
+.nx-bottom { grid-column: 3; grid-row: 3; box-sizing: border-box; height: var(--nx-bottom, 200px); min-height: 0; overflow: auto; margin: var(--nx-gap, 8px) var(--nx-gap, 8px) 0 0;
+  background: var(--nx-surface, var(--aether-color-bg-app)); border: 1px solid var(--aether-color-border-subtle, var(--aether-color-border)); border-radius: var(--nx-radius-surface, 12px); }
+.nx-app:not(.nx-docked) > .nx-bottom { margin-left: var(--nx-gap, 8px); }
+.nx-bottom[hidden] { display: none; }

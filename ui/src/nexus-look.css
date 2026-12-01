@@ -23,3 +23,4 @@
 .nx-status { background: transparent; }
 /* The page is the shell's darker surface: pages do not paint a background of their own over it. */
 .nx-main > .operator-page, .nx-main .robot-ui { background: transparent; }
+.tray-empty { margin: 0; padding: 14px 18px; color: var(--aether-color-text-faint); font-size: 13px; }

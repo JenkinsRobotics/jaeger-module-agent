@@ -529,6 +529,8 @@ export function App({ compact = false }: { compact?: boolean }) {
   const toggleAvatar = () => { setAvatarVisible(!avatarVisible); localStorage.setItem("agent-avatar-visible", avatarVisible ? "0" : "1"); };
   // The header's right-panel toggle: the activity panel beside the conversation.
   const [activityVisible, setActivityVisible] = useState(() => localStorage.getItem("agent-activity-visible") !== "0");
+  const [trayOpen, setTrayOpen] = useState(() => localStorage.getItem("agent-tray-open") === "1");
+  const toggleTray = () => { setTrayOpen(!trayOpen); localStorage.setItem("agent-tray-open", trayOpen ? "0" : "1"); };
   const toggleActivity = () => { setActivityVisible(!activityVisible); localStorage.setItem("agent-activity-visible", activityVisible ? "0" : "1"); };
   const openMain = (page: string) => {
     const bridge = (window as unknown as {pywebview?: {api?: {open_page: (page: string) => Promise<void>}}}).pywebview?.api;
@@ -1549,9 +1551,11 @@ export function App({ compact = false }: { compact?: boolean }) {
       header={{
         newLabel: "New chat",
         onNew: () => { location.hash = "chat"; setPage("chat"); newChat(); },
+        bottom: { open: trayOpen, onToggle: toggleTray, label: trayOpen ? "Hide the bottom tray" : "Show the bottom tray" },
         right: page === "chat" ? { open: activityVisible, onToggle: toggleActivity, label: activityVisible ? "Hide activity" : "Show activity" } : undefined,
       }}
       menus={menus}
+      tray={<p className="tray-empty">The bottom tray. Nothing uses it yet.</p>}
     >
       <div className="operator-page">
         <h1 className="sr-only">{TITLES[page]}</h1>
