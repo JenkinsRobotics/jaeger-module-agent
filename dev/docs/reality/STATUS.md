@@ -10,7 +10,10 @@ The default Jaeger pack now includes its own JSON rig asset, with geometry,
 eye controls, palette and vowel mouth poses, exported from JaegerAvatar. The
 sync script copies and hashes that asset. The avatar extra requires Animation
 0.5; voice extras require Kokoro 0.15 for timed vowels as well as p/f closures.
-Sprite/bitmap/procedural assets stay in their owning packs.
+Sprite/bitmap/procedural assets stay in their owning packs. Jaeger pack v0.5
+adds smooth vector oval, happy, sad, angry, sleepy, surprised, heart/love and
+evil expressions. Its accent also tints the face and subtle glow. The updated
+native desktop was relaunched and inspected with the new open-eye default.
 
 Validation: 797 Agent tests passed. A live local Gemma/Kokoro turn drove
 all five vowel poses, p/f closures and returned to rest, with no avatar error.
