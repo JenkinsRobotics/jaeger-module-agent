@@ -127,10 +127,10 @@
 
 /* A window whose page draws under the macOS title bar (html.nx-inset): the rail starts below the window's buttons and
    the header begins to their right, on their line. */
-.nx-inset .nx-app.nx-has-header { --nx-top: 34px; }
-.nx-inset .nx-header { height: 34px; padding-left: max(6px, calc(82px - var(--nx-tray))); }
-.nx-inset .nx-head-btn { width: 28px; height: 26px; margin-bottom: 4px; } .nx-inset .nx-head-title { padding-bottom: 4px; }
-.nx-inset .nx-tray { padding-top: 34px; }
+.nx-inset .nx-app.nx-has-header { --nx-top: 38px; }
+.nx-inset .nx-header { height: 38px; gap: 4px; padding: 0 12px 0 max(8px, calc(84px - var(--nx-tray))); }
+.nx-inset .nx-head-btn { width: 28px; height: 28px; }
+.nx-inset .nx-tray { padding-top: 38px; }
 .nx-pop .nx-sep { margin: 4px 0; background: var(--aether-color-border); }
 /* A caption over a group of rows in a panel; pressing it folds the group away. */
 .nx-caption { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 28px; margin-top: 8px; padding: 0 8px; box-sizing: border-box; border: 0; border-radius: 6px;

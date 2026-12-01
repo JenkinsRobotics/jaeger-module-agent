@@ -9,6 +9,11 @@ def draw_under(window):
     ns.setStyleMask_(ns.styleMask() | AppKit.NSWindowStyleMaskFullSizeContentView)
     ns.setTitlebarAppearsTransparent_(True)
     ns.setTitleVisibility_(AppKit.NSWindowTitleHidden)
+    # An empty compact toolbar makes the bar 38pt tall with the window's buttons centred in it (BAR in the shell's CSS).
+    toolbar = AppKit.NSToolbar.alloc().initWithIdentifier_("jaeger-agent-header")
+    toolbar.setShowsBaselineSeparator_(False)
+    ns.setToolbar_(toolbar)
+    ns.setToolbarStyle_(AppKit.NSWindowToolbarStyleUnifiedCompact)
     bar = ns.contentView().superview().subviews().lastObject()     # pywebview paints the title bar's background; clear it
     if bar is not None and bar.respondsToSelector_("setBackgroundColor:"):
         bar.setBackgroundColor_(AppKit.NSColor.clearColor())
