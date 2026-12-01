@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 // A page is reached through its section: the rail's button for the section, then the page in the section's panel.
 const SECTION: Record<string, string> = {
   "Tasks & helpers": "Chat", "Avatar library": "Avatar", Editors: "Avatar", Outputs: "Avatar", Assets: "Avatar", Perform: "Avatar", Voice: "Avatar",
-  Models: "Agent", Memory: "Agent", Tools: "Agent", Skills: "Agent", Integrations: "Agent", "This robot": "Robot", System: "Robot",
+  Workspace: "Agent", Models: "Agent", Memory: "Agent", Tools: "Agent", Skills: "Agent", Integrations: "Agent", "This robot": "Robot", System: "Robot",
   Appearance: "Settings", "Display settings": "Settings", Settings: "Settings",
 };
 async function open(page: Page, name: string) {
@@ -308,4 +308,16 @@ test('the foot menus show the context window and the agent state, and switch ava
   expect((await (await request.get('/api/settings')).json()).avatar.enabled).toBe(!was);
   await control.click();
   await expect(control).toHaveAttribute('aria-checked', String(was));
+});
+
+test('the workspace lists the agent files beside the conversation and as a page', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New chat or view', exact: true }).click();
+  await page.locator('.nx-pop').getByRole('button', { name: 'Workspace', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Workspace' }).getByLabel('Search the workspace')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Conversation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close Workspace' }).click();
+  await expect(page.locator('.pane')).toHaveCount(await page.locator('.pane').count());
+  await open(page, 'Workspace');
+  await expect(page.getByRole('heading', { name: 'Files' })).toBeVisible();
 });

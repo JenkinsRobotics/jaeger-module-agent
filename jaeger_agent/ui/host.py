@@ -130,6 +130,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, self.app.store.history(self.app.session))
                 if path == "/api/tasks":
                     return self.reply(200, self.app.store.tasks())
+                if path == "/api/workspace":
+                    from .workspace_files import listing
+                    return self.reply(200, {"folder": str(self.app.layout.workspace_dir), "files": listing(self.app.layout.workspace_dir)})
+                if path == "/api/workspace/file":
+                    from urllib.parse import parse_qs
+                    from .workspace_files import read
+                    return self.reply(200, read(self.app.layout.workspace_dir, parse_qs(urlsplit(self.path).query).get("path", [""])[0]))
                 if path == "/api/tools":
                     return self.reply(200, self.app.tools())
                 if path == "/api/skills":

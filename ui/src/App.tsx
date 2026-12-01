@@ -12,6 +12,7 @@ import {
 } from "react";
 import { AgentMenu } from "./AgentMenu";
 import { Panes } from "./Panes";
+import { Workspace } from "./Workspace";
 import "./panes.css";
 import { ContextMenu, ContextRing, contextUsed } from "./ContextMenu";
 import { AppShell, Row, type ShellMenu, type ShellSection } from "./app-shell/AppShell";
@@ -183,6 +184,7 @@ const TITLES: Record<string, string> = {
   tools: "Tools",
   skills: "Skills",
   integrations: "Integrations",
+  workspace: "Workspace",
   voice: "Voice",
   appearance: "Appearance",
   settings: "Settings",
@@ -533,6 +535,8 @@ export function App({ compact = false }: { compact?: boolean }) {
   const [activityVisible, setActivityVisible] = useState(() => localStorage.getItem("agent-activity-visible") !== "0");
   const [trayOpen, setTrayOpen] = useState(() => localStorage.getItem("agent-tray-open") === "1");
   const toggleTray = () => { setTrayOpen(!trayOpen); localStorage.setItem("agent-tray-open", trayOpen ? "0" : "1"); };
+  const [workspaceVisible, setWorkspaceVisible] = useState(() => localStorage.getItem("agent-workspace-visible") === "1");
+  const toggleWorkspace = () => { setWorkspaceVisible(!workspaceVisible); localStorage.setItem("agent-workspace-visible", workspaceVisible ? "0" : "1"); };
   const toggleActivity = () => { setActivityVisible(!activityVisible); localStorage.setItem("agent-activity-visible", activityVisible ? "0" : "1"); };
   const openMain = (page: string) => {
     const bridge = (window as unknown as {pywebview?: {api?: {open_page: (page: string) => Promise<void>}}}).pywebview?.api;
@@ -645,9 +649,11 @@ export function App({ compact = false }: { compact?: boolean }) {
         { id: "chat", title: "Conversation", content: chat },
         ...(avatarVisible && settings ? [{ id: "avatar", title: "Avatar", onClose: toggleAvatar, content:
           <Avatar settings={settings.avatar} onSettings={(avatar) => setSettings({ ...settings, avatar })} status={state.status} /> }] : []),
+        ...(!compact && workspaceVisible ? [{ id: "workspace", title: "Workspace", onClose: toggleWorkspace, content: <Workspace tick={`${state.status}${state.queued}`} /> }] : []),
         ...(!compact && activityVisible ? [{ id: "activity", title: "Activity", onClose: toggleActivity, content: <Activity events={feed} /> }] : []),
       ]} />;
     })();
+  if (page === "workspace") content = <Panes id="workspace" panes={[{ id: "workspace", title: "Workspace", content: <Workspace tick={`${state.status}${state.queued}`} /> }]} />;
   if (page === "models" && settings) {
     const a = settings.agent;
     content = (
@@ -1504,7 +1510,8 @@ export function App({ compact = false }: { compact?: boolean }) {
         onSelect={id => { close(); void changeChat(id); }} onNew={() => { close(); void changeChat(); }} onClose={close} /> },
     { id: "avatar", title: "Avatar", icon: "character", items: [
       ...under("Packs", robotPages(id => ["avatars", "assets", "editors"].includes(id))), ...under("Playback", [...robotPages(id => ["outputs", "perform"].includes(id)), item("voice", "Voice", "mic")])] },
-    { id: "agent", title: "Agent", icon: "brain", items: [...under("Model", [item("models", "Models", "cpu"), item("memory", "Memory", "history")]),
+    { id: "agent", title: "Agent", icon: "brain", items: [...under("Work", [item("workspace", "Workspace", "folder")]),
+      ...under("Model", [item("models", "Models", "cpu"), item("memory", "Memory", "history")]),
       ...under("Abilities", [item("tools", "Tools", "wrench"), item("skills", "Skills", "sparkles"), item("integrations", "Integrations", "plug")])] },
     { id: "robot", title: "Robot", icon: "hardware", divider: true, items: [item("device", "This robot", "hardware"), ...robotPages(id => !AVATAR_PAGES.includes(id) && id !== "display-settings")] },
     { id: "settings", title: "Settings", icon: "settings", bottom: true,
@@ -1552,6 +1559,7 @@ export function App({ compact = false }: { compact?: boolean }) {
           <span className="nx-sep" />
           <div className="nx-pop-head">Views beside the conversation</div>
           <Row item={{ id: "view-avatar", label: "Avatar", icon: "character", pressed: avatarVisible, onSelect: () => { location.hash = "chat"; setPage("chat"); toggleAvatar(); } }} />
+          <Row item={{ id: "view-workspace", label: "Workspace", icon: "folder", pressed: workspaceVisible, onSelect: () => { location.hash = "chat"; setPage("chat"); toggleWorkspace(); } }} />
           <Row item={{ id: "view-activity", label: "Activity", icon: "workflow", pressed: activityVisible, onSelect: () => { location.hash = "chat"; setPage("chat"); toggleActivity(); } }} />
         </>,
         bottom: { open: trayOpen, onToggle: toggleTray, label: trayOpen ? "Hide the bottom tray" : "Show the bottom tray" },
