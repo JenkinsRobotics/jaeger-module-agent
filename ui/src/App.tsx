@@ -1,3 +1,4 @@
+import { useChatTabs } from "./useChatTabs";
 import {IdentityPicker} from "./Identity";
 import {
   useCallback,
@@ -123,13 +124,6 @@ type Skill = {
   origin: string;
   path: string;
 };
-type Task = {
-  id: string;
-  parent: string;
-  task: string;
-  status: string;
-  result: string;
-};
 type Device = {
   hostname: string;
   platform: string;
@@ -199,16 +193,7 @@ const HINTS: Record<string, string> = {
   instructions: "What the agent is told at the start of every conversation.",
   helpers: "Temporary helpers the agent may hand read-only work to.",
   menubar: "The icon in the macOS menu bar and what it opens.",
-  chat: "One primary agent. Your robot, its tools, and your conversation.",
-  tasks: "Follow real work and the temporary helpers assigned by your agent.",
-  device:
-    "Live host health, installed modules, and connected robot capabilities.",
   models: "Choose where the robot thinks and how much work each turn can do.",
-  memory: "Inspect and manage the facts your agent remembers.",
-  tools: "Choose the capabilities available to the primary agent.",
-  skills: "Browse installed instructions or add your own Markdown skill.",
-  integrations:
-    "Connect MCP services and explicitly choose the tools your agent may use.",
   voice: "Configure the robot’s speech and hearing.",
   appearance: "The icon in the Dock and in the app.",
   settings: "The robot’s name and the kind of robot it is.",
@@ -333,7 +318,6 @@ export function App({ compact = false }: { compact?: boolean }) {
   const [saving, setSaving] = useState(false);
   const [tools, setTools] = useState<Tool[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
-  const [tasks, setTasks] = useState<Task[]>([]);
   const [facts, setFacts] = useState<Record<string, string>>({});
   const [device, setDevice] = useState<Device | null>(null);
   const [models, setModels] = useState<Model[]>([]);
@@ -457,10 +441,6 @@ export function App({ compact = false }: { compact?: boolean }) {
         const v = await api<Record<string, string>>("/api/memory");
         if (current) setFacts(v);
       }
-      if (page === "tasks") {
-        const v = await api<Task[]>("/api/tasks");
-        if (current) setTasks(v);
-      }
       if (page === "device" || page === "voice") {
         const v = await api<Device>("/api/device");
         if (current) setDevice(v);
@@ -552,20 +532,7 @@ export function App({ compact = false }: { compact?: boolean }) {
     if (bridge) void bridge.open_page(page).catch(e => setError(String(e)));
     else window.open(`/#${page}`, "jaeger-agent");
   };
-  // The chats open as tabs. The open chat is always one of them; a deleted chat's tab goes with it.
-  const [tabs, setTabs] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("agent-chat-tabs") || "[]"); } catch { return []; } });
-  useEffect(() => {
-    if (!conversations.length) return;
-    const known = new Set(conversations.map(c => c.id));
-    const next = tabs.filter(id => known.has(id));
-    if (state.session && known.has(state.session) && !next.includes(state.session)) next.push(state.session);
-    if (next.length !== tabs.length || next.some((id, i) => id !== tabs[i])) { setTabs(next); localStorage.setItem("agent-chat-tabs", JSON.stringify(next)); }
-  }, [conversations, state.session, tabs]);
-  const closeTab = (id: string) => {
-    const next = tabs.filter(tab => tab !== id);
-    setTabs(next); localStorage.setItem("agent-chat-tabs", JSON.stringify(next));
-    if (id === state.session && next.length) void changeChat(next[Math.max(0, tabs.indexOf(id) - 1)]);
-  };
+  const { tabs, closeTab } = useChatTabs(conversations, state.session, chatBusy, id => void changeChat(id));
   let content: ReactNode = null;
   if (page === "chat")
     content = (() => {
@@ -629,7 +596,7 @@ export function App({ compact = false }: { compact?: boolean }) {
             <div className="composer-footer">
               {settings && <ChatControls settings={settings} state={state} menu={chatMenu} onMenu={setChatMenu}
                 onSaved={(next, current) => {setSettings(next);setState(current);}}
-                onAttach={text => setDraft(draft + text)} onPage={id => { if (compact) openMain(id); else { location.hash = id; setPage(id); } }} />}
+                attachmentBudget={16000 - draft.length} onAttach={text => setDraft(draft + text)} onPage={id => { if (compact) openMain(id); else { location.hash = id; setPage(id); } }} />}
               {state.status === "working" && (
                 <button
                   type="button"
@@ -908,60 +875,7 @@ export function App({ compact = false }: { compact?: boolean }) {
     ) : (
       <p className="dim">Reading device health…</p>
     );
-  if (page === "tasks")
-    content = (
-      <>
-        <div className="page-actions">
-          <button
-            className="danger"
-            onClick={() => act(() => api("/api/stop", {}))}
-          >
-            Stop all agent work
-          </button>
-          {search}
-        </div>
-        <Card title="Task history">
-          {!tasks.length && (
-            <p className="dim">
-              No tasks yet. Helpers are created only when the primary agent
-              delegates work.
-            </p>
-          )}
-          {tasks
-            .filter((t) => matches(t.task))
-            .map((t) => (
-              <div className="task" key={t.id}>
-                <div className="list-row">
-                  <div>
-                    <Badge>
-                      {t.parent === "operator" ? "Primary agent" : "Helper"}
-                    </Badge>
-                    <strong>{t.task}</strong>
-                  </div>
-                  <Badge tone={t.status === "completed" ? "ok" : ""}>
-                    {t.status}
-                  </Badge>
-                  {["running", "queued"].includes(t.status) && (
-                    <button
-                      onClick={() =>
-                        act(() => api("/api/tasks/cancel", { id: t.id }))
-                      }
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
-                {t.result && (
-                  <details>
-                    <summary>Result</summary>
-                    <pre>{t.result}</pre>
-                  </details>
-                )}
-              </div>
-            ))}
-        </Card>
-      </>
-    );
+  if (page === "tasks") content = <Panes id="tasks" panes={[{id:"tasks", title:"Tasks & helpers", content:<Workspace key="tasks" tick={`${state.status}${state.queued}`} initialTab="tasks" />}]} />;
   if (page === "memory")
     content = (
       <>
@@ -1517,7 +1431,7 @@ export function App({ compact = false }: { compact?: boolean }) {
       </SettingsPage>
     );
   const extra = PAGES.find(p => p.id === page);
-  if (extra) content = <div className="robot-ui"><extra.Page go={setPage} /></div>;
+  if (extra) content = <div className="robot-ui"><extra.Page go={id => { const target = id === "home" ? "chat" : id; location.hash = target; setPage(target); }} /></div>;
   // The same sections in both windows: the main window starts with the panel docked, the chat window with it floating.
   const item = (id: string, label: string, icon: string) => ({ id, label, icon });
   const under = <T,>(group: string, rows: T[]) => rows.map(row => ({ ...row, group }));   // rows under one folding caption in a section's panel

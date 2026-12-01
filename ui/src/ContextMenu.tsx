@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, type Settings, type State } from "./App";
 import { Row } from "./app-shell/AppShell";
 
-type Task = { id: string; task: string; status: string };
+type Task = { kind?: string; parent: string; id: string; task: string; status: string };
 
 /** Part of the window the last prompt filled, 0 to 1. The server reports the last turn's tokens, not a running total. */
 export const contextUsed = (state: State, settings: Settings | null) =>
@@ -39,7 +39,7 @@ export function ContextMenu({ state, settings, busy, onSaved, onNewChat, onTasks
       onSaved(result.settings, result.state);
     } catch (e) { setError((e as Error).message); } finally { setSaving(false); }
   };
-  const working = tasks.filter(t => ["queued", "running", "working"].includes(t.status));
+  const working = tasks.filter(t => (t.kind === "helper" || (!t.kind && t.parent !== "operator")) && ["queued", "running", "working"].includes(t.status));
   return <>
     <div className="nx-pop-head">Context window: {Math.round((1 - used) * 100)}% left</div>
     <div className="nx-pop-line"><span>Last prompt</span><span>{prompt.toLocaleString()} of {settings.agent.ctx.toLocaleString()} tokens</span></div>

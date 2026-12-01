@@ -1,5 +1,5 @@
 /** The avatar view's framing and action buttons: how she is seen (turn, whole body, closer), and what this look can be told to do. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "./App";
 import { Icon } from "./app-shell/AppShell";
 
@@ -13,6 +13,7 @@ const KINDS = [["emotions", "emotion", "Feelings"], ["reactions", "reaction", "R
 export function AvatarTools({ look }: { look: string }) {
   const [tools, setTools] = useState<Tools>({ view: null, offers: {} });
   const [open, setOpen] = useState<"" | "framing" | "actions">("");
+  const opener = useRef<HTMLButtonElement | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     let current = true;
@@ -24,7 +25,9 @@ export function AvatarTools({ look }: { look: string }) {
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { if (!(e.target as Element).closest?.(".avatar-float")) setOpen(""); };
-    document.addEventListener("pointerdown", away); return () => document.removeEventListener("pointerdown", away);
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(""); opener.current?.focus(); } };
+    document.addEventListener("keydown", escape); document.addEventListener("pointerdown", away);
+    return () => { document.removeEventListener("keydown", escape); document.removeEventListener("pointerdown", away); };
   }, [open]);
   const view = tools.view;
   const frame = (change: Partial<View>) => api<View>("/api/avatar/view", change)
@@ -33,8 +36,8 @@ export function AvatarTools({ look }: { look: string }) {
     .then(result => setError(result.ok ? "" : result.error || "She could not do that"), e => setError((e as Error).message));
   const offered = KINDS.filter(([key]) => tools.offers[key]?.length);
   return <>
-    {view ? <button type="button" aria-label="Framing" title="Framing" aria-expanded={open === "framing"} onClick={() => setOpen(open === "framing" ? "" : "framing")}><Icon name="frame" /></button> : null}
-    {offered.length ? <button type="button" aria-label="Avatar actions" title="Feelings and actions" aria-expanded={open === "actions"} onClick={() => setOpen(open === "actions" ? "" : "actions")}><Icon name="sparkles" /></button> : null}
+    {view ? <button type="button" aria-label="Framing" title="Framing" aria-expanded={open === "framing"} onClick={e => { opener.current = e.currentTarget; setOpen(open === "framing" ? "" : "framing"); }}><Icon name="frame" /></button> : null}
+    {offered.length ? <button type="button" aria-label="Avatar actions" title="Feelings and actions" aria-expanded={open === "actions"} onClick={e => { opener.current = e.currentTarget; setOpen(open === "actions" ? "" : "actions"); }}><Icon name="sparkles" /></button> : null}
     {open === "framing" && view ? <div className="avatar-pop" role="group" aria-label="Framing">
       {view.can?.turn ? <div className="avatar-chips">{TURNS.map(([turn, name]) =>
         <button key={name} type="button" aria-pressed={Math.abs(view.turn - turn) < 0.01} onClick={() => frame({ turn })}>{name}</button>)}</div> : null}

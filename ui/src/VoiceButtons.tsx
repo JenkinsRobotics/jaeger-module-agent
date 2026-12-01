@@ -1,6 +1,6 @@
 /** The composer's two voice buttons: a microphone that writes what you say into the message, and voice mode, where
  *  the agent listens and answers aloud in turns (half duplex: it does not listen while it speaks). */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type Settings, type State } from "./App";
 import { Icon } from "./app-shell/AppShell";
 
@@ -12,6 +12,12 @@ export function VoiceButtons({ settings, busy, onText, onSaved, onError }: {
   onSaved: (settings: Settings, state: State) => void;
   onError: (message: string) => void;
 }) {
+  const ownsRecording = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => {
+    mounted.current = false;
+    if (ownsRecording.current) { ownsRecording.current = false; void api("/api/dictate/cancel", {}).catch(() => {}); }
+  }; }, []);
   const [recording, setRecording] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const voiceMode = settings.voice.enabled && settings.voice.microphone_enabled;
@@ -20,10 +26,15 @@ export function VoiceButtons({ settings, busy, onText, onSaved, onError }: {
     try { await work(); } catch (e) { onError((e as Error).message); setRecording(false); } finally { setWaiting(false); }
   };
   const dictate = () => run(async () => {
-    if (!recording) { await api("/api/dictate/start", {}); setRecording(true); return; }
+    if (!recording) {
+      await api("/api/dictate/start", {});
+      if (!mounted.current) { await api("/api/dictate/cancel", {}); return; }
+      ownsRecording.current = true; setRecording(true); return;
+    }
+    ownsRecording.current = false;
     setRecording(false);
     const heard = await api<{ text: string }>("/api/dictate/stop", {});
-    if (heard.text) onText(heard.text);
+    if (mounted.current && heard.text) onText(heard.text);
   });
   const mode = () => run(async () => {
     const result = await api<{ settings: Settings; state: State }>("/api/chat/settings",
@@ -34,7 +45,7 @@ export function VoiceButtons({ settings, busy, onText, onSaved, onError }: {
     <button type="button" className="composer-icon composer-dictate" data-recording={recording ? "" : undefined} aria-pressed={recording} disabled={waiting || voiceMode}
       aria-label={recording ? "Stop and write what I said" : "Dictate"} title={voiceMode ? "Voice mode is listening" : recording ? "Stop and write what I said" : "Dictate: speak, and it is written into the message"}
       onClick={dictate}><Icon name="mic" /></button>
-    <button type="button" className="composer-send composer-voice" aria-pressed={voiceMode} disabled={waiting || (busy && !voiceMode)}
+    <button type="button" className="composer-send composer-voice" aria-pressed={voiceMode} disabled={waiting || recording || (busy && !voiceMode)}
       aria-label={voiceMode ? "Leave voice mode" : "Voice mode"} title={voiceMode ? "Leave voice mode" : "Voice mode: talk with the agent in turns"}
       onClick={mode}><Icon name="waveform" /></button>
   </>;

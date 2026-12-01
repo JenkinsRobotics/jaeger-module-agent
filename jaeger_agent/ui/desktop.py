@@ -16,7 +16,9 @@ import time
 import urllib.request
 
 PAGES = frozenset({"chat", "tasks", "device", "voice", "models", "integrations",
-                   "memory", "tools", "skills", "settings", "appearance"})
+                   "memory", "tools", "skills", "settings", "appearance", "workspace",
+                   "instructions", "helpers", "menubar", "avatars", "editors", "outputs",
+                   "assets", "perform", "system", "display-settings"})
 
 
 class Client:
@@ -54,6 +56,7 @@ def main(argv=None):
     ap.add_argument("--page", choices=sorted(PAGES), default="chat")
     args = ap.parse_args(argv)
     import webview  # optional desktop extra; never imported by embedded runtime
+    webview.settings["ALLOW_DOWNLOADS"] = True  # Workspace exports use the native save dialog.
     root = args.state_dir.expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
     client = Client(args.port)

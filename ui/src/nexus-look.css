@@ -15,7 +15,6 @@
 .operator-page .card { background: transparent; }
 /* A page's name is in the header strip; the page keeps it only for screen readers. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.operator-page .page-heading .eyebrow { display: none; }            /* the header strip already says where you are */
 /* The sidebar is the shell's: the earlier blue selection, small caps captions and heavier rows give way to it. */
 .nx-sidebar .nx-row { border-radius: var(--aether-radius-row, 8px); font-weight: 400; }
 .nx-sidebar .nx-row[aria-current=page] { background: var(--aether-color-bg-selected); box-shadow: none; font-weight: 500; }

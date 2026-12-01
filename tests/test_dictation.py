@@ -29,3 +29,19 @@ def test_dictation_records_between_start_and_stop_and_returns_the_words(monkeypa
     assert dictation.stop(Reader()) == "160 samples"
     with pytest.raises(ValueError):
         dictation.stop(Reader())
+
+
+def test_failed_start_releases_microphone_and_can_retry(monkeypatch):
+    closed = []
+    class Broken(Stream):
+        def start(self): raise RuntimeError('device busy')
+        def close(self): closed.append(True)
+    monkeypatch.setitem(sys.modules, 'sounddevice', types.SimpleNamespace(InputStream=Broken))
+    d = Dictation()
+    with pytest.raises(RuntimeError): d.start()
+    assert closed and not d.busy
+    monkeypatch.setitem(sys.modules, 'sounddevice', types.SimpleNamespace(InputStream=Stream))
+    d.start(); d.cancel()
+    assert not d.busy and not d.frames
+    d.start()
+    assert d.stop(Reader()) == '160 samples'

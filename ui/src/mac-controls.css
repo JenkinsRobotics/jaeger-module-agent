@@ -38,7 +38,7 @@ body {font-family:var(--aether-font-family);-webkit-font-smoothing:antialiased}
 :is(.operator-page,.robot-ui) summary {cursor:pointer;border-radius:6px}
 :is(.operator-page,.robot-ui) summary:hover {color:var(--ink)}
 .operator-page .card {border-radius:14px}
-.operator-page .page-heading {padding-top:20px;padding-bottom:16px}
+
 .operator-page .conversation.card {background:var(--bg);border-color:var(--aether-color-border-subtle)}
 .operator-page .activity {background:color-mix(in srgb,var(--panel) 70%,var(--bg))}
 .operator-page .conversation-actions button {padding:5px 10px;font-size:12px;border-radius:8px;background:transparent;box-shadow:none}

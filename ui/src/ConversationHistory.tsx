@@ -37,21 +37,20 @@ export function ConversationHistory({conversations, selected, busy, onSelect, on
   const change = (id: string, values: ChatChange) => send("/api/conversation/update", {id, ...values});
   const found = conversations.filter(c => c.title.toLowerCase().includes(query.trim().toLowerCase()));
   const folders = [...new Set(conversations.map(c => c.folder || "").filter(Boolean))].sort();
-  const groups: [string, ConversationSummary[]][] = [
-    [PINNED, found.filter(c => c.pinned)],
-    ...folders.map((name): [string, ConversationSummary[]] => [name, found.filter(c => !c.pinned && c.folder === name)]),
-    [RECENT, found.filter(c => !c.pinned && !c.folder)],
+  const groups = [
+    {id: "pinned", caption: PINNED, rows: found.filter(c => c.pinned), change: {pinned: true}},
+    ...folders.map(name => ({id: `folder:${name}`, caption: name, rows: found.filter(c => !c.pinned && c.folder === name), change: {pinned: false, folder: name}})),
+    {id: "recent", caption: RECENT, rows: found.filter(c => !c.pinned && !c.folder), change: {pinned: false, folder: ""}},
   ];
   // Dropping a chat on a caption moves it there: Pinned pins it, Recent takes it out of its group.
-  const drop = (caption: string, id: string) => change(id, caption === PINNED ? {pinned: true} : {pinned: false, folder: caption === RECENT ? "" : caption});
   const open = menu && conversations.find(c => c.id === menu.id);
   return <aside className="conversation-history" id="conversation-history" aria-label="Conversation history">
     <button className="history-new" disabled={busy} onClick={onNew}><Icon name="edit" />New chat</button>
     <input type="search" autoFocus={floating} aria-label="Search conversations" placeholder="Search chats" value={query} onChange={e => setQuery(e.target.value)} />
     {error ? <p className="dim" role="alert">{error}</p> : null}
     <nav aria-label="Saved conversations">
-      {groups.filter(([caption, rows]) => rows.length || (caption !== RECENT && caption !== PINNED)).map(([caption, rows]) => <div key={caption} className="history-group"
-        onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const id = e.dataTransfer.getData("text/chat"); if (id) void drop(caption, id); }}>
+      {groups.map(({id: groupId, caption, rows, change: values}) => <div key={groupId} className="history-group" data-group={groupId}
+        onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const id = e.dataTransfer.getData("text/chat"); if (conversations.some(c => c.id === id)) void change(id, values); }}>
         <span className="history-caption">{caption}</span>
         {rows.map(c => <div key={c.id} className="history-row" draggable={!renaming} onDragStart={e => e.dataTransfer.setData("text/chat", c.id)}
           onContextMenu={e => { e.preventDefault(); setMenu({id: c.id, x: e.clientX, y: e.clientY}); }}>

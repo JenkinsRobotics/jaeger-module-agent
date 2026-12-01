@@ -1,5 +1,5 @@
 /** What a person can do with one saved chat: rename it, pin it, put it in a group, delete it. */
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ConversationSummary } from "./ConversationHistory";
 
 export type ChatChange = { name?: string; pinned?: boolean; folder?: string };
@@ -14,17 +14,27 @@ export function ChatMenu({ chat, folders, at, onChange, onRename, onDelete, onCl
   onDelete: () => void;
   onClose: () => void;
 }) {
-  const [group, setGroup] = useState("");
+  const root = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose); close.current = onClose;
+  const trigger = useRef(document.activeElement as HTMLElement | null);
+  const [position, setPosition] = useState(at);
   const [sure, setSure] = useState(false);
+  useLayoutEffect(() => {
+    const rect = root.current?.getBoundingClientRect();
+    setPosition({x: Math.max(8, Math.min(at.x, innerWidth - (rect?.width || 224) - 8)), y: Math.max(8, Math.min(at.y, innerHeight - (rect?.height || 300) - 8))});
+  }, [at.x, at.y, folders.length, sure]);
+  useEffect(() => { root.current?.querySelector<HTMLButtonElement>('button')?.focus(); }, []);
+  const [group, setGroup] = useState("");
+
   useEffect(() => {
-    const away = (e: PointerEvent) => { if (!(e.target as Element).closest?.(".chat-menu")) onClose(); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
+    const away = (e: PointerEvent) => { if (!(e.target as Element).closest?.(".chat-menu")) close.current(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); trigger.current?.focus(); close.current(); } };
     document.addEventListener("pointerdown", away); document.addEventListener("keydown", key, true);
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key, true); };
-  }, [onClose]);
-  const act = (change: ChatChange) => { onChange(change); onClose(); };
-  return <div className="chat-menu nx-pop" role="menu" aria-label={`Options for ${chat.title}`}
-    style={{ left: Math.min(at.x, window.innerWidth - 232), top: Math.min(at.y, window.innerHeight - 300) }}>
+  }, []);
+  const act = (change: ChatChange) => { onChange(change); close.current(); };
+  return <div ref={root} className="chat-menu nx-pop" role="menu" aria-label={`Options for ${chat.title}`}
+    style={{ left: position.x, top: position.y, maxHeight: "calc(100vh - 16px)", overflowY: "auto" }}>
     <button type="button" role="menuitem" className="nx-row" onClick={() => { onRename(); onClose(); }}>Rename</button>
     <button type="button" role="menuitem" className="nx-row" onClick={() => act({ pinned: !chat.pinned })}>{chat.pinned ? "Unpin" : "Pin"}</button>
     <span className="nx-sep" />
@@ -38,5 +48,6 @@ export function ChatMenu({ chat, folders, at, onChange, onRename, onDelete, onCl
     <span className="nx-sep" />
     <button type="button" role="menuitem" className="nx-row chat-delete" onClick={() => { if (sure) { onDelete(); onClose(); } else setSure(true); }}>
       {sure ? "Delete for good? Press again" : "Delete permanently"}</button>
+    {sure && <small className="nx-pop-head">Task results and workspace files are kept.</small>}
   </div>;
 }

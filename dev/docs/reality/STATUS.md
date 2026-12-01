@@ -1,3 +1,19 @@
+# Agent space and desktop quality review — December 1, 2026
+
+Agent → Workspace now exposes the actual working folder, editable text files,
+recent task/helper receipts and persistent goals. Goal steps run on the existing
+primary queue; pausing requests cancellation and completion remains explicit.
+Tasks & helpers reuses the same workspace view. File revisions prevent stale
+edits from overwriting agent work, and drafts survive navigation in a window.
+
+The desktop review fixes active-tab closing, voice-session deletion ordering,
+misleading read-only labels, chat drop targets, avatar action routing and renderer
+handoff, dictation lifecycle, menu placement/focus and bounded attachments.
+Native titlebar gestures, human microphone speech and rigged 3D framing still
+need manual verification. See [the review](../../../docs/desktop_ui_review_20261201.md)
+for evidence and remaining limitations. Validation: 831 Python tests, 24 UI
+unit tests, production build and 20 browser tests. JaegerAI was not modified.
+
 # Conversations and the compact chat window — December 1, 2026
 
 New chat now creates a separate saved conversation and empty model context,

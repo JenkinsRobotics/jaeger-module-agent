@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import json
+from contextvars import ContextVar
 import sqlite3
 import threading
 import time
 from pathlib import Path
 from typing import Any
+
+TASK_CONTEXT = ContextVar("jaeger_task_context", default=None)
 
 
 class RuntimeStore:
@@ -25,11 +28,19 @@ class RuntimeStore:
                 status TEXT, result TEXT, created REAL, updated REAL);
             CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY, created REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS operator_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS goals(id TEXT PRIMARY KEY, title TEXT NOT NULL,
+                description TEXT NOT NULL, status TEXT NOT NULL, created REAL, updated REAL);
         """)
         have = {row[1] for row in self.db.execute("PRAGMA table_info(conversations)")}
         for column in ("name TEXT", "pinned INTEGER NOT NULL DEFAULT 0", "folder TEXT"):   # a person's own name, pin and group for a chat
             if column.split()[0] not in have:
                 self.db.execute(f"ALTER TABLE conversations ADD COLUMN {column}")
+        task_columns = {row[1] for row in self.db.execute("PRAGMA table_info(tasks)")}
+        for column in ("kind TEXT NOT NULL DEFAULT ''", "session TEXT NOT NULL DEFAULT ''",
+                       "goal_id TEXT NOT NULL DEFAULT ''", "parent_task TEXT NOT NULL DEFAULT ''"):
+            if column.split()[0] not in task_columns:
+                self.db.execute(f"ALTER TABLE tasks ADD COLUMN {column}")
+        self.db.execute("UPDATE tasks SET kind=CASE WHEN parent='operator' THEN 'primary' ELSE 'helper' END WHERE kind=''")
         self.db.commit()
 
     def recover_tasks(self):
@@ -95,6 +106,8 @@ class RuntimeStore:
                 raise ValueError("Conversation not found")
             self.db.execute("DELETE FROM turns WHERE session=?", (session,))
             self.db.execute("DELETE FROM transcripts WHERE session=?", (session,))
+            self.db.execute("DELETE FROM activity WHERE json_extract(event, '$.session')=?", (session,))
+            self.db.execute("UPDATE tasks SET session='' WHERE session=?", (session,))
 
     def active_conversation(self, session=None):
         with self._lock, self.db:
@@ -105,21 +118,67 @@ class RuntimeStore:
             row = self.db.execute("SELECT value FROM operator_state WHERE key='active_conversation'").fetchone()
             return row[0] if row else 'robot'
 
-    def task(self, task_id: str, parent: str, task: str, status: str, result: str = ""):
+    def task(self, task_id: str, parent: str, task: str, status: str, result: str = "", *,
+             kind: str = "", session: str = "", goal_id: str = ""):
+        now = time.time()
+        context = TASK_CONTEXT.get() or {}
+        kind = kind or ("primary" if parent == "operator" else "helper")
+        session = session or (parent if kind == "helper" else context.get("session", ""))
+        goal_id = goal_id or context.get("goal_id", "")
+        parent_task = context.get("id", "") if kind == "helper" else ""
+        with self._lock, self.db:
+            self.db.execute("""INSERT INTO tasks(id,parent,task,status,result,created,updated,kind,session,goal_id,parent_task)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE
+                SET status=excluded.status,result=excluded.result,updated=excluded.updated""",
+                            (task_id, parent, task, status, result, now, now, kind, session, goal_id, parent_task))
+
+    def task_by_id(self, task_id):
+        with self._lock:
+            row = self.db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
+            return dict(row) if row else None
+
+    def goals(self):
+        with self._lock:
+            return [dict(row) for row in self.db.execute("SELECT * FROM goals ORDER BY updated DESC LIMIT 500")]
+
+    def goal(self, goal_id):
+        with self._lock:
+            row = self.db.execute("SELECT * FROM goals WHERE id=?", (goal_id,)).fetchone()
+            if not row:
+                raise ValueError("Goal not found")
+            return dict(row)
+
+    def save_goal(self, goal_id, title, description, status):
+        if not isinstance(title, str) or not 1 <= len(title.strip()) <= 200:
+            raise ValueError("A goal needs a title of 1–200 characters")
+        if not isinstance(description, str) or len(description) > 8000:
+            raise ValueError("Goal notes must be at most 8000 characters")
+        if status not in {"planned", "active", "paused", "completed"}:
+            raise ValueError("Unknown goal status")
         now = time.time()
         with self._lock, self.db:
-            self.db.execute("""INSERT INTO tasks VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE
-                SET status=excluded.status,result=excluded.result,updated=excluded.updated""",
-                            (task_id, parent, task, status, result, now, now))
+            self.db.execute("""INSERT INTO goals VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE
+                SET title=excluded.title,description=excluded.description,status=excluded.status,updated=excluded.updated""",
+                (goal_id, title.strip(), description, status, now, now))
+        return self.goal(goal_id)
 
-    def tasks(self, parent: str | None = None) -> list[dict[str, Any]]:
+    def tasks(self, parent: str | None = None, *, goal_id=None, active=False) -> list[dict[str, Any]]:
         with self._lock:
             sql = "SELECT * FROM tasks"
-            params = ()
+            params, conditions = [], []
             if parent is not None:
-                sql += " WHERE parent=?"
-                params = (parent,)
-            return [dict(r) for r in self.db.execute(sql + " ORDER BY created DESC LIMIT 100", params)]
+                conditions.append("parent=?")
+                params.append(parent)
+            if goal_id is not None:
+                conditions.append("goal_id=?")
+                params.append(goal_id)
+            if active:
+                conditions.append("status IN ('queued','running')")
+            if conditions:
+                sql += " WHERE " + " AND ".join(conditions)
+            # Active work must never disappear behind the history display limit.
+            sql += " ORDER BY created DESC" + ("" if active else " LIMIT 100")
+            return [dict(r) for r in self.db.execute(sql, params)]
 
     def activity(self, event=None):
         with self._lock, self.db:

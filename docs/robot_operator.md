@@ -6,6 +6,20 @@ initial reference for this update. The follow-up Nexus audit used v1.0.5 at
 `822a3437d4bb908af27959e53a7a5e92ffa0a2b6`. JaegerAI source and release branches are unchanged.
 Implementation started from JaegerAgent `dev` at `da26563`.
 
+## Agent space
+
+Open **Agent → Workspace** for Files, Tasks and Goals. The files are the same
+`workspace/` directory used by the primary agent's file tools. Create or edit
+text, download outputs, and ask the agent to work on a selected file. Existing
+files use revision checks; unsaved edits are retained within the current window.
+
+Tasks share the current conversation and existing primary runtime. Goals keep
+step results together without creating a second agent engine. Pause requests
+cancellation; **Mark complete** records your review once active steps finish.
+Temporary read-only helpers remain governed by the existing helper/tool settings.
+
+[Desktop review and remaining verification](desktop_ui_review_20261201.md).
+
 ## Run
 
 Install the JaegerOS and speech/animation modules from their own repositories

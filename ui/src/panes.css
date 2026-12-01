@@ -48,3 +48,5 @@
 .operator-page .avatar-float .avatar-chips button { width: auto; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--aether-color-bg-control); color: var(--aether-color-text); font: 12px var(--aether-font-family); text-transform: capitalize; }
 .operator-page .avatar-float .avatar-chips button[aria-pressed="true"] { background: var(--aether-color-text); color: #111; }
 .operator-page .avatar-float .avatar-chips button:disabled { opacity: .4; cursor: default; }
+
+.pane-split:focus-visible {outline:2px solid var(--aether-color-border-focus, var(--aether-color-accent));outline-offset:-2px}

@@ -19,7 +19,7 @@ test("chat speech changes use the inline endpoint and leave conversation navigat
   const calls: {url:string;body?:string}[]=[];
   vi.stubGlobal('fetch',vi.fn(async (url:string,options?:RequestInit)=>{
     calls.push({url,body:options?.body as string});
-    return {ok:true,json:async()=>url==='/api/settings' ? settings : {settings:{...settings,voice:{...settings.voice,speak_replies:false}},state,restarted:false}};
+    return {ok:true,json:async()=>url==='/api/tools' ? [] : url==='/api/settings' ? settings : {settings:{...settings,voice:{...settings.voice,speak_replies:false}},state,restarted:false}};
   }));
   const save=vi.fn(), navigate=vi.fn();
   render(<ChatControls settings={settings} state={state} menu="voice" onMenu={navigate} onAttach={vi.fn()} onPage={vi.fn()} onSaved={save}/>);

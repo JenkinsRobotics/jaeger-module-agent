@@ -15,7 +15,7 @@ import uuid
 
 from ..core.cancellation import turn_cancellation
 from ..core.integrations import Integrations
-from ..core.runtime_store import RuntimeStore
+from ..core.runtime_store import RuntimeStore, TASK_CONTEXT
 from ..core.workspace import DefaultWorkspace, bind
 from . import settings as config
 
@@ -50,8 +50,11 @@ class Operator:
         self.dictation = Dictation()
         self.audio_thread = None
         self.status, self.error = "stopped", None
-        self.store.add_conversation("robot")
+        if not self.store.conversations():
+            self.store.add_conversation("robot")
         self.session = self.store.active_conversation()
+        if self.session not in {c["id"] for c in self.store.conversations()}:
+            self.session = self.store.active_conversation(self.store.conversations()[0]["id"])
         self.lock = threading.RLock()
         self.events = deque(maxlen=1000)
         self.event_id = 0
@@ -111,6 +114,8 @@ class Operator:
                     "robot_name": self.settings.robot_name, "robot_profile": self.settings.robot_profile}
 
     def _idle(self):
+        if self.dictation.busy:
+            raise BusyError("Finish dictation before changing configuration or conversations")
         if self.requests or self.status in {"starting", "working", "switching"}:
             raise BusyError("Stop or finish the active work before changing configuration")
         if self.runtime and self.runtime.helpers and self.runtime.helpers.active:
@@ -197,7 +202,7 @@ class Operator:
         self.emit("state", "starting")
         return {"ok": True, "status": "starting"}
 
-    def submit(self, text, *, kind="turn", session=None):
+    def submit(self, text, *, kind="turn", session=None, goal_id=""):
         if not isinstance(text, str) or not text.strip() or len(text) > 16000:
             raise ValueError("Send 1–16000 characters")
         with self.lock:
@@ -207,12 +212,76 @@ class Operator:
                 raise BusyError("Choose a model and start the agent first")
             if len(self.requests) >= 16:
                 raise BusyError("The task queue is full")
+            if goal_id:
+                self.store.goal(goal_id)
             rid, cancel = uuid.uuid4().hex, threading.Event()
             self.requests[rid] = cancel
-            self.store.task(rid, "operator", text, "queued")
+            self.store.task(rid, "operator", text, "queued", session=self.session,
+                            goal_id=goal_id, kind="primary" if kind == "turn" else kind)
             self.jobs.put_nowait((kind, rid, text.strip(), cancel))
         self.emit("queue", data={"request_id": rid})
         return {"ok": True, "request_id": rid}
+
+    def work_snapshot(self):
+        with self.lock:
+            return {"state": self.snapshot(), "tasks": self.store.tasks(), "goals": self.store.goals(),
+                    "helpers_enabled": self.settings.agent.helpers_enabled,
+                    "helper_limit": self.settings.agent.helper_workers,
+                    "helper_active": len(self.runtime.helpers.active) if self.runtime and self.runtime.helpers else 0}
+
+    def save_goal(self, values):
+        with self.lock:
+            goal_id = values.get("id") or uuid.uuid4().hex
+            old = self.store.goal(goal_id) if values.get("id") else {"title": "", "description": "", "status": "planned"}
+            status = values.get("status", old["status"])
+            active = self.store.tasks(goal_id=goal_id, active=True)
+            if status == "completed" and active:
+                raise BusyError("Finish or stop this goal's tasks before marking it complete")
+            goal = self.store.save_goal(goal_id, values.get("title", old["title"]),
+                                        values.get("description", old["description"]), status)
+            if status == "paused":
+                for task in active:
+                    self.cancel_task(task["id"])
+        self.emit("work")
+        return goal
+
+    def work_on_goal(self, goal_id, instruction="", session=None):
+        if not isinstance(instruction, str) or len(instruction) > 4000:
+            raise ValueError("Work instructions must be at most 4000 characters")
+        with self.lock:
+            goal = self.store.goal(goal_id)
+            if goal["status"] == "completed":
+                raise ValueError("Reopen this goal before assigning more work")
+            if self.store.tasks(goal_id=goal_id, active=True):
+                raise BusyError("This goal already has work in progress")
+            text = (f"Work on this goal: {goal['title']}\n{goal['description']}\n\n"
+                    f"Next task: {instruction.strip() or 'Take the next useful step and report the result and remaining work.'}\n"
+                    "Save any deliverables under workspace/ using file tools when available. "
+                    "Report what you actually completed, output file paths, and any blockers.")
+            result = self.submit(text, session=session, goal_id=goal_id)
+            self.store.save_goal(goal_id, goal["title"], goal["description"], "active")
+        self.emit("work")
+        return result
+
+    def cancel_task(self, task_id):
+        with self.lock:
+            task = self.store.task_by_id(task_id)
+            if not task:
+                raise ValueError("Task not found")
+            if task_id in self.requests:
+                self.requests[task_id].set()
+                if task_id == self.current_request:
+                    if self.runtime:
+                        self.runtime.interrupt(session_key=self.session)
+                    if self.engine:
+                        self.engine.force_listen()
+            if self.runtime and self.runtime.helpers:
+                self.runtime.helpers.cancel(task_id=task_id)
+                for child in self.store.tasks(active=True):
+                    if child["parent_task"] == task_id:
+                        self.runtime.helpers.cancel(task_id=child["id"])
+        self.emit("work")
+        return {"ok": True}
 
     def perform(self, script):
         if self.engine is None:
@@ -252,11 +321,11 @@ class Operator:
     def dictate(self, on):
         """The composer's microphone: start recording, or stop and return the words. Not while voice mode is listening."""
         if on:
-            if self.microphone is not None:
+            if self.microphone is not None or (self.settings.voice.enabled and self.settings.voice.microphone_enabled):
                 raise ValueError("Voice mode is already listening. Turn it off to dictate.")
             self.dictation.start(self.settings.voice.input_device)
             return {"recording": True}
-        return {"recording": False, "text": self.dictation.stop(getattr(self.engine, "stt", None), self.settings.voice.hearing)}
+        return {"recording": False, "text": self.dictation.stop(getattr(self.engine, "node_stt", None), self.settings.voice.hearing)}
 
     def update_conversation(self, values):
         """Rename, pin or group a chat."""
@@ -268,12 +337,32 @@ class Operator:
         """Delete a chat for good. The open chat is left first, for the newest other one or a new one."""
         with self.lock:
             self._idle()
-            if session == self.session:
-                others = [c["id"] for c in self.store.conversations() if c["id"] != session]
-                self.select_conversation(others[0]) if others else self.reset()
-            self.store.delete_conversation(session)
-            self.emit("conversation")
+            if not isinstance(session, str) or session not in {c["id"] for c in self.store.conversations()}:
+                raise ValueError("Conversation not found")
+            if self.engine:
+                # Switch and delete together on the engine's owner. A failed or
+                # cancelled switch must leave the original conversation intact.
+                rid, cancel = uuid.uuid4().hex, threading.Event()
+                self.requests[rid] = cancel
+                self.status = "switching"
+                self.jobs.put_nowait(("delete", rid, session, cancel))
+            else:
+                self._delete_conversation(session)
         return {"conversations": self.store.conversations()}
+
+    def _delete_conversation(self, session):
+        if session == self.session:
+            others = [c["id"] for c in self.store.conversations() if c["id"] != session]
+            target = others[0] if others else "chat-" + uuid.uuid4().hex
+            self.store.add_conversation(target)
+            if self.engine:
+                self._switch_conversation(target)
+            else:
+                self.session = self.store.active_conversation(target)
+        if self.runtime:
+            self.runtime.clear_session(session)
+        self.store.delete_conversation(session)
+        self.emit("conversation")
 
     def select_conversation(self, session):
         with self.lock:
@@ -394,6 +483,7 @@ class Operator:
                 break
             kind, rid, text, cancel = job
             token = ACTIVE_REQUEST.set(rid)
+            task_token = TASK_CONTEXT.set(self.store.task_by_id(rid))
             self.current_request = rid
             try:
                 if kind == "start":
@@ -402,6 +492,8 @@ class Operator:
                     self.store.task(rid, "operator", text, "interrupted", "Cancelled before execution")
                 elif kind == "switch":
                     self._switch_conversation(text)
+                elif kind == "delete":
+                    self._delete_conversation(text)
                 elif kind == "read":
                     self.status = "working"
                     self.store.task(rid, "operator", text, "running")
@@ -449,11 +541,12 @@ class Operator:
             finally:
                 with self.lock:
                     self.requests.pop(rid, None)
-                    if kind in {"turn", "scene", "read", "switch"} and self.runtime:
+                    if kind in {"turn", "scene", "read", "switch", "delete"} and self.runtime:
                         self.status = "working" if self.requests else "ready"
-                self.emit("conversation" if kind == "switch" else "done", data={"request_id": rid})
+                self.emit("conversation" if kind in {"switch", "delete"} else "done", data={"request_id": rid})
                 self.current_request = ""
                 ACTIVE_REQUEST.reset(token)
+                TASK_CONTEXT.reset(task_token)
         self._shutdown_runtime()
 
     def _close_microphone(self):
@@ -591,6 +684,7 @@ class Operator:
         if self.closed:
             return
         self.closed = True
+        self.dictation.cancel()
         self.stop()
         self.jobs.put(None)
         if self.worker:

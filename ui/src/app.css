@@ -159,14 +159,7 @@ textarea {
   min-width: 0;
   overflow: hidden;
 }
-.page-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 24px;
-  padding: 26px 30px 20px;
-  border-bottom: 1px solid var(--line);
-}
+
 .eyebrow {
   color: var(--accent);
   font-size: 10px;
@@ -183,11 +176,7 @@ h3 {
   font-size: 18px;
   margin: 4px 0;
 }
-.page-heading p {
-  color: var(--dim);
-  font-size: 13px;
-  margin: 0;
-}
+
 .page-body {
   min-height: 0;
   overflow: auto;
@@ -550,10 +539,7 @@ pre {
   }
 }
 @media (max-width: 800px) {
-  .page-heading {
-    padding: 20px 16px;
-    align-items: flex-start;
-  }
+
   .page-body {
     padding: 16px;
   }
@@ -573,23 +559,13 @@ pre {
   .list-row .toggle {
     max-width: none;
   }
-  .page-heading p {
-    max-width: 360px;
-  }
+
   .card {
     padding: 16px;
   }
 }
 @media (max-width: 560px) {
-  .page-heading {
-    gap: 8px;
-  }
-  .page-heading h1 {
-    font-size: 22px;
-  }
-  .page-heading > .page-actions {
-    flex-direction: column;
-  }
+
   .conversation-actions {
     flex-wrap: wrap;
   }
@@ -662,16 +638,7 @@ pre {
   border-radius: 12px;
   background: #050709;
 }
-.avatar-panel header {
-  display: flex;
-  gap: 8px;
-  padding: 12px;
-  background: var(--panel);
-}
-.avatar-panel header select {
-  flex: 1;
-  min-width: 0;
-}
+
 .avatar-panel iframe {
   width: 100%;
   border: 0;

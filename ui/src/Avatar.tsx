@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { Icon } from "./app-shell/AppShell";
 import { AvatarTools } from "./AvatarTools";
 import { api } from "./App";
@@ -42,8 +43,11 @@ export function Avatar({
     status: "",
     catalog: [],
   });
+  const [draft, setDraft] = useState(settings);
+  const [saving, setSaving] = useState(false);
   const [setup, setSetup] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => { if (!setup) setDraft(settings); }, [settings, setup]);
   useEffect(() => {
     let active = true;
     let retry: ReturnType<typeof setTimeout>;
@@ -68,25 +72,27 @@ export function Avatar({
   async function save(next: AvatarSettings) {
     try {
       setError("");
+      // Detach the old renderer before its server is retired by the update.
+      flushSync(() => setSaving(true));
       const result = await api<Snapshot>("/api/avatar/settings", next);
       onSettings(next);
       setView(result);
       setSetup(false);
     } catch (e) {
       setError(String(e));
-    }
+    } finally { setSaving(false); }
   }
   return (
     <section className="avatar-panel" aria-label="Avatar view">
       {setup && (
-        <div className="avatar-setup">
+        <fieldset disabled={saving} className="avatar-setup" style={{border:0, margin:0}}>
           <label>
             Avatar library folder
             <input
               aria-label="Avatar library folder"
-              value={settings.library_dir}
+              value={draft.library_dir}
               onChange={(e) =>
-                onSettings({ ...settings, library_dir: e.target.value })
+                setDraft({ ...draft, library_dir: e.target.value })
               }
             />
           </label>
@@ -94,42 +100,42 @@ export function Avatar({
             Representation
             <select
               aria-label="Avatar representation"
-              value={settings.representation}
+              value={draft.representation}
               onChange={(e) =>
-                onSettings({ ...settings, representation: e.target.value })
+                setDraft({ ...draft, representation: e.target.value })
               }
             >
               <option value="">Pack default</option>
-              {view.catalog.find((p) => p.id === settings.pack)?.representations.map((r) => (
-                  <option key={r} value={r}>{view.catalog.find(p => p.id === settings.pack)?.labels?.[r] || r}</option>
+              {view.catalog.find((p) => p.id === draft.pack)?.representations.map((r) => (
+                  <option key={r} value={r}>{view.catalog.find(p => p.id === draft.pack)?.labels?.[r] || r}</option>
                 ))}
             </select>
           </label>
           <label>Accent color
-            <input aria-label="Avatar accent color" type="color" value={settings.accent || "#5b8fff"}
-              onChange={(e) => onSettings({ ...settings, accent: e.target.value })} />
+            <input aria-label="Avatar accent color" type="color" value={draft.accent || "#5b8fff"}
+              onChange={(e) => setDraft({ ...draft, accent: e.target.value })} />
           </label>
           <label>Output size
-            <select aria-label="Avatar output resolution" value={`${settings.width}x${settings.height}`}
-              onChange={(e) => { const [width,height] = e.target.value.split("x").map(Number); onSettings({ ...settings, width, height }); }}>
+            <select aria-label="Avatar output resolution" value={`${draft.width}x${draft.height}`}
+              onChange={(e) => { const [width,height] = e.target.value.split("x").map(Number); setDraft({ ...draft, width, height }); }}>
               {["64x64","128x128","256x256","512x512","480x320","640x480","1280x720"].map(size => <option key={size} value={size}>{size.replace("x", " × ")}</option>)}
-              <option value={`${settings.width}x${settings.height}`}>Current: {settings.width} × {settings.height}</option>
+              <option value={`${draft.width}x${draft.height}`}>Current: {draft.width} × {draft.height}</option>
             </select>
           </label>
-          <label>Width (px)<input aria-label="Avatar output width" type="number" min={16} max={2048} value={settings.width}
-            onChange={e => onSettings({ ...settings, width: Number(e.target.value) })} /></label>
-          <label>Height (px)<input aria-label="Avatar output height" type="number" min={16} max={2048} value={settings.height}
-            onChange={e => onSettings({ ...settings, height: Number(e.target.value) })} /></label>
+          <label>Width (px)<input aria-label="Avatar output width" type="number" min={16} max={2048} value={draft.width}
+            onChange={e => setDraft({ ...draft, width: Number(e.target.value) })} /></label>
+          <label>Height (px)<input aria-label="Avatar output height" type="number" min={16} max={2048} value={draft.height}
+            onChange={e => setDraft({ ...draft, height: Number(e.target.value) })} /></label>
           {view.stream_url && <button onClick={() => navigator.clipboard.writeText(view.stream_url!).catch(e => setError(String(e)))}>Copy local stream URL</button>}
-          <button onClick={() => save(settings)}>Apply avatar</button>
-        </div>
+          <button onClick={() => save(draft)}>Apply avatar</button>
+        </fieldset>
       )}
-      {view.url ? (
+      {view.url && !saving ? (
         <iframe title="Avatar renderer" src={view.renderer_url || view.url} />
       ) : (
         <div className="avatar-empty">
           <p>
-            {view.error ||
+            {saving ? "Updating avatar…" : view.error ||
               "Choose your avatar library to show the robot’s face."}
           </p>
           <button onClick={() => setSetup(true)}>Configure avatar</button>
@@ -141,7 +147,7 @@ export function Avatar({
         {view.url ? <button type="button" aria-label="Pop out the avatar output" title="Pop out the avatar output"
           onClick={() => window.open(view.url, "jaeger-avatar-output", "popup,width=560,height=600")}><Icon name="window" /></button> : null}
         <AvatarTools look={`${settings.pack}/${settings.representation}/${view.url}`} />
-        <button type="button" aria-label="Configure avatar" title="Avatar settings" aria-expanded={setup} onClick={() => setSetup(!setup)}><Icon name="settings" /></button>
+        <button type="button" aria-label="Configure avatar" title="Avatar settings" aria-expanded={setup} disabled={saving} onClick={() => {setDraft(settings); setSetup(!setup);}}><Icon name="settings" /></button>
         {onClose ? <button type="button" aria-label="Close the avatar view" title="Close the avatar view" onClick={onClose}><Icon name="close" /></button> : null}
       </div>
     </section>

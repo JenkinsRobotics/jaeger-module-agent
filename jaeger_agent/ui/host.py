@@ -132,6 +132,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, self.app.store.history(self.app.session))
                 if path == "/api/tasks":
                     return self.reply(200, self.app.store.tasks())
+                if path == "/api/workspace/work":
+                    return self.reply(200, self.app.work_snapshot())
                 if path == "/api/workspace":
                     from .workspace_files import listing
                     return self.reply(200, {"folder": str(self.app.layout.workspace_dir), "files": listing(self.app.layout.workspace_dir)})
@@ -139,6 +141,22 @@ class Handler(BaseHTTPRequestHandler):
                     from urllib.parse import parse_qs
                     from .workspace_files import read
                     return self.reply(200, read(self.app.layout.workspace_dir, parse_qs(urlsplit(self.path).query).get("path", [""])[0]))
+                if path == "/api/workspace/download":
+                    from urllib.parse import parse_qs, quote
+                    from .workspace_files import resolve
+                    file = resolve(self.app.layout.workspace_dir, parse_qs(urlsplit(self.path).query).get("path", [""])[0])
+                    if not file.is_file():
+                        raise ValueError("No such workspace file")
+                    with file.open('rb') as stream:
+                        self.send_response(200)
+                        self.send_header('Content-Type', 'application/octet-stream')
+                        self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + quote(file.name))
+                        self.send_header('Content-Length', str(file.stat().st_size))
+                        self.send_header('Cache-Control', 'no-store')
+                        self.send_header('X-Content-Type-Options', 'nosniff')
+                        self.end_headers()
+                        shutil.copyfileobj(stream, self.wfile, 64 * 1024)
+                    return
                 if path == "/api/tools":
                     return self.reply(200, self.app.tools())
                 if path == "/api/skills":
@@ -161,6 +179,8 @@ class Handler(BaseHTTPRequestHandler):
             self.route_reply(200, File(asset, kind))
         except (BrokenPipeError, ConnectionResetError):
             pass
+        except ValueError as exc:
+            self.reply(422, {"error": str(exc)[:500]})
         except Exception as exc:
             self.reply(500, {"error": str(exc)[:500]})
 
@@ -223,6 +243,9 @@ class Handler(BaseHTTPRequestHandler):
                 value = self.app.configure_chat(data)
             elif path == "/api/read":
                 value = self.app.read_aloud(data.get("text"))
+            elif path == "/api/dictate/cancel":
+                self.app.dictation.cancel()
+                value = {"recording": False}
             elif path in {"/api/dictate/start", "/api/dictate/stop"}:
                 value = self.app.dictate(path.endswith("start"))
             elif path == "/api/avatar/view":
@@ -230,7 +253,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/avatar/act":
                 if data.get("op") not in {"emotion", "reaction", "action"}:
                     raise ValueError("Expected an emotion, a reaction or an action")
-                value = self.app.avatar.control(data["op"], data.get("value"))
+                value = self.app.avatar.control("act" if data["op"] == "action" else data["op"], data.get("value"))
             elif path == "/api/avatar/settings":
                 value = self.app.configure_avatar(data)
             elif path == "/api/appearance":
@@ -251,12 +274,20 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/integrations/test":
                 value = self.app.integrations.request(data["name"])
             elif path == "/api/tasks/cancel":
-                task_id = data["id"]
-                if task_id in self.app.requests:
-                    self.app.requests[task_id].set()
-                if self.app.runtime and self.app.runtime.helpers:
-                    self.app.runtime.helpers.cancel(task_id=task_id)
-                value = {"ok": True}
+                value = self.app.cancel_task(data["id"])
+            elif path == "/api/workspace/file":
+                from .workspace_files import write
+                value = write(self.app.layout.workspace_dir, data.get("path"), data.get("text"), data.get("revision"))
+                self.app.emit("work")
+            elif path == "/api/workspace/goals":
+                value = self.app.save_goal(data)
+            elif path == "/api/workspace/goals/run":
+                value = self.app.work_on_goal(data.get("id"), data.get("instruction", ""), data.get("session"))
+            elif path == "/api/workspace/run":
+                text = data.get("text")
+                if not isinstance(text, str) or not text.strip() or len(text) > 12000:
+                    raise ValueError("Describe a task using 1–12000 characters")
+                value = self.app.submit(text.strip() + "\n\nSave any deliverables under workspace/ using file tools when available. Report output file paths and any blockers.", session=data.get("session"))
             else:
                 return self.reply(404, {"error": "Not found"})
             self.reply(200, value)

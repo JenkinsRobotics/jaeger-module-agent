@@ -2,20 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { api, type AgentSettings, type Model, type Settings, type State, type Tool } from "./App";
 import { Icon } from "./app-shell/AppShell";
 import { ChatAdd } from "./ChatAdd";
+import { accessLevel, type Access } from "./access";
 
 export type ChatMenu = "" | "add" | "models" | "voice" | "tools" | "permissions";
 
-type Access = "chat" | "read" | "full" | "custom";
 const ACCESS: [Access, string, string][] = [
   ["chat", "Chat only", "No tools: it can only talk"],
   ["read", "Read only", "Tools that look things up; none that change or send anything"],
   ["full", "Full access", "Every tool it has, without asking"],
 ];
 const ACCESS_NAME: Record<Access, string> = { chat: "Chat only", read: "Read only", full: "Full access", custom: "Custom access" };
-// ponytail: the composer's label has no tool list to compare with, so many tools off reads as "Read only"; exact in the menu.
-const READ_ONLY_AT_LEAST = 20;
 
-export function ChatControls({ settings, state, menu, onMenu, onSaved, onAttach, onPage }: {
+export function ChatControls({ settings, state, menu, onMenu, onSaved, onAttach, onPage, attachmentBudget = 16000 }: {
+  attachmentBudget?: number;
   settings: Settings; state: State; menu: ChatMenu; onMenu: (menu: ChatMenu) => void;
   /** Text to put at the end of the message being written, and opening one of the app's pages: for the "+" menu. */
   onAttach: (text: string) => void; onPage: (id: string) => void;
@@ -31,13 +30,18 @@ export function ChatControls({ settings, state, menu, onMenu, onSaved, onAttach,
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState("");
   useEffect(() => {
+    let active = true;
+    api<Tool[]>("/api/tools").then(t => { if (active) setTools(t); }).catch(() => { if (active) setTools([]); });
+    return () => { active = false; };
+  }, [settings.agent.disabled_tools, settings.integrations]);
+  useEffect(() => {
     if (!menu) return;
     let active = true;
     setLoading(true); setError(""); setNotice(""); setFilter("");
     Promise.all([api<Settings>("/api/settings"),
       menu === "models" ? api<Model[]>("/api/models") : Promise.resolve([]),
-      menu === "tools" || menu === "permissions" ? api<Tool[]>("/api/tools") : Promise.resolve([]),
-    ]).then(([s, m, t]) => { if (active) { setDraft(s); setModels(m); setTools(t); } })
+      menu === "tools" || menu === "permissions" ? api<Tool[]>("/api/tools") : Promise.resolve(null),
+    ]).then(([s, m, t]) => { if (active) { setDraft(s); setModels(m); if (t) setTools(t); } })
       .catch(e => { if (active) setError(e.message); })
       .finally(() => { if (active) setLoading(false); });
     const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) onMenu(""); };
@@ -63,11 +67,8 @@ export function ChatControls({ settings, state, menu, onMenu, onSaved, onAttach,
   const local = ["llama_cpp", "mlx"].includes(state.provider);
   // The access level, from the settings alone where it can be told (chat only, full), and from the tool list for read only.
   const notRead = tools.filter(t => t.side_effect !== "read").map(t => t.name);
-  const off = new Set(draft.agent.disabled_tools);
-  const access: Access = !draft.agent.tools_enabled ? "chat" : !off.size ? "full"
-    : tools.length && off.size === notRead.length && notRead.every(name => off.has(name)) ? "read" : "custom";
-  const shownAccess: Access = !settings.agent.tools_enabled ? "chat" : !settings.agent.disabled_tools.length ? "full"
-    : settings.agent.disabled_tools.length >= READ_ONLY_AT_LEAST ? "read" : "custom";
+  const access = accessLevel(draft.agent, tools);
+  const shownAccess = accessLevel(settings.agent, tools);
   const speaking = settings.voice.enabled && settings.voice.speak_replies !== false;
   return <div className="chat-controls" ref={root}>
     <button type="button" className="composer-icon" aria-label="Add to the message" title="Add" aria-expanded={menu === "add" || menu === "tools"} onClick={() => toggle("add")}><span aria-hidden="true">＋</span></button>
@@ -79,7 +80,7 @@ export function ChatControls({ settings, state, menu, onMenu, onSaved, onAttach,
     {menu && <div className="chat-popover" data-menu={menu} role="dialog" aria-label={{add:"Add", models:"Chat model", voice:"Chat voice", tools:"Chat tools", permissions:"Chat permissions"}[menu]}>
       <header><strong>{{add:"Add", models:"Model & response", voice:"Voice & speaking", tools:"Tools & integrations", permissions:"Agent controls"}[menu]}</strong><button type="button" aria-label="Close chat controls" onClick={() => onMenu("")}><Icon name="close" /></button></header>
       {loading ? <p>Loading…</p> : <>
-        {menu === "add" && <ChatAdd onAttach={onAttach} onPage={onPage} onTools={() => onMenu("tools")} onClose={() => onMenu("")} />}
+        {menu === "add" && <ChatAdd budget={attachmentBudget} onAttach={onAttach} onPage={onPage} onTools={() => onMenu("tools")} onClose={() => onMenu("")} />}
         {menu === "models" && <>
           <label>Search models<input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Installed or discovered models" /></label>
           <div className="chat-options">{models.filter(m => m.id.toLowerCase().includes(filter.toLowerCase())).map(m => <button type="button" disabled={blocked} key={m.source+m.id} aria-pressed={m.id === state.model} onClick={() => save({agent: m.path ? { provider:"llama_cpp", model:m.id, model_path:m.path, base_url:"", api_key_env:"" } : {model:m.id, model_path:""}})}>
