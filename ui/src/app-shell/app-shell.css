@@ -158,3 +158,6 @@
   background: var(--nx-surface, var(--aether-color-bg-app)); border: 1px solid var(--aether-color-border-subtle, var(--aether-color-border)); border-radius: var(--nx-radius-surface, 12px); }
 .nx-app:not(.nx-docked) > .nx-bottom { margin-left: var(--nx-gap, 8px); }
 .nx-bottom[hidden] { display: none; }
+/* The header's + menu: under the header, at the right. */
+.nx-pop.nx-pop-top { left: auto; bottom: auto; right: var(--nx-gap, 8px); top: var(--nx-top); }
+.nx-pop .nx-row[aria-pressed="true"]::after { content: "✓"; margin-left: auto; color: var(--aether-color-text-dim); }

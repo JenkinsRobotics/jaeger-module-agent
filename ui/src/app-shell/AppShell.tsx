@@ -32,7 +32,8 @@ export type Brand = { name: string; suffix?: string; mark?: string | ReactNode }
 export type Profile = { name: string; detail?: string; avatar?: string | ReactNode; connection?: Connection };
 /** The strip across the top: on the left the button that docks the current category's panel beside the rail (or
  *  lets it float again), then toggles for the bottom tray and the app's right-hand panel, all on the right after a + ("new"). */
-export type Header = { title?: ReactNode; onNew?: () => void; newLabel?: string; right?: { open: boolean; onToggle: () => void; label?: string }; bottom?: { open: boolean; onToggle: () => void; label?: string } };
+/** `newMenu`: the + opens this small menu under it instead of calling `onNew`. */
+export type Header = { title?: ReactNode; onNew?: () => void; newMenu?: (close: () => void) => ReactNode; newLabel?: string; right?: { open: boolean; onToggle: () => void; label?: string }; bottom?: { open: boolean; onToggle: () => void; label?: string } };
 export type Status = { name: string; connection?: Connection; message?: string; company?: string };
 
 const remembered = (key: string, fallback: boolean) => { try { const v = localStorage.getItem(key); return v ? v === '1' : fallback; } catch { return fallback; } };
@@ -58,6 +59,7 @@ const grouped = (items: ShellItem[]) => items.reduce<[string, ShellItem[]][]>((r
   if (last && last[0] === (it.group ?? '')) last[1].push(it); else runs.push([it.group ?? '', [it]]);
   return runs; }, []);
 
+const NEW = '+new';                       // the header's + menu, among the foot menus' ids
 const NARROW = '(max-width: 760px)';      // too narrow to give a docked panel a column: it floats
 
 export function AppShell({ id, brand, sections, current, onSelect, tools, settings, apps, menus, profile, status, header, tray, defaultDocked = true, categoryClick = 'navigate', children }: {
@@ -109,7 +111,7 @@ export function AppShell({ id, brand, sections, current, onSelect, tools, settin
     const away = (e: PointerEvent) => {
       const at = e.target as Element;
       if (!at.closest?.('.nx-fly, .nx-tray')) setPeek(null);
-      if (!at.closest?.('.nx-pop, .nx-menus')) setMenu(null);
+      if (!at.closest?.('.nx-pop, .nx-menus, .nx-head-btn')) setMenu(null);
     };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(null); };
     document.addEventListener('pointerdown', away); document.addEventListener('keydown', key);
@@ -172,7 +174,8 @@ export function AppShell({ id, brand, sections, current, onSelect, tools, settin
       </aside>
       {header ? <header className="nx-header pywebview-drag-region">
         <span className="nx-head-title">{header.title}</span>
-        {header.onNew ? <button type="button" className="nx-head-btn" title={header.newLabel ?? 'New'} aria-label={header.newLabel ?? 'New'} onClick={header.onNew}><Icon name="plus" /></button> : null}
+        {header.onNew || header.newMenu ? <button type="button" className="nx-head-btn" title={header.newLabel ?? 'New'} aria-label={header.newLabel ?? 'New'} aria-expanded={header.newMenu ? menu === NEW : undefined}
+          onClick={header.newMenu ? () => setMenu(menu === NEW ? null : NEW) : header.onNew}><Icon name="plus" /></button> : null}
         <span className="nx-head-group">
         <button type="button" className="nx-head-btn" title={dockWanted ? 'Let the panel float' : 'Dock the panel'} aria-label={dockWanted ? 'Let the panel float' : 'Dock the panel'} aria-pressed={dockWanted} onClick={dock}><Icon name="sidebar-left" /></button>
         {header.bottom ? <button type="button" className="nx-head-btn" title={header.bottom.label ?? 'Show or hide the bottom panel'} aria-label={header.bottom.label ?? 'Show or hide the bottom panel'}
@@ -184,6 +187,7 @@ export function AppShell({ id, brand, sections, current, onSelect, tools, settin
       {docked ? <aside className="nx-dock" aria-label="Section pages">{panel(sections.find(s => s.id === active), false)}</aside> : null}
       {!docked && peek ? <div className="nx-fly" role="group" aria-label="Section pages" onMouseEnter={stay} onMouseLeave={peekOut}>{panel(sections.find(s => s.id === peek), true)}</div> : null}
       {menus?.filter(m => m.id === menu).map(m => <div key={m.id} className="nx-pop" role="dialog" aria-label={m.label}>{m.content(() => setMenu(null))}</div>)}
+      {header?.newMenu && menu === NEW ? <div className="nx-pop nx-pop-top" role="dialog" aria-label={header.newLabel ?? 'New'}>{header.newMenu(() => setMenu(null))}</div> : null}
       <main className="nx-main">{children}</main>
       {tray && header?.bottom?.open ? <section className="nx-bottom" aria-label="Bottom tray">{tray}</section> : null}
       {status ? <footer className="nx-status" role="status">

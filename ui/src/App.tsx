@@ -11,8 +11,10 @@ import {
   type ReactNode,
 } from "react";
 import { AgentMenu } from "./AgentMenu";
+import { Panes } from "./Panes";
+import "./panes.css";
 import { ContextMenu, ContextRing, contextUsed } from "./ContextMenu";
-import { AppShell, type ShellMenu, type ShellSection } from "./app-shell/AppShell";
+import { AppShell, Row, type ShellMenu, type ShellSection } from "./app-shell/AppShell";
 import { Activity, type ActivityEvent } from "./Activity";
 import { PAGES } from "./robot/pages/registry";
 import "./robot/app.css";
@@ -544,21 +546,10 @@ export function App({ compact = false }: { compact?: boolean }) {
   };
   let content: ReactNode = null;
   if (page === "chat")
-    content = (
-      <div
-        className={`conversation-grid${avatarVisible ? " with-avatar" : ""}`}
-      >
-        {avatarVisible && settings && (
-          <Avatar
-            settings={settings.avatar}
-            onSettings={(avatar) => setSettings({ ...settings, avatar })}
-            status={state.status}
-          />
-        )}
+    content = (() => {
+      const chat = (
         <section className="card conversation">
           <div className="conversation-actions">
-            {!compact && <button onClick={toggleAvatar}>{avatarVisible ? "Hide avatar" : "Show avatar"}</button>}
-            {compact ? null : <><Badge tone={state.ready ? "ok" : ""}>{state.status}</Badge><span className="dim">{state.model || "No model selected"}</span></>}
             {state.status === "stopped" && <button onClick={() => act(() => api("/api/start", {}))}>Start agent</button>}
             {!compact && <button aria-label="Open chat window" title="Open chat window" onClick={openChat}><Icon name="window" /></button>}
           </div>
@@ -648,9 +639,15 @@ export function App({ compact = false }: { compact?: boolean }) {
             </div>
           </form>
         </section>
-        {!compact && activityVisible && <Activity events={feed} />}
-      </div>
-    );
+      );
+      // The page's views, side by side. The conversation is always there; the others are opened from the header's +.
+      return <Panes id={compact ? "chat-window" : "chat"} panes={[
+        { id: "chat", title: "Conversation", content: chat },
+        ...(avatarVisible && settings ? [{ id: "avatar", title: "Avatar", onClose: toggleAvatar, content:
+          <Avatar settings={settings.avatar} onSettings={(avatar) => setSettings({ ...settings, avatar })} status={state.status} /> }] : []),
+        ...(!compact && activityVisible ? [{ id: "activity", title: "Activity", onClose: toggleActivity, content: <Activity events={feed} /> }] : []),
+      ]} />;
+    })();
   if (page === "models" && settings) {
     const a = settings.agent;
     content = (
@@ -1549,8 +1546,14 @@ export function App({ compact = false }: { compact?: boolean }) {
         setPage(id);
       }}
       header={{
-        newLabel: "New chat",
-        onNew: () => { location.hash = "chat"; setPage("chat"); newChat(); },
+        newLabel: "New chat or view",
+        newMenu: close => <>
+          <Row item={{ id: "new-chat", label: "New chat", icon: "edit", disabled: chatBusy, onSelect: () => { close(); location.hash = "chat"; setPage("chat"); newChat(); } }} />
+          <span className="nx-sep" />
+          <div className="nx-pop-head">Views beside the conversation</div>
+          <Row item={{ id: "view-avatar", label: "Avatar", icon: "character", pressed: avatarVisible, onSelect: () => { location.hash = "chat"; setPage("chat"); toggleAvatar(); } }} />
+          <Row item={{ id: "view-activity", label: "Activity", icon: "workflow", pressed: activityVisible, onSelect: () => { location.hash = "chat"; setPage("chat"); toggleActivity(); } }} />
+        </>,
         bottom: { open: trayOpen, onToggle: toggleTray, label: trayOpen ? "Hide the bottom tray" : "Show the bottom tray" },
         right: page === "chat" ? { open: activityVisible, onToggle: toggleActivity, label: activityVisible ? "Hide activity" : "Show activity" } : undefined,
       }}

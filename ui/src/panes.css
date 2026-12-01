@@ -1,0 +1,22 @@
+/* Panes: views that fill the page edge to edge, a line between them. No cards. */
+.page-body:has(> .panes) { padding: 0; gap: 0; overflow: hidden; }
+.panes { display: flex; flex: 1; min-height: 0; height: 100%; }
+.pane-slot { display: flex; min-width: 0; min-height: 0; }
+.pane { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.pane-split { flex: none; width: 9px; margin: 0 -4px; z-index: 2; cursor: col-resize; touch-action: none;
+  background: linear-gradient(var(--aether-color-border-subtle), var(--aether-color-border-subtle)) center / 1px 100% no-repeat; }
+.pane-split:hover, .pane-split:active { background-image: linear-gradient(var(--aether-color-accent), var(--aether-color-accent)); background-size: 2px 100%; }
+.pane-head { display: flex; align-items: center; justify-content: space-between; flex: none; height: 34px; padding: 0 8px 0 16px;
+  color: var(--aether-color-text-dim); font: 500 12px var(--aether-font-family); border-bottom: 1px solid var(--aether-color-border-subtle); }
+.pane-head button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; box-shadow: none; --nx-icon: 14px; }
+.pane-head button:hover { background: var(--aether-color-bg-hover); color: var(--aether-color-text); }
+.pane-body { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+/* What sits in a pane loses its card: the pane is its frame. */
+.pane-body > :is(.card, .avatar-panel, .conversation, .activity) { flex: 1; min-height: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.pane-body > .conversation { padding: 14px 20px 18px; }
+.pane-body > .activity { padding: 14px 18px; overflow-y: auto; }
+.pane-body > .avatar-panel { background: #000; }
+@media (max-width: 760px) { .panes { flex-direction: column; overflow-y: auto; } .pane-slot { flex: none !important; flex-direction: column; } .pane-split { display: none; }
+  .pane-slot + .pane-slot { border-top: 1px solid var(--aether-color-border-subtle); } .pane-body > .avatar-panel { min-height: 320px; } }
+/* A lone conversation reads as one column down the middle of the page, as in Codex. */
+.pane-body > .conversation > :is(.messages, .composer) { width: 100%; max-width: 860px; margin-inline: auto; box-sizing: border-box; }
