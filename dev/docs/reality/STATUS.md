@@ -1,3 +1,21 @@
+# Lip sync on the playback clock — December 1, 2026
+
+Version 1.4.0 feeds the operator avatar as an engine audio output immediately
+after the configured Speaker accepts each chunk. Synthesis events no longer
+start the mouth early; the animation worker receives that chunk's monotonic
+start time. Speech completion waits for presentation; interruption stops both.
+The primary agent loop and local-model defaults are unchanged.
+
+The default Jaeger pack now includes its own JSON rig asset, with geometry,
+eye controls, palette and vowel mouth poses, exported from JaegerAvatar. The
+sync script copies and hashes that asset. The avatar extra requires Animation
+0.5; voice extras require Kokoro 0.15 for timed vowels as well as p/f closures.
+Sprite/bitmap/procedural assets stay in their owning packs.
+
+Validation: 797 Agent tests passed. A live local Gemma/Kokoro turn drove
+all five vowel poses, p/f closures and returned to rest, with no avatar error.
+The installed desktop window and its pack-based avatar were inspected.
+
 # JaegerAgent development status — December 1, 2026
 
 The JaegerAI v1.0.5 import is implemented in the Nexus operator app (`docs/robot_operator.md`). The subsequent Mochi import is implemented in `docs/mochi_import.md`: shared server/routes, project settings, pages, launcher and microphone input; explicit Device pack options and live swaps; full body-loop tools and observable activity; generic speech-shape presentation through the animation slot.

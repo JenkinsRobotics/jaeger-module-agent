@@ -1,12 +1,15 @@
 {
   "repository": "https://github.com/JenkinsRobotics/JaegerAvatar",
   "path": "avatars/jaeger/avatar.yaml",
-  "sha256": "cff3ac3ab2e63fd076b3c8c18833ae579ce850818e3cbf467100767a8ed0e61e",
+  "sha256": "92a9372a6d16ef4d7f9b457cbc1bccb8dfe0fdc6b11ab228cb4d0973b7f0aca7",
   "representations": [
     "mascot_2d",
     "mascot_3d",
     "mascot_led"
   ],
+  "assets": {
+    "rigs/mascot.json": "a16b4a5bd0459d35a5bec2e89e5795505b0cbb24338a16e3407424fc4af4b5d6"
+  },
   "renderer": "jaeger-animation \u00b7 jaeger-head",
   "rebuild": "python scripts/sync_default_avatar.py /path/to/JaegerAvatar/avatars/jaeger"
 }

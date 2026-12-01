@@ -6,6 +6,7 @@ speech engine; this adapter follows its PCM envelope without replaying it.
 """
 from pathlib import Path
 import threading
+import time
 from urllib.parse import urlencode
 
 
@@ -103,19 +104,29 @@ class AvatarView:
         elif event == "feeling":
             self.control("emotion", text)
         elif event == "state":
-            if text == "speaking":
-                self.control("speaking", True, 30000)
-            elif text in {"listening", "ready", "stopping", "paused"}:
+            if text in {"listening", "ready", "stopping", "paused"}:
                 self.stop()
             elif text in {"thinking", "listening"}:
                 self.control("emotion", text)
         elif event == "done":
             self.control("emotion", "neutral")
 
-    def audio(self, pcm, sample_rate):
+    def play(self, pcm, sample_rate):
+        """Engine output AFTER Speaker: its play() has accepted this chunk.
+
+        Synthesis events can arrive a full sentence before playback. Anchor
+        presentation to the output clock so queued clips cannot accumulate drift.
+        """
+        started_at_s = time.monotonic()
         with self.lock:
             if self.body:
-                self.body.player.play(pcm, sample_rate, getattr(pcm, 'marks', ()), getattr(pcm, 'cues', ()))
+                self.body.player.play(pcm, sample_rate, getattr(pcm, 'marks', ()), getattr(pcm, 'cues', ()), started_at_s=started_at_s)
+
+    def wait(self):
+        with self.lock:
+            body = self.body
+        if body:
+            body.player.wait()
 
     def stop(self):
         with self.lock:

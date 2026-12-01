@@ -1,7 +1,7 @@
 schema: avatar/v1
 avatar: jaeger
 name: Jaeger
-version: 0.3.0
+version: 0.4.0
 description: Jaeger Agent's default visual bundle, exported from JaegerAvatar.
 default_profile: null
 default_representation: mascot_2d
@@ -15,6 +15,7 @@ representations:
       kind: rig
       render:
         adapter: jaeger-head
+        asset: rigs/mascot.json
         preset: 2d
       defaults:
         accent: '#5b8fff'
@@ -30,6 +31,7 @@ representations:
       kind: rig
       render:
         adapter: jaeger-head
+        asset: rigs/mascot.json
         preset: 3d
       defaults:
         accent: '#5b8fff'
@@ -45,6 +47,7 @@ representations:
       kind: rig
       render:
         adapter: jaeger-head
+        asset: rigs/mascot.json
         preset: led
       defaults:
         accent: '#5b8fff'

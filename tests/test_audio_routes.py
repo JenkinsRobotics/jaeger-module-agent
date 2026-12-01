@@ -148,3 +148,33 @@ def test_the_speak_tool_plays_on_the_sound_card_in_the_settings(monkeypatch) -> 
     speech.tts, speech.stt, speech._loaded = _Voice(), object(), True
     assert speech.speak("hello") is True
     assert (opened["device"], opened["samplerate"]) == ("Robot head", 22050)
+
+
+def test_operator_mouth_starts_after_speaker_waits_for_previous_chunk(monkeypatch):
+    import time
+    from jaeger_agent.core.audio import Speaker
+    from jaeger_agent.ui.avatar import AvatarView
+    from jaeger_agent.ui.settings import AvatarSettings
+
+    order = []
+    class Player:
+        def play(self, pcm, rate, marks, cues, *, started_at_s):
+            order.append(('mouth', float(pcm[0]), started_at_s, marks))
+        def wait(self): pass
+        def stop(self): pass
+    class Voice:
+        sample_rate = 24000
+        def synth(self, text):
+            yield np.full(100, .3, dtype=np.float32)
+            yield np.full(100, .7, dtype=np.float32)
+    view = AvatarView(AvatarSettings())
+    view.body = SimpleNamespace(player=Player())
+    def wait():
+        time.sleep(.03)
+        order.append(('drained', time.monotonic()))
+    _fake_sound_card(monkeypatch, play=lambda pcm, rate, device=None: order.append(('speaker', float(pcm[0]), time.monotonic())), wait=wait, stop=lambda: None)
+    engine = _engine(audio_mode='plain', output_mode='speech', outputs=[Speaker(), view])
+    engine.node_tts = Voice()
+    engine.send_text('hello')
+    assert [item[0] for item in order] == ['speaker', 'mouth', 'drained', 'speaker', 'mouth', 'drained']
+    assert order[4][2] >= order[3][2] >= order[2][1]

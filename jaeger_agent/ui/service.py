@@ -243,10 +243,10 @@ class Operator:
                 raise RuntimeError("Voice must run on the owning process's main thread; use python -m jaeger_agent.ui")
             from ..core.engine import GemmaMultimodal
             from ..core.config import MultimodalConfig
+            from ..core.audio import Speaker
             v = self.settings.voice
             def event(e):
                 if e.kind == "audio":
-                    self.avatar.audio(e.data, self.engine.sample_rate)
                     return  # audio plays on this robot; never duplicate it in the operator browser
                 if e.kind in {"mic", "voiced"}:
                     return
@@ -266,7 +266,7 @@ class Operator:
                 config=MultimodalConfig(output_mode="speech", wake_required=False,
                     session_key=self.session, stt_model=v.hearing, kokoro_voice=v.voice,
                     input_device=v.input_device, output_device=v.output_device),
-                output_mode="speech")
+                output_mode="speech", outputs=[Speaker(v.output_device), self.avatar])
             self.engine.load()
             if v.microphone_enabled:
                 self._open_microphone(v.input_device)
