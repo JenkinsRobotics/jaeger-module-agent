@@ -316,8 +316,9 @@ test('the workspace lists the agent files beside the conversation and as a page'
   await page.locator('.nx-pop').getByRole('button', { name: 'Workspace', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Workspace' }).getByLabel('Search the workspace')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Conversation' })).toBeVisible();
-  await page.getByRole('button', { name: 'Close Workspace' }).click();
-  await expect(page.locator('.pane')).toHaveCount(await page.locator('.pane').count());
+  await page.locator('.nx-pop').getByRole('button', { name: 'Workspace', exact: true }).click();   // the menu stays open: the same row closes the view
+  await expect(page.getByRole('region', { name: 'Workspace' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await open(page, 'Workspace');
   await expect(page.getByRole('heading', { name: 'Files' })).toBeVisible();
 });

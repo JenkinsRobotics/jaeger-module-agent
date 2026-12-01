@@ -6,17 +6,24 @@
 .pane-split { flex: none; width: 9px; margin: 0 -4px; z-index: 2; cursor: col-resize; touch-action: none;
   background: linear-gradient(var(--aether-color-border-subtle), var(--aether-color-border-subtle)) center / 1px 100% no-repeat; }
 .pane-split:hover, .pane-split:active { background-image: linear-gradient(var(--aether-color-accent), var(--aether-color-accent)); background-size: 2px 100%; }
-.pane-head { display: flex; align-items: center; justify-content: space-between; flex: none; height: 34px; padding: 0 8px 0 16px;
-  color: var(--aether-color-text-dim); font: 500 12px var(--aether-font-family); border-bottom: 1px solid var(--aether-color-border-subtle); }
-.pane-head button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; box-shadow: none; --nx-icon: 14px; }
-.pane-head button:hover { background: var(--aether-color-bg-hover); color: var(--aether-color-text); }
 .pane-body { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 /* What sits in a pane loses its card: the pane is its frame. */
-.pane-body > :is(.card, .avatar-panel, .conversation, .activity) { flex: 1; min-height: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.operator-page .pane-body > :is(.card, .avatar-panel, .conversation.card, .activity) { flex: 1; min-height: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .pane-body > .conversation { padding: 14px 20px 18px; }
 .pane-body > .activity { padding: 14px 18px; overflow-y: auto; }
 .pane-body > .avatar-panel { background: #000; }
 @media (max-width: 760px) { .panes { flex-direction: column; overflow-y: auto; } .pane-slot { flex: none !important; flex-direction: column; } .pane-split { display: none; }
   .pane-slot + .pane-slot { border-top: 1px solid var(--aether-color-border-subtle); } .pane-body > .avatar-panel { min-height: 320px; } }
 /* A lone conversation reads as one column down the middle of the page, as in Codex. */
-.pane-body > .conversation > :is(.messages, .composer) { width: 100%; max-width: 860px; margin-inline: auto; box-sizing: border-box; }
+.pane-body > .conversation > :is(.messages, .composer) { width: 100%; max-width: 720px; margin-inline: auto; box-sizing: border-box; }
+/* The empty conversation and its quiet tools, as Codex shows them. */
+.pane-body > .conversation .empty h2 { font-size: 24px; font-weight: 400; letter-spacing: -.01em; }
+.pane-body > .conversation .conversation-actions button { border-color: transparent; background: transparent; box-shadow: none; color: var(--aether-color-text-dim); }
+.pane-body > .conversation .conversation-actions button:hover { background: var(--aether-color-bg-hover); color: var(--aether-color-text); }
+.pane-body > .conversation .composer { background: var(--aether-color-bg-control); border-color: transparent; }
+/* The avatar in a pane is only the avatar, with a small bar of buttons floating over its foot. */
+.pane-body > .avatar-panel { position: relative; }
+.avatar-float { position: absolute; left: 50%; bottom: 16px; z-index: 3; display: flex; gap: 4px; padding: 4px; transform: translateX(-50%); border-radius: 999px;
+  background: color-mix(in srgb, var(--nx-float, #232627) 88%, transparent); border: 1px solid var(--aether-color-border); box-shadow: 0 6px 20px rgba(0, 0, 0, .45); backdrop-filter: blur(10px); }
+.operator-page .avatar-float button { display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; color: var(--aether-color-text-soft); cursor: pointer; --nx-icon: 16px; }
+.operator-page .avatar-float button:hover, .operator-page .avatar-float button[aria-expanded="true"] { background: var(--aether-color-bg-hover); color: var(--aether-color-text); }

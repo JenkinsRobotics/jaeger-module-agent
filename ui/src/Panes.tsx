@@ -1,8 +1,8 @@
 /** The page's panel manager: views side by side, edge to edge, with a divider that drags to resize them. */
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { Icon } from "./app-shell/AppShell";
 
-export type Pane = { id: string; title: string; content: ReactNode; onClose?: () => void };
+/** `title` names the pane for screen readers and its divider; nothing is drawn for it. */
+export type Pane = { id: string; title: string; content: ReactNode };
 
 const MIN = 0.15;      // the least share of the row a pane keeps while its neighbour is dragged wider
 
@@ -35,9 +35,6 @@ export function Panes({ id, panes }: { id: string; panes: Pane[] }) {
     {panes.map((pane, i) => <div key={pane.id} className="pane-slot" style={{ flex: `${weight(pane)} 1 0` }}>
       {i ? <div className="pane-split" role="separator" aria-orientation="vertical" aria-label={`Resize ${panes[i - 1].title} and ${pane.title}`} onPointerDown={drag(panes[i - 1], pane)} /> : null}
       <section className="pane" aria-label={pane.title}>
-        {panes.length > 1 ? <header className="pane-head"><span>{pane.title}</span>
-          {pane.onClose ? <button type="button" aria-label={`Close ${pane.title}`} title={`Close ${pane.title}`} onClick={pane.onClose}><Icon name="close" /></button> : null}
-        </header> : null}
         <div className="pane-body">{pane.content}</div>
       </section>
     </div>)}

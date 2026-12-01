@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Icon } from "./app-shell/AppShell";
 import { api } from "./App";
 export type AvatarSettings = {
   enabled: boolean;
@@ -28,11 +29,11 @@ type Snapshot = {
 export function Avatar({
   settings,
   onSettings,
-  status,
+  onClose,
 }: {
   settings: AvatarSettings;
   onSettings: (s: AvatarSettings) => void;
-  status: string;
+  onClose?: () => void;
 }) {
   const [view, setView] = useState<Snapshot>({
     url: "",
@@ -76,32 +77,6 @@ export function Avatar({
   }
   return (
     <section className="avatar-panel" aria-label="Avatar view">
-      <header>
-        <select
-          aria-label="Avatar"
-          value={settings.pack}
-          onChange={(e) => {
-            const pack = view.catalog.find((p) => p.id === e.target.value);
-            void save({
-              ...settings,
-              pack: e.target.value,
-              representation: pack?.default_representation || "",
-            });
-          }}
-        >
-          {!view.catalog.length && (
-            <option value={settings.pack}>Jaeger</option>
-          )}
-          {view.catalog.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        <button onClick={() => setSetup(!setup)} aria-label="Configure avatar">
-          ⚙
-        </button>
-      </header>
       {setup && (
         <div className="avatar-setup">
           <label>
@@ -160,11 +135,13 @@ export function Avatar({
         </div>
       )}
       {(error || view.status) && <p role="alert">{error || view.status}</p>}
-      <footer>
-        <span className="avatar-dot" />
-        {settings.pack} · {status}
-        {view.url && <a href={view.url} target="_blank" rel="noreferrer">Open output ↗</a>}
-      </footer>
+      {/* Floating over the foot of the avatar: its output in a window of its own, its settings, and closing the view. */}
+      <div className="avatar-float" role="toolbar" aria-label="Avatar view controls">
+        {view.url ? <button type="button" aria-label="Pop out the avatar output" title="Pop out the avatar output"
+          onClick={() => window.open(view.url, "jaeger-avatar-output", "popup,width=560,height=600")}><Icon name="window" /></button> : null}
+        <button type="button" aria-label="Configure avatar" title="Avatar settings" aria-expanded={setup} onClick={() => setSetup(!setup)}><Icon name="settings" /></button>
+        {onClose ? <button type="button" aria-label="Close the avatar view" title="Close the avatar view" onClick={onClose}><Icon name="close" /></button> : null}
+      </div>
     </section>
   );
 }

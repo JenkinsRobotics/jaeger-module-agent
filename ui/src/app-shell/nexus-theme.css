@@ -4,27 +4,27 @@
  * written against --aether-* takes the new look without being edited, and it adds the --nx-* sizes the shell uses.
  * An app with no Aether tokens can load this file alone: it defines everything the shell needs.
  *
- * The greys are Codex's: a window of #1c1f20 with the page a darker #171819 set into it. Selection is a lighter grey, not the accent: the accent is kept for focus, links, status
+ * The greys are Codex's: a lighter grey for the rail and the side panel (#1e2123) and a dark workspace (#131416). Selection is a lighter grey, not the accent: the accent is kept for focus, links, status
  * and the one primary action on a page.
  */
 :root {
   color-scheme: dark;
   /* surfaces, darkest to lightest */
-  --aether-color-bg-app: #1c1f20;            /* the window: the rail and the sidebar sit on it */
-  --aether-color-bg-shell: #1c1f20;
-  --aether-color-bg-rail: #1c1f20;
-  --aether-color-bg-bar: #1c1f20;
-  --aether-color-bg-panel: #202324;          /* a card or a pane on the page */
+  --aether-color-bg-app: #1e2123;            /* the window: the rail and the sidebar sit on it */
+  --aether-color-bg-shell: #1e2123;
+  --aether-color-bg-rail: #1e2123;
+  --aether-color-bg-bar: #1e2123;
+  --aether-color-bg-panel: #1b1d1f;          /* a card or a pane on the page */
   --aether-color-bg-inset: #141516;
-  --aether-color-bg-control: #272a2b;        /* buttons, fields */
+  --aether-color-bg-control: #25282a;        /* buttons, fields */
   --aether-color-bg-control-hover: #313435;
-  --aether-color-bg-hover: #25282a;
-  --aether-color-bg-row-hover: #25282a;
-  --aether-color-bg-selected: #2c2f30;
+  --aether-color-bg-hover: #272a2c;
+  --aether-color-bg-row-hover: #272a2c;
+  --aether-color-bg-selected: #2e3133;
   --aether-color-text-on-selected: #ffffff;
-  --aether-color-bg-segment-selected: #2c2f30;
+  --aether-color-bg-segment-selected: #2e3133;
   --aether-color-border: #2c2f31;
-  --aether-color-border-subtle: #262a2b;
+  --aether-color-border-subtle: #25282a;
   --aether-color-border-control: #363a3b;
   --aether-color-border-control-hover: #4a4a4a;
   --aether-color-border-focus: #4c8dff;
@@ -54,7 +54,7 @@
   --aether-font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Segoe UI", system-ui, sans-serif;
 
   /* the shell's own sizes */
-  --nx-surface: #171819;                     /* the page: one rounded surface set into the window */
+  --nx-surface: #131416;                     /* the page: one rounded surface set into the window */
   --nx-float: #232627;                       /* a floating panel: the sidebar opened over the page, a menu */
   --nx-rail: 52px;                           /* the collapsed sidebar */
   --nx-sidebar: 248px;                       /* the sidebar open and pinned */

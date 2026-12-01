@@ -647,10 +647,10 @@ export function App({ compact = false }: { compact?: boolean }) {
       // The page's views, side by side. The conversation is always there; the others are opened from the header's +.
       return <Panes id={compact ? "chat-window" : "chat"} panes={[
         { id: "chat", title: "Conversation", content: chat },
-        ...(avatarVisible && settings ? [{ id: "avatar", title: "Avatar", onClose: toggleAvatar, content:
-          <Avatar settings={settings.avatar} onSettings={(avatar) => setSettings({ ...settings, avatar })} status={state.status} /> }] : []),
-        ...(!compact && workspaceVisible ? [{ id: "workspace", title: "Workspace", onClose: toggleWorkspace, content: <Workspace tick={`${state.status}${state.queued}`} /> }] : []),
-        ...(!compact && activityVisible ? [{ id: "activity", title: "Activity", onClose: toggleActivity, content: <Activity events={feed} /> }] : []),
+        ...(avatarVisible && settings ? [{ id: "avatar", title: "Avatar", content:
+          <Avatar settings={settings.avatar} onSettings={(avatar) => setSettings({ ...settings, avatar })} onClose={toggleAvatar} /> }] : []),
+        ...(!compact && workspaceVisible ? [{ id: "workspace", title: "Workspace", content: <Workspace tick={`${state.status}${state.queued}`} /> }] : []),
+        ...(!compact && activityVisible ? [{ id: "activity", title: "Activity", content: <Activity events={feed} /> }] : []),
       ]} />;
     })();
   if (page === "workspace") content = <Panes id="workspace" panes={[{ id: "workspace", title: "Workspace", content: <Workspace tick={`${state.status}${state.queued}`} /> }]} />;
