@@ -1,4 +1,16 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+// A page is reached through its section: the rail's button for the section, then the page in the section's panel.
+const SECTION: Record<string, string> = {
+  "Tasks & helpers": "Chat", "Avatar library": "Avatar", Editors: "Avatar", Outputs: "Avatar", Assets: "Avatar", Perform: "Avatar", Voice: "Avatar",
+  Models: "Agent", Memory: "Agent", Tools: "Agent", Skills: "Agent", Integrations: "Agent", "This robot": "Robot", System: "Robot",
+  Appearance: "Settings", "Display settings": "Settings", Settings: "Settings",
+};
+async function open(page: Page, name: string) {
+  if (name === "Conversation") return page.getByRole("button", { name: "Chat section", exact: true }).click();
+  await page.getByRole("button", { name: `${SECTION[name]} section`, exact: true }).click();
+  await page.locator(".nx-dock, .nx-fly").getByRole("button", { name, exact: true }).click();
+}
 
 test("chat model and voice controls stay in the conversation on desktop and mobile", async ({ page, request }) => {
   await page.goto("/");
@@ -58,7 +70,7 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Conversation", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Models", exact: true }).click();
+  await open(page, "Models");
   await expect(page.getByLabel("Provider", { exact: true })).toBeVisible();
   await page.getByLabel("Provider", { exact: true }).selectOption("openai");
   await page.getByLabel("Model ID", { exact: true }).fill("operator-ui-test");
@@ -72,11 +84,11 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
     ),
   ).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Models", exact: true }).click();
+  await open(page, "Models");
   await expect(page.getByLabel("Model ID", { exact: true })).toHaveValue(
     "operator-ui-test",
   );
-  await page.getByRole("button", { name: "Memory", exact: true }).click();
+  await open(page, "Memory");
   await page.getByLabel("Key", { exact: true }).fill("preferred_name");
   await page.getByLabel("Value", { exact: true }).fill("Mochi");
   await page.getByRole("button", { name: "Save fact", exact: true }).click();
@@ -86,7 +98,7 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
   await expect(
     page.locator(".list-row").filter({ hasText: "preferred_name" }),
   ).toContainText("Mochi");
-  await page.getByRole("button", { name: "Skills", exact: true }).click();
+  await open(page, "Skills");
   await page.getByLabel("Skill name", { exact: true }).fill("operator-test");
   await page
     .getByLabel("Instructions (Markdown)", { exact: true })
@@ -97,7 +109,7 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
   await expect(
     page.locator(".list-row").filter({ hasText: "operator-test" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await open(page, "Appearance");
   await page
     .getByRole("button", { name: "Jaeger shield", exact: true })
     .click();
@@ -128,7 +140,7 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
     "Settings",
     "This robot",
   ]) {
-    await page.getByRole("button", { name, exact: true }).click();
+    await open(page, name);
     await expect(
       page.getByRole("heading", { name, exact: true }),
     ).toBeVisible();
@@ -146,7 +158,7 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
 test("mobile navigation and forms remain usable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Models", exact: true }).click();
+  await open(page, "Models");
   await expect(page.getByLabel("Provider", { exact: true })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > innerWidth,
@@ -187,17 +199,17 @@ test("Rich TUI keeps its banner and commands and shares the primary session", as
 
 test('imported robot pages share the operator server and apply display settings', async ({ page, request }) => {
   await page.goto('/');
-  await page.getByRole('button', {name: 'Avatar library', exact: true}).click();
+  await open(page, "Avatar library");
   await expect(page.getByRole('heading', {name:'Avatar library',exact:true})).toHaveCount(2);
   await page.getByPlaceholder('Find a pack').fill('jaeger');
   await expect(page.getByRole('button', {name:'Play',exact:true}).first()).toBeVisible();
-  await page.getByRole('button', {name:'Display settings',exact:true}).click();
+  await open(page, "Display settings");
   await page.getByLabel('Brightness', {exact:false}).fill('0.6');
   await page.getByLabel('Brightness', {exact:false}).press('Tab');
   await expect(page.getByRole('status').filter({hasText:'Applied'})).toBeVisible();
   expect((await (await request.get('/settings')).json()).settings.panel.brightness).toBe(.6);
   for (const name of ['Outputs', 'Assets', 'Editors', 'Perform', 'System']) {
-    await page.getByRole('button', {name,exact:true}).click();
+    await open(page, name);
     await expect(page.locator('.robot-ui')).toBeVisible();
   }
 });
@@ -233,7 +245,7 @@ test('chat window creates conversations, restores selection and fits narrow wind
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewportSize({width:840,height:730});
   await page.goto('/?surface=quick');
-  await expect(page.getByRole('navigation',{name:'Chat navigation'})).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Sections',exact:true})).toBeVisible();
   await expect(page.locator('.chat-title')).toHaveText('New chat');
   const original = (await (await request.get('/api/state')).json()).session;
   await page.getByLabel('Message the agent',{exact:true}).fill('Unsent draft in the original chat');
@@ -243,7 +255,7 @@ test('chat window creates conversations, restores selection and fits narrow wind
   await expect(page.getByLabel('Message the agent',{exact:true})).toHaveValue('');
   await expect(page.getByRole('heading',{name:'What can I help with?'})).toBeVisible();
   await page.screenshot({path:'/tmp/jaeger-agent-chat-clean.png'});
-  await page.getByRole('button',{name:'Conversation history',exact:true}).click();
+  await page.getByRole('button',{name:'Chat section',exact:true}).click();
   const history = page.getByRole('complementary',{name:'Conversation history'});
   await expect(history).toBeVisible();
   const saved = history.getByRole('navigation',{name:'Saved conversations'});
@@ -261,15 +273,15 @@ test('chat window creates conversations, restores selection and fits narrow wind
   await request.post('/api/conversation/select',{headers:{'X-Jaeger-Request':'1'},data:{session:fresh}});
   await expect(page.getByLabel('Message the agent',{exact:true})).toHaveValue('');
   await other.reload();
-  await other.getByRole('button',{name:'Conversation history',exact:true}).click();
+  await other.getByRole('button',{name:'Chat section',exact:true}).click();
   await expect(other.locator('.conversation-history nav button[aria-current]')).toHaveCount(1);
   await other.close();
   await page.setViewportSize({width:390,height:680});
-  await page.getByRole('button',{name:'Conversation history',exact:true}).click();
+  await page.getByRole('button',{name:'Chat section',exact:true}).click();
   await expect(history).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(history).toBeHidden();
-  await expect(page.getByRole('button',{name:'Conversation history',exact:true})).toBeFocused();
+  await expect(page.getByRole('button',{name:'Chat section',exact:true})).toBeFocused();
   await page.getByRole('button',{name:'Chat voice controls',exact:true}).click();
   await expect(page.getByRole('dialog',{name:'Chat voice',exact:true})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);

@@ -1,28 +1,12 @@
-/* The chat window: a small window of its own. A header strip, a narrow rail, and the chat as one rounded surface.
- * The chats panel opens two ways: floating over the chat while the pointer is on its button or on it, and kept open
- * beside the chat when it is pinned (its button clicked, or the header's sidebar button). */
+/* The chat window is the same shell as the main window, with only the conversation in it and the panel floating
+ * until it is docked. These rules are the conversation itself in that small window, and the chats list in the
+ * shell's Chat panel. */
 .operator-page .chat-body {position:relative}
-.quick-chat.operator-page {height:100dvh;display:grid;grid-template-columns:var(--nx-rail,52px) minmax(0,1fr);grid-template-rows:40px minmax(0,1fr);overflow:hidden;background:var(--bg);position:relative}
-.quick-chat .quick-header {grid-column:1 / -1;grid-row:1}
-.quick-chat .quick-header .chat-title {font-size:13px;font-weight:500;color:var(--dim)}
-.chat-status {display:flex;align-items:center;gap:6px;margin-right:6px;font-size:11px;color:var(--dim);-webkit-app-region:no-drag}
+.quick-chat.operator-page {height:100%;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:transparent}
+.nx-head-title .chat-title {color:var(--dim)}
+.chat-status {display:inline-flex;align-items:center;gap:6px;margin-left:12px;font-size:11px;font-weight:400;color:var(--aether-color-text-faint)}
 .chat-status i {width:6px;height:6px;border-radius:50%;background:var(--dim)}
 .chat-status i[data-ready=true] {background:var(--aether-color-ok)}
-.quick-chat .nx-head-btn:disabled {opacity:.4;cursor:default}
-
-/* The rail: square buttons, as the app's collapsed sidebar has them. */
-.quick-chat .chat-rail {grid-column:1;grid-row:2;display:flex;flex-direction:column;align-items:center;gap:4px;padding:2px 8px 8px}
-.quick-chat .chat-rail button {width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:10px;background:transparent;box-shadow:none;color:var(--aether-color-text-soft)}
-.quick-chat .chat-rail button:hover:not(:disabled) {background:var(--aether-color-bg-hover);color:var(--ink)}
-.quick-chat .chat-rail button[aria-expanded=true] {background:var(--aether-color-bg-selected);color:var(--ink)}
-.quick-chat .chat-rail .chat-brand {margin-bottom:6px}
-.chat-brand img {width:24px;height:24px;border-radius:7px}
-.chat-rail .rail-spacer {flex:1}
-.chat-rail .nx-icon,.conversation-actions .nx-icon {width:18px;height:18px}
-
-/* The chat: one rounded surface set into the window. */
-.quick-chat .quick-main {grid-column:2;grid-row:2;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;margin:0 var(--nx-gap,8px) var(--nx-gap,8px) 0;
-  background:var(--nx-surface,var(--bg));border:1px solid var(--aether-color-border-subtle);border-radius:var(--nx-radius-surface,12px)}
 .quick-chat .page-body {padding:0;min-height:0;flex:1}
 .quick-chat .conversation-grid {display:flex;height:100%;gap:0}
 .quick-chat .conversation.card {border:0;border-radius:0;box-shadow:none;padding:0;gap:0;min-width:0;background:transparent}
@@ -35,38 +19,27 @@
 .quick-chat .empty h2 {font-size:24px;font-weight:400;margin:0 0 6px;letter-spacing:-.01em}
 .quick-chat .empty p {font-size:13px;color:var(--dim)}
 .quick-chat .composer {width:calc(100% - 48px);max-width:720px;align-self:center;margin:0 24px 20px;box-sizing:border-box}
+.conversation-actions .nx-icon {width:18px;height:18px}
 
-/* The chats panel. */
-.operator-page .conversation-history {position:absolute;z-index:22;top:0;bottom:0;left:0;width:min(288px,calc(100% - 28px));box-sizing:border-box;padding:12px 10px;display:flex;flex-direction:column;gap:10px;
-  background:var(--nx-float,var(--panel));border:1px solid var(--aether-color-border);border-radius:var(--nx-radius-float,14px);box-shadow:var(--nx-shadow-float,0 18px 48px #0008)}
-.conversation-history header {display:flex;align-items:center;justify-content:space-between;padding:2px 8px 4px;font-size:16px}
-.conversation-history header strong {font-weight:600}
-.operator-page .conversation-history button {border:0;box-shadow:none;background:transparent;border-radius:8px;text-align:left;font-size:13px}
-.operator-page .conversation-history button:hover:not(:disabled) {background:var(--aether-color-bg-hover)}
-.conversation-history header button {display:grid;place-items:center;padding:5px;color:var(--dim)}
+/* The chats, in the Chat panel under its pages. */
+.conversation-history {display:flex;flex-direction:column;gap:6px;min-height:0;margin-top:2px}
+.conversation-history header {display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-size:12px;color:var(--dim)}
+.conversation-history header strong {font-weight:500}
+.conversation-history button {border:0;box-shadow:none;background:transparent;border-radius:8px;text-align:left;font:400 13px var(--aether-font-family);color:var(--aether-color-text);cursor:pointer}
+.conversation-history button:hover:not(:disabled) {background:var(--aether-color-bg-hover)}
+.conversation-history button:disabled {opacity:.5;cursor:default}
+.conversation-history header button {display:grid;place-items:center;padding:4px;color:var(--dim)}
 .conversation-history .nx-icon {width:17px;height:17px}
-.conversation-history .history-new {display:flex;align-items:center;gap:10px;padding:8px}
-.operator-page .conversation-history input[type=search] {height:34px;border-radius:10px;background:var(--aether-color-bg-control);border:1px solid var(--aether-color-border-subtle)}
-.conversation-history .history-caption {font-size:12px;color:var(--dim);padding:6px 8px 0}
+.conversation-history .history-new {display:flex;align-items:center;gap:8px;height:34px;padding:0 8px}
+.conversation-history input[type=search] {height:32px;box-sizing:border-box;width:100%;padding:0 10px;border-radius:10px;background:var(--aether-color-bg-control);border:1px solid var(--aether-color-border-subtle);color:var(--aether-color-text);font:13px var(--aether-font-family)}
+.conversation-history .history-caption {font-size:12px;color:var(--dim);padding:4px 8px 0}
 .conversation-history nav {display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0}
 .conversation-history nav button {display:flex;align-items:center;gap:10px;min-height:34px;padding:0 8px}
 .conversation-history nav button span {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .conversation-history nav button small {font-size:11px;color:var(--aether-color-text-faint);white-space:nowrap}
-.operator-page .conversation-history nav button[aria-current=page] {background:var(--aether-color-bg-selected);color:var(--ink)}
-
-/* In the chat window the panel sits beside the rail. Floating: over the chat. Pinned: a column of its own, on the
- * window's own grey like an open sidebar, and the chat moves over. */
-.quick-chat .history-holder {position:absolute;z-index:30;left:calc(var(--nx-rail,52px) + 4px);top:40px;bottom:var(--nx-gap,8px);width:min(288px,calc(100% - 72px))}
-.quick-chat .history-holder .conversation-history {position:relative;width:100%;height:100%}
-.quick-chat.history-open {grid-template-columns:var(--nx-rail,52px) 256px minmax(0,1fr)}
-.quick-chat.history-open .history-holder {position:static;grid-column:2;grid-row:2;width:auto;min-height:0}
-.quick-chat.history-open .history-holder .conversation-history {background:transparent;border:0;border-radius:0;box-shadow:none;padding:2px 8px 8px 2px}
-.quick-chat.history-open .quick-main {grid-column:3}
+.conversation-history nav button[aria-current=page] {background:var(--aether-color-bg-selected);color:var(--aether-color-text-on-selected)}
+.conversation-history .dim {padding:0 8px;font-size:12px;color:var(--dim)}
 @media(max-width:760px) {
-  .quick-chat.history-open {grid-template-columns:var(--nx-rail,52px) minmax(0,1fr)}
-  .quick-chat.history-open .history-holder {position:absolute;left:calc(var(--nx-rail,52px) + 4px);width:min(288px,calc(100% - 72px))}
-  .quick-chat.history-open .history-holder .conversation-history {background:var(--nx-float,var(--panel));border:1px solid var(--aether-color-border);border-radius:var(--nx-radius-float,14px);box-shadow:var(--nx-shadow-float,0 18px 48px #0008);padding:12px 10px}
-  .quick-chat.history-open .quick-main {grid-column:2}
   .quick-chat .conversation .messages {padding:10px 18px}
   .quick-chat .composer {width:calc(100% - 28px);margin:0 14px 14px}
 }
@@ -76,7 +49,3 @@
   .quick-chat .composer-send {width:32px;height:32px;flex:none}
   .quick-chat .composer-footer {gap:3px}
 }
-/* The header's buttons are the shell's, not the page's: none of the page's button chrome. */
-.operator-page .nx-head-btn {width:30px;height:30px;padding:0;border:0;border-radius:8px;background:transparent;box-shadow:none;color:var(--dim)}
-.operator-page .nx-head-btn:hover:not(:disabled) {background:var(--aether-color-bg-hover);color:var(--ink)}
-.operator-page .nx-head-btn[aria-pressed=true] {color:var(--ink)}

@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { AppShell } from "./app-shell/AppShell";
+import { AppShell, type ShellSection } from "./app-shell/AppShell";
 import { Activity, type ActivityEvent } from "./Activity";
 import { PAGES } from "./robot/pages/registry";
 import "./robot/app.css";
@@ -295,7 +295,6 @@ export function App({ compact = false }: { compact?: boolean }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [history, setHistory] = useState<Turn[]>([]);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [changingChat, setChangingChat] = useState(false);
   const sessionRef = useRef("");
   const drafts = useRef(new Map<string, string>());
@@ -522,22 +521,13 @@ export function App({ compact = false }: { compact?: boolean }) {
     try {
       await api(session ? "/api/conversation/select" : "/api/topic", session ? {session} : {});
       await refresh();
-      setHistoryOpen(false);
     } finally {setChangingChat(false);}
   });
   const chatTitle = conversations.find(c => c.id === state.session)?.title || "New chat";
-  const historyDrawer = historyOpen && <ConversationHistory conversations={conversations} selected={state.session}
-    busy={chatBusy} onSelect={id => void changeChat(id)} onNew={() => void changeChat()}
-    onClose={() => setHistoryOpen(false)} />;
   const toggleAvatar = () => { setAvatarVisible(!avatarVisible); localStorage.setItem("agent-avatar-visible", avatarVisible ? "0" : "1"); };
   // The header's right-panel toggle: the activity panel beside the conversation.
   const [activityVisible, setActivityVisible] = useState(() => localStorage.getItem("agent-activity-visible") !== "0");
   const toggleActivity = () => { setActivityVisible(!activityVisible); localStorage.setItem("agent-activity-visible", activityVisible ? "0" : "1"); };
-  // The popup's chats panel also opens while the pointer is on its button or on the panel, floating over the chat.
-  const [peek, setPeek] = useState(false);
-  const leaving = useRef<number>();
-  const peekIn = () => { window.clearTimeout(leaving.current); setPeek(true); };
-  const peekOut = () => { window.clearTimeout(leaving.current); leaving.current = window.setTimeout(() => setPeek(false), 220); };
   const openMain = (page: string) => {
     const bridge = (window as unknown as {pywebview?: {api?: {open_page: (page: string) => Promise<void>}}}).pywebview?.api;
     if (bridge) void bridge.open_page(page).catch(e => setError(String(e)));
@@ -563,7 +553,6 @@ export function App({ compact = false }: { compact?: boolean }) {
         )}
         <section className="card conversation">
           <div className="conversation-actions">
-            {!compact && <button aria-label="Conversation history" aria-controls="conversation-history" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><Icon name="list" /></button>}
             {!compact && <button onClick={toggleAvatar}>{avatarVisible ? "Hide avatar" : "Show avatar"}</button>}
             {compact ? null : <><Badge tone={state.ready ? "ok" : ""}>{state.status}</Badge><span className="dim">{state.model || "No model selected"}</span></>}
             {state.status === "stopped" && <button onClick={() => act(() => api("/api/start", {}))}>Start agent</button>}
@@ -1502,63 +1491,40 @@ export function App({ compact = false }: { compact?: boolean }) {
     );
   const extra = PAGES.find(p => p.id === page);
   if (extra) content = <div className="robot-ui"><extra.Page go={setPage} /></div>;
-  if (compact) return <div className={`operator-page quick-chat${historyOpen ? " history-open" : peek ? " history-peek" : ""}`}>
-    <header className="nx-header quick-header">
-      <button className="nx-head-btn" aria-label="Keep chats open" title="Keep the chats panel open" aria-pressed={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><Icon name="sidebar-left" /></button>
-      <span className="nx-head-title chat-title" title={chatTitle}>{chatTitle}</span>
-      <span className="chat-status" role="status"><i data-ready={state.ready} />{state.status}</span>
-      <button className="nx-head-btn" aria-label="New chat" title="New chat" disabled={chatBusy} onClick={() => void changeChat()}><Icon name="plus" /></button>
-    </header>
-    <nav className="chat-rail" aria-label="Chat navigation">
-      <button className="chat-brand" aria-label="Open Jaeger Agent" title="Open Jaeger Agent" onClick={() => openMain("chat")}><img src={`/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}`} alt="" /></button>
-      <button aria-label="Conversation history" title="Chats" aria-expanded={historyOpen} aria-controls="conversation-history" onClick={() => setHistoryOpen(!historyOpen)}
-        onMouseEnter={peekIn} onMouseLeave={peekOut}><Icon name="comment" /></button>
-      <span className="rail-spacer" />
-      <button aria-label="Open this robot" title="This robot" onClick={() => openMain("device")}><Icon name="hardware" /></button>
-      <button aria-label="Open settings" title="Settings" onClick={() => openMain("settings")}><Icon name="settings" /></button>
-    </nav>
-    {(historyOpen || peek) && <div className="history-holder" onMouseEnter={peekIn} onMouseLeave={peekOut}>
-      <ConversationHistory conversations={conversations} selected={state.session} busy={chatBusy} onSelect={id => { setPeek(false); void changeChat(id); }}
-        onNew={() => { setPeek(false); void changeChat(); }} onClose={() => { setPeek(false); setHistoryOpen(false); }} /></div>}
-    <main className="quick-main">
-      {(error || state.error) && <div className="banner error" role="alert">{error || state.error}</div>}
-      <div className="page-body chat-body">{content}</div>
-    </main>
-  </div>;
+  // The same sections in both windows: the main window starts with the panel docked, the chat window with it floating.
+  const item = (id: string, label: string, icon: string) => ({ id, label, icon });
+  const robotPages = (wanted: (id: string) => boolean) => PAGES.filter(p => wanted(p.id)).map(p => item(p.id, p.label, p.icon));
+  const sections: ShellSection[] = [
+    { id: "chat", title: "Chat", icon: "comment", controls: "conversation-history",
+      // Pressing Chat opens the conversation, so the panel does not list it again: it holds the chats themselves.
+      items: [{ ...item("chat", "Conversation", "comment"), hidden: true }, item("tasks", "Tasks & helpers", "workflow")],
+      panel: (close, floating) => <ConversationHistory conversations={conversations} selected={state.session} busy={chatBusy} floating={floating}
+        onSelect={id => { close(); void changeChat(id); }} onNew={() => { close(); void changeChat(); }} onClose={close} /> },
+    { id: "avatar", title: "Avatar", icon: "character", items: [...robotPages(id => AVATAR_PAGES.includes(id)), item("voice", "Voice", "mic")] },
+    { id: "agent", title: "Agent", icon: "brain", items: [item("models", "Models", "cpu"), item("memory", "Memory", "history"), item("tools", "Tools", "wrench"),
+      item("skills", "Skills", "sparkles"), item("integrations", "Integrations", "plug")] },
+    { id: "robot", title: "Robot", icon: "hardware", items: [item("device", "This robot", "hardware"), ...robotPages(id => !AVATAR_PAGES.includes(id) && id !== "display-settings")] },
+    { id: "settings", title: "Settings", icon: "settings", bottom: true,
+      items: [item("appearance", "Appearance", "monitor"), ...robotPages(id => id === "display-settings").map(p => ({ ...p, icon: "display" })), item("settings", "Settings", "settings")] },
+  ];
+  const brand = { name: "Jaeger", suffix: "Agent", mark: `/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}` };
+  const newChat = () => { if (!chatBusy) void changeChat(); };
+  if (compact) return (
+    <AppShell id="jaeger-agent-chat" brand={brand} sections={sections} current="chat" defaultDocked={false} categoryClick="panel"
+      onSelect={id => { if (id !== "chat") openMain(id); }}
+      header={{ newLabel: "New chat", onNew: newChat,
+        title: <><span className="chat-title" title={chatTitle}>{chatTitle}</span><span className="chat-status" role="status"><i data-ready={state.ready} />{state.status}</span></> }}>
+      <div className="operator-page quick-chat">
+        {(error || state.error) && <div className="banner error" role="alert">{error || state.error}</div>}
+        <div className="page-body chat-body">{content}</div>
+      </div>
+    </AppShell>
+  );
   return (
     <AppShell
       id="jaeger-agent"
-      brand={{
-        name: "Jaeger",
-        suffix: "Agent",
-        mark: `/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}`,
-      }}
-      sections={[
-        { id: "conversation", title: "Conversation", icon: "comment", items: [
-          { id: "chat", label: "Conversation", icon: "comment" },
-          { id: "tasks", label: "Tasks & helpers", icon: "workflow" },
-        ] },
-        { id: "avatar", title: "Avatar", icon: "character", items: [
-          ...PAGES.filter(p => AVATAR_PAGES.includes(p.id)).map(p => ({ id: p.id, label: p.label, icon: p.icon })),
-          { id: "voice", label: "Voice", icon: "mic" },
-        ] },
-        { id: "agent", title: "Agent", icon: "brain", items: [
-          { id: "models", label: "Models", icon: "cpu" },
-          { id: "memory", label: "Memory", icon: "history" },
-          { id: "tools", label: "Tools", icon: "wrench" },
-          { id: "skills", label: "Skills", icon: "sparkles" },
-          { id: "integrations", label: "Integrations", icon: "plug" },
-        ] },
-        { id: "robot", title: "Robot", icon: "hardware", items: [
-          { id: "device", label: "This robot", icon: "hardware" },
-          ...PAGES.filter(p => !AVATAR_PAGES.includes(p.id) && p.id !== "display-settings").map(p => ({ id: p.id, label: p.label, icon: p.icon })),
-        ] },
-        { id: "settings", title: "Settings", icon: "settings", bottom: true, items: [
-          { id: "appearance", label: "Appearance", icon: "monitor" },
-          ...PAGES.filter(p => p.id === "display-settings").map(p => ({ id: p.id, label: p.label, icon: "display" })),
-          { id: "settings", label: "Settings", icon: "settings" },
-        ] },
-      ]}
+      brand={brand}
+      sections={sections}
       current={page}
       onSelect={(id) => {
         location.hash = id;
@@ -1567,7 +1533,7 @@ export function App({ compact = false }: { compact?: boolean }) {
       header={{
         title: TITLES[page],
         newLabel: "New chat",
-        onNew: () => { if (chatBusy) return; location.hash = "chat"; setPage("chat"); void changeChat(); },
+        onNew: () => { location.hash = "chat"; setPage("chat"); newChat(); },
         right: page === "chat" ? { open: activityVisible, onToggle: toggleActivity, label: activityVisible ? "Hide activity" : "Show activity" } : undefined,
       }}
       profile={{
@@ -1622,7 +1588,6 @@ export function App({ compact = false }: { compact?: boolean }) {
           </div>
         )}
         <div className={page === "chat" ? "page-body chat-body" : "page-body"}>
-          {page === "chat" && historyDrawer}
           {content}
         </div>
       </div>
