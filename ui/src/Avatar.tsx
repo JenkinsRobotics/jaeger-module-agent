@@ -139,18 +139,7 @@ export function Avatar({
         </div>
       )}
       {view.url ? (
-        <>
-          {view.renderer_url && (
-            <iframe
-              title="Avatar renderer source"
-              aria-hidden="true"
-              tabIndex={-1}
-              className="avatar-source"
-              src={view.renderer_url}
-            />
-          )}
-          <iframe title="Avatar renderer" src={view.url} />
-        </>
+        <iframe title="Avatar renderer" src={view.renderer_url || view.url} />
       ) : (
         <div className="avatar-empty">
           <p>

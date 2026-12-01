@@ -15,6 +15,7 @@ class AvatarView:
     def __init__(self, settings):
         self.settings = settings
         self.body = None
+        self.preview = None
         self.url = self.renderer_url = self.error = ""
         self.lock = threading.RLock()
         self.generation = 0
@@ -69,8 +70,18 @@ class AvatarView:
                                              width=self.settings.width, height=self.settings.height, fps=30)
                     self.renderer_url = self.body.serve() if self.body.live else ""
                     if self.renderer_url:
-                        self.renderer_url += "&" + urlencode({"accent": self.settings.accent})
+                        self.renderer_url += "&" + urlencode({"accent": self.settings.accent, "preview": "1"})
                     self.url = self.body.viewer
+                    if self.body.live and hasattr(self.body, "frames"):
+                        # A local reader enables the engine's render loop. The
+                        # desktop shows its renderer directly: no second RGB
+                        # fetch/decoding loop in WebKit's UI process.
+                        body = self.body
+                        def read_preview():
+                            for _ in body.frames():
+                                pass
+                        self.preview = threading.Thread(target=read_preview, daemon=True, name="avatar-preview")
+                        self.preview.start()
                 except (ImportError, TypeError) as exc:
                     self.error = f"Install the animation module with avatar/v1 pack support: {exc}"
                 except Exception as exc:

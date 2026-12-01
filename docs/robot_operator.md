@@ -96,8 +96,9 @@ pixel mapping/network transport stays with the robot's hardware module.
 
 `ui/avatar.py` consumes the animation module's public body/controller API. It
 does not copy renderers, edit packs, change persona, or grant tools. The browser
-loads the module's renderer and stream viewer; desktop and browser share the
-same body. Model activity drives presentation state. When voice is enabled, the
+shows the module's renderer directly; a local frame reader keeps the stream
+active without decoding it again in WebKit. The separate output viewer and
+hardware consumers read that same body's stream. Model activity drives presentation state. When voice is enabled, the
 avatar follows the outgoing PCM amplitude and stops on interruption. This is
 mouth-opening animation, not phoneme/vowel lip sync or hardware motion.
 

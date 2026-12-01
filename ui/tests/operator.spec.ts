@@ -5,7 +5,7 @@ test("default Jaeger avatar renders and saves its view and accent", async ({ pag
   page.on("pageerror", e => errors.push(e.message));
   await page.goto("/");
   const panel = page.getByRole("region", { name: "Avatar view" });
-  const canvas = panel.frameLocator('iframe[title="Avatar renderer"]').locator("canvas");
+  const canvas = panel.frameLocator('iframe[title="Avatar renderer"]').locator("#out");
   await expect.poll(async () => canvas.evaluate((c: HTMLCanvasElement) => {
     const pixels = c.getContext("2d")!.getImageData(0,0,c.width,c.height).data;
     return pixels.some((n, i) => i % 4 !== 3 && n > 100);
