@@ -12,6 +12,7 @@ import {
 } from "react";
 import { AgentMenu } from "./AgentMenu";
 import { Panes } from "./Panes";
+import { VoiceButtons } from "./VoiceButtons";
 import { ChatTabs } from "./ChatTabs";
 import { Workspace } from "./Workspace";
 import "./panes.css";
@@ -633,25 +634,10 @@ export function App({ compact = false }: { compact?: boolean }) {
                   ■
                 </button>
               )}
-              {draft.trim() ? (
-                <button
-                  className="composer-send"
-                  aria-label="Send message"
-                  disabled={!["ready", "working"].includes(state.status)}
-                >
-                  ↑
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="composer-send"
-                  aria-label="Voice settings"
-                  title="Voice and microphone settings"
-                  onClick={() => setChatMenu("voice")}
-                >
-                  <Icon name="mic" />
-                </button>
-              )}
+              {settings && <VoiceButtons settings={settings} busy={chatBusy} onError={setError}
+                onText={text => setDraft(draftRef.current ? `${draftRef.current.trimEnd()} ${text}` : text)}
+                onSaved={(next, current) => { setSettings(next); setState(current); }} />}
+              {draft.trim() ? <button className="composer-send" aria-label="Send message" disabled={!["ready", "working"].includes(state.status)}>↑</button> : null}
             </div>
           </form>
         </section>

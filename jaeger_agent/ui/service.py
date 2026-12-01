@@ -46,6 +46,8 @@ class Operator:
         self.current_request = ""
         self.microphone = None
         self.audio_stop = threading.Event()
+        from .dictation import Dictation
+        self.dictation = Dictation()
         self.audio_thread = None
         self.status, self.error = "stopped", None
         self.store.add_conversation("robot")
@@ -246,6 +248,15 @@ class Operator:
         with self.lock:
             return {"state": self.snapshot(), "history": self.store.history(self.session),
                     "activity": self.activity(), "conversations": self.store.conversations()}
+
+    def dictate(self, on):
+        """The composer's microphone: start recording, or stop and return the words. Not while voice mode is listening."""
+        if on:
+            if self.microphone is not None:
+                raise ValueError("Voice mode is already listening. Turn it off to dictate.")
+            self.dictation.start(self.settings.voice.input_device)
+            return {"recording": True}
+        return {"recording": False, "text": self.dictation.stop(getattr(self.engine, "stt", None), self.settings.voice.hearing)}
 
     def update_conversation(self, values):
         """Rename, pin or group a chat."""

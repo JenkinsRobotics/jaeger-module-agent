@@ -75,3 +75,9 @@
 .chat-access button > span:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
 .chat-access button b { font-weight: 400; } .chat-access button small { color: var(--aether-color-text-dim); font-size: 11px; }
 .operator-page .chat-popover[data-menu=permissions] { width: min(360px, calc(100% - 20px)); }
+
+/* Dictation and voice mode, at the right of the composer. */
+.operator-page .composer-dictate[data-recording] { color: #fff; background: var(--aether-color-error); animation: dictating 1.2s ease-in-out infinite; }
+@keyframes dictating { 50% { opacity: .6; } } @media (prefers-reduced-motion: reduce) { .operator-page .composer-dictate[data-recording] { animation: none; } }
+.operator-page .composer-voice { display: grid; place-items: center; --nx-icon: 18px; }
+.operator-page .composer-voice[aria-pressed="true"] { background: var(--aether-color-accent); color: #fff; }

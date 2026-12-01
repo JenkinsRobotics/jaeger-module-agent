@@ -223,6 +223,8 @@ class Handler(BaseHTTPRequestHandler):
                 value = self.app.configure_chat(data)
             elif path == "/api/read":
                 value = self.app.read_aloud(data.get("text"))
+            elif path in {"/api/dictate/start", "/api/dictate/stop"}:
+                value = self.app.dictate(path.endswith("start"))
             elif path == "/api/avatar/view":
                 value = self.app.avatar.frame(data)
             elif path == "/api/avatar/act":

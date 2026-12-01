@@ -1,0 +1,41 @@
+/** The composer's two voice buttons: a microphone that writes what you say into the message, and voice mode, where
+ *  the agent listens and answers aloud in turns (half duplex: it does not listen while it speaks). */
+import { useState } from "react";
+import { api, type Settings, type State } from "./App";
+import { Icon } from "./app-shell/AppShell";
+
+export function VoiceButtons({ settings, busy, onText, onSaved, onError }: {
+  settings: Settings;
+  busy: boolean;
+  /** Words to put at the end of the message being written. */
+  onText: (text: string) => void;
+  onSaved: (settings: Settings, state: State) => void;
+  onError: (message: string) => void;
+}) {
+  const [recording, setRecording] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const voiceMode = settings.voice.enabled && settings.voice.microphone_enabled;
+  const run = async (work: () => Promise<void>) => {
+    setWaiting(true);
+    try { await work(); } catch (e) { onError((e as Error).message); setRecording(false); } finally { setWaiting(false); }
+  };
+  const dictate = () => run(async () => {
+    if (!recording) { await api("/api/dictate/start", {}); setRecording(true); return; }
+    setRecording(false);
+    const heard = await api<{ text: string }>("/api/dictate/stop", {});
+    if (heard.text) onText(heard.text);
+  });
+  const mode = () => run(async () => {
+    const result = await api<{ settings: Settings; state: State }>("/api/chat/settings",
+      { voice: voiceMode ? { microphone_enabled: false } : { enabled: true, microphone_enabled: true, speak_replies: true } });
+    onSaved(result.settings, result.state);
+  });
+  return <>
+    <button type="button" className="composer-icon composer-dictate" data-recording={recording ? "" : undefined} aria-pressed={recording} disabled={waiting || voiceMode}
+      aria-label={recording ? "Stop and write what I said" : "Dictate"} title={voiceMode ? "Voice mode is listening" : recording ? "Stop and write what I said" : "Dictate: speak, and it is written into the message"}
+      onClick={dictate}><Icon name="mic" /></button>
+    <button type="button" className="composer-send composer-voice" aria-pressed={voiceMode} disabled={waiting || (busy && !voiceMode)}
+      aria-label={voiceMode ? "Leave voice mode" : "Voice mode"} title={voiceMode ? "Leave voice mode" : "Voice mode: talk with the agent in turns"}
+      onClick={mode}><Icon name="waveform" /></button>
+  </>;
+}
