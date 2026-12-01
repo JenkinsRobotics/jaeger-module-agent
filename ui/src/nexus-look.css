@@ -14,3 +14,8 @@
 .operator-page .msg.user { background: var(--aether-color-bg-selected); }
 .operator-page .card { background: transparent; }
 .operator-page .page-heading .eyebrow { display: none; }            /* the header strip already says where you are */
+/* The sidebar is the shell's: the earlier blue selection, small caps captions and heavier rows give way to it. */
+.nx-sidebar .nx-row { border-radius: var(--aether-radius-row, 8px); font-weight: 400; }
+.nx-sidebar .nx-row[aria-current=page] { background: var(--aether-color-bg-selected); box-shadow: none; font-weight: 500; }
+.nx-sidebar .nx-caption { color: var(--aether-color-text-dim); font-size: 12px; letter-spacing: 0; }
+.nx-status { background: transparent; }
