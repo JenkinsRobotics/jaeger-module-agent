@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Icon } from "./app-shell/AppShell";
+import { AvatarTools } from "./AvatarTools";
 import { api } from "./App";
 export type AvatarSettings = {
   enabled: boolean;
@@ -139,6 +140,7 @@ export function Avatar({
       <div className="avatar-float" role="toolbar" aria-label="Avatar view controls">
         {view.url ? <button type="button" aria-label="Pop out the avatar output" title="Pop out the avatar output"
           onClick={() => window.open(view.url, "jaeger-avatar-output", "popup,width=560,height=600")}><Icon name="window" /></button> : null}
+        <AvatarTools look={`${settings.pack}/${settings.representation}/${view.url}`} />
         <button type="button" aria-label="Configure avatar" title="Avatar settings" aria-expanded={setup} onClick={() => setSetup(!setup)}><Icon name="settings" /></button>
         {onClose ? <button type="button" aria-label="Close the avatar view" title="Close the avatar view" onClick={onClose}><Icon name="close" /></button> : null}
       </div>

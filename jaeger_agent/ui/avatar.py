@@ -70,7 +70,7 @@ class AvatarView:
                     self.body.on_cue = lambda call, body=self.body: avatar_tool(body.control)(**{k: v for k, v in call.items() if k != 'hold'})
                     self.renderer_url = self.body.serve() if self.body.live else ""
                     if self.renderer_url:
-                        self.renderer_url += "&" + urlencode({"accent": self.settings.accent, "preview": "1"})
+                        self.renderer_url += "&" + urlencode({"accent": self.settings.accent, "preview": "1", "bar": "0"})   # the app draws the framing buttons
                     self.url = self.body.viewer
                     if hasattr(self.body, "frames"):
                         # A local reader enables the engine's render loop. The
@@ -98,6 +98,22 @@ class AvatarView:
                     "stream_url": getattr(self.body, "stream_url", "") if self.body else "",
                     "width": self.settings.width, "height": self.settings.height,
                     "catalog": self.catalog(), "status": getattr(self.body, "status", "") if self.body else ""}
+
+    def tools(self):
+        """What the avatar view's buttons can do with this look: its framing now, and what it can be told."""
+        with self.lock:
+            body = self.body
+        if not body:
+            return {"view": None, "offers": {}}
+        view = getattr(body, "view", None)
+        return {"view": {**view, "can": getattr(body, "view_can", {})} if view else None, "offers": body.offers}
+
+    def frame(self, values):
+        """Set the framing (turn, full, zoom): how she is seen, not what she does."""
+        with self.lock:
+            if not self.body or not hasattr(self.body, "frame"):
+                raise ValueError("This avatar has no framing")
+            return self.body.frame(turn=values.get("turn"), full=values.get("full"), zoom=values.get("zoom"))
 
     def control(self, op, value=None, ttl_ms=5000):
         with self.lock:

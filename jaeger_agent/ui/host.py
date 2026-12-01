@@ -122,6 +122,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, image(self.app, Path(path).stem), "image/png")
                 if path == "/api/avatar":
                     return self.reply(200, self.app.avatar.snapshot())
+                if path == "/api/avatar/tools":
+                    return self.reply(200, self.app.avatar.tools())
                 if path == "/api/activity":
                     return self.reply(200, self.app.activity())
                 if path == "/api/conversation":
@@ -221,6 +223,12 @@ class Handler(BaseHTTPRequestHandler):
                 value = self.app.configure_chat(data)
             elif path == "/api/read":
                 value = self.app.read_aloud(data.get("text"))
+            elif path == "/api/avatar/view":
+                value = self.app.avatar.frame(data)
+            elif path == "/api/avatar/act":
+                if data.get("op") not in {"emotion", "reaction", "action"}:
+                    raise ValueError("Expected an emotion, a reaction or an action")
+                value = self.app.avatar.control(data["op"], data.get("value"))
             elif path == "/api/avatar/settings":
                 value = self.app.configure_avatar(data)
             elif path == "/api/appearance":
