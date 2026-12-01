@@ -8,6 +8,9 @@ import "./mac-controls.css";
 import "./conversation-window.css";
 import "./nexus-look.css";
 
+// The desktop app's windows draw under the macOS title bar: the shell leaves room for the window's buttons.
+if (new URLSearchParams(location.search).get("titlebar") === "inset") document.documentElement.classList.add("nx-inset");
+
 async function boot() {
 const cfg: { runtime?: string } = await fetch('/ui/config').then(r => r.ok ? r.json() : {}).catch(() => ({}));
 createRoot(document.getElementById("root")!).render(

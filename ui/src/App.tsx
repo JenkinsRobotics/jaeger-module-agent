@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { AppShell, type ShellSection } from "./app-shell/AppShell";
+import { AppShell, Row, type ShellMenu, type ShellSection } from "./app-shell/AppShell";
 import { Activity, type ActivityEvent } from "./Activity";
 import { PAGES } from "./robot/pages/registry";
 import "./robot/app.css";
@@ -1503,14 +1503,34 @@ export function App({ compact = false }: { compact?: boolean }) {
     { id: "avatar", title: "Avatar", icon: "character", items: [...robotPages(id => AVATAR_PAGES.includes(id)), item("voice", "Voice", "mic")] },
     { id: "agent", title: "Agent", icon: "brain", items: [item("models", "Models", "cpu"), item("memory", "Memory", "history"), item("tools", "Tools", "wrench"),
       item("skills", "Skills", "sparkles"), item("integrations", "Integrations", "plug")] },
-    { id: "robot", title: "Robot", icon: "hardware", items: [item("device", "This robot", "hardware"), ...robotPages(id => !AVATAR_PAGES.includes(id) && id !== "display-settings")] },
+    { id: "robot", title: "Robot", icon: "hardware", divider: true, items: [item("device", "This robot", "hardware"), ...robotPages(id => !AVATAR_PAGES.includes(id) && id !== "display-settings")] },
     { id: "settings", title: "Settings", icon: "settings", bottom: true,
       items: [item("appearance", "Appearance", "monitor"), ...robotPages(id => id === "display-settings").map(p => ({ ...p, icon: "display" })), item("settings", "Settings", "settings")] },
   ];
   const brand = { name: "Jaeger", suffix: "Agent", mark: `/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}` };
   const newChat = () => { if (!chatBusy) void changeChat(); };
+  // The foot of the rail: what the agent is connected to, and the robot's own avatar (it is the "user" of this app).
+  const visit = (id: string) => { if (compact) openMain(id); else { location.hash = id; setPage(id as typeof page); } };
+  const jump = (close: () => void, id: string, label: string, icon: string) => <Row item={{ id, label, icon, onSelect: () => { close(); visit(id); } }} />;
+  const menus: ShellMenu[] = [
+    { id: "connection", label: "Connection", icon: "plug", dot: state.ready ? "connected" : "waiting", content: close => <>
+      <div className="nx-pop-head">Agent: {state.status}</div>
+      <div className="nx-pop-line"><span>Model</span><span title={state.model || ""}>{state.model || "not chosen"}</span></div>
+      <div className="nx-pop-line"><span>Provider</span><span>{state.provider || "none"}</span></div>
+      <div className="nx-pop-line"><span>Waiting messages</span><span>{state.queued}</span></div>
+      <span className="nx-sep" />
+      {jump(close, "models", "Models", "cpu")}{jump(close, "integrations", "Integrations", "plug")}{jump(close, "device", "This robot", "hardware")}
+    </> },
+    { id: "avatar-menu", label: state.robot_name || "Avatar", icon: <img src={brand.mark} alt="" />, content: close => <>
+      <div className="nx-pop-head"><b>{state.robot_name}</b>{state.model || "Configure a model"}</div>
+      <span className="nx-sep" />
+      {jump(close, "avatars", "Avatar library", "library")}{jump(close, "voice", "Voice", "mic")}{jump(close, "appearance", "Appearance", "monitor")}
+      <span className="nx-sep" />
+      {jump(close, "settings", "Settings", "settings")}
+    </> },
+  ];
   if (compact) return (
-    <AppShell id="jaeger-agent-chat" brand={brand} sections={sections} current="chat" defaultDocked={false} categoryClick="panel"
+    <AppShell id="jaeger-agent-chat" brand={brand} sections={sections} menus={menus} current="chat" defaultDocked={false} categoryClick="panel"
       onSelect={id => { if (id !== "chat") openMain(id); }}
       header={{ newLabel: "New chat", onNew: newChat,
         title: <><span className="chat-title" title={chatTitle}>{chatTitle}</span><span className="chat-status" role="status"><i data-ready={state.ready} />{state.status}</span></> }}>
@@ -1536,12 +1556,7 @@ export function App({ compact = false }: { compact?: boolean }) {
         onNew: () => { location.hash = "chat"; setPage("chat"); newChat(); },
         right: page === "chat" ? { open: activityVisible, onToggle: toggleActivity, label: activityVisible ? "Hide activity" : "Show activity" } : undefined,
       }}
-      profile={{
-        name: state.robot_name,
-        detail: state.model || "Configure a model",
-        avatar: `/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}`,
-        connection: state.ready ? "connected" : "waiting",
-      }}
+      menus={menus}
       status={{
         name: "Jaeger Agent",
         connection: state.ready ? "connected" : "waiting",

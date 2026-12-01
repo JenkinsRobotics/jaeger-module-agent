@@ -23,7 +23,7 @@
 .nx-app:not(.nx-has-header) > .nx-main { margin-top: var(--nx-gap, 8px); }
 
 /* The header. In a window with no title bar of its own it is where the window is dragged from. */
-.nx-header { grid-column: 2 / -1; grid-row: 1; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 40px; padding: 0 var(--nx-gap, 8px) 0 0;
+.nx-header { grid-column: 2 / -1; grid-row: 1; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 40px; padding: 0 var(--nx-gap, 8px) 0 6px;
   color: var(--aether-color-text-dim); -webkit-app-region: drag; }
 .nx-head-title { flex: 1; min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px var(--aether-font-family); }
 .nx-head-btn { display: grid; place-items: center; width: 30px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 8px; background: transparent;
@@ -35,7 +35,7 @@
 
 /* The rail: the whole height of the window. */
 .nx-tray { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box; width: var(--nx-tray); min-height: 0; padding: 8px;
-  background: transparent; --nx-icon: 18px; }
+  background: transparent; border-right: 1px solid var(--aether-color-border-subtle, var(--aether-color-border)); --nx-icon: 18px; }
 .nx-brand { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; min-height: 36px; flex: none; padding: 0 6px; margin: 0 0 6px; border: 0; box-sizing: border-box;
   border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .nx-brand:hover { background: var(--aether-color-bg-hover); }
@@ -61,6 +61,21 @@
 .nx-profile-text b { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nx-profile-text span { font-size: 11px; color: var(--aether-color-text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nx-profile-text span .nx-dot { margin-right: 5px; }
+/* Dividers, as Codex draws them: a line down the rail's edge, one between groups of sections, one above the foot menus. */
+.nx-sep { display: block; flex: none; height: 1px; margin: 5px 6px; background: var(--aether-color-border-subtle, var(--aether-color-border)); }
+.nx-menus { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--aether-color-border-subtle, var(--aether-color-border)); }
+.nx-menu-icon { position: relative; display: grid; place-items: center; width: 24px; height: 24px; flex: none; }
+.nx-menu-icon img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.nx-menu-icon .nx-dot { position: absolute; right: -1px; bottom: -1px; box-shadow: 0 0 0 2px var(--aether-color-bg-app); }
+.nx-tray:not(.nx-collapsed) .nx-menus .nx-cat { padding: 0 6px; }
+/* A foot menu: a small panel beside the rail, at its foot. */
+.nx-pop { position: absolute; z-index: 50; left: calc(var(--nx-tray) + 4px); bottom: var(--nx-gap, 8px); display: flex; flex-direction: column; gap: 2px; box-sizing: border-box;
+  width: 264px; max-width: calc(100% - var(--nx-tray) - 16px); padding: 6px; background: var(--nx-float, var(--aether-color-bg-panel)); border: 1px solid var(--aether-color-border);
+  border-radius: var(--nx-radius-float, 14px); box-shadow: var(--nx-shadow-float, 0 18px 48px rgba(0, 0, 0, .5)); --nx-row: 32px; --nx-icon: 16px; }
+.nx-pop-head { padding: 6px 8px; font-size: 12px; color: var(--aether-color-text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nx-pop-head b { display: block; font-size: 13px; font-weight: 500; color: var(--aether-color-text); }
+.nx-pop-line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 8px; font-size: 13px; }
+.nx-pop-line span:last-child { min-width: 0; color: var(--aether-color-text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Icons only: the rail as it starts. The names come with .nx-wide. */
 .nx-tray.nx-collapsed :is(.nx-wordmark, .nx-cat .nx-label, .nx-profile-text) { display: none; }
 .nx-tray.nx-collapsed :is(.nx-brand, .nx-cat) { justify-content: center; padding: 0; }
@@ -68,7 +83,8 @@
 
 /* A category's panel: its pages, and anything of its own under them. */
 .nx-dock, .nx-fly { display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; min-height: 0; overflow-y: auto; --nx-row: 34px; --nx-icon: 18px; }
-.nx-dock { grid-column: 2; grid-row: 2; width: var(--nx-dock, 248px); padding: 2px 10px 8px 2px; }
+.nx-dock { grid-column: 2; grid-row: 2; width: var(--nx-dock, 248px); padding: 2px 10px 8px 8px; }
+.nx-app:not(.nx-docked) > .nx-main { margin-left: var(--nx-gap, 8px); }
 .nx-fly { position: absolute; z-index: 40; left: calc(var(--nx-tray) + 4px); top: var(--nx-top); bottom: calc(24px + var(--nx-gap, 8px)); width: var(--nx-float-width, 288px); padding: 12px 10px;
   background: var(--nx-float, var(--aether-color-bg-panel)); border: 1px solid var(--aether-color-border); border-radius: var(--nx-radius-float, 14px);
   box-shadow: var(--nx-shadow-float, 0 18px 48px rgba(0, 0, 0, .5)); animation: nx-float-in .12s ease both; }
@@ -93,7 +109,7 @@
 .nx-row[aria-current="page"] .nx-badge { background: color-mix(in srgb, #fff 14%, transparent); color: inherit; }
 
 /* The status bar: connection and product left, a message, the company right. */
-.nx-status { grid-column: 2 / -1; grid-row: 3; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 24px; padding: 0 12px 0 4px;
+.nx-status { grid-column: 2 / -1; grid-row: 3; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 24px; padding: 0 12px;
   background: transparent; color: var(--aether-color-text-faint, var(--aether-color-text-dim)); font: 11px var(--aether-font-family); }
 .nx-status-name { font-weight: 600; white-space: nowrap; }
 .nx-status-message { flex: 1; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -106,3 +122,13 @@
 @media (max-width: 760px) { .nx-app.nx-wide { --nx-tray: var(--nx-rail, 52px); } .nx-tray :is(.nx-wordmark, .nx-cat .nx-label, .nx-profile-text) { display: none; } .nx-tray :is(.nx-brand, .nx-cat) { justify-content: center; padding: 0; }
   .nx-fly { width: min(var(--nx-float-width, 288px), calc(100% - var(--nx-tray) - 16px)); } }
 @media (forced-colors: active) { .nx-row[aria-current="page"], .nx-cat[data-current] { outline: 1px solid Highlight; outline-offset: -1px; } }
+.nx-dock[hidden], .nx-fly[hidden], .nx-pop[hidden] { display: none; }   /* the plain-JS shell keeps one panel element */
+.nx-tools { display: grid; gap: 2px; }
+
+/* A window whose page draws under the macOS title bar (html.nx-inset): the rail starts below the window's buttons and
+   the header begins to their right, on their line. */
+.nx-inset .nx-app.nx-has-header { --nx-top: 34px; }
+.nx-inset .nx-header { height: 34px; padding-left: max(6px, calc(82px - var(--nx-tray))); }
+.nx-inset .nx-head-btn { width: 28px; height: 26px; margin-bottom: 4px; } .nx-inset .nx-head-title { padding-bottom: 4px; }
+.nx-inset .nx-tray { padding-top: 34px; }
+.nx-pop .nx-sep { margin: 4px 0; background: var(--aether-color-border); }
