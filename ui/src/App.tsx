@@ -12,6 +12,7 @@ import {
 } from "react";
 import { AgentMenu } from "./AgentMenu";
 import { Panes } from "./Panes";
+import { SettingsPage } from "./SettingsPage";
 import { VoiceButtons } from "./VoiceButtons";
 import { ChatTabs } from "./ChatTabs";
 import { Workspace } from "./Workspace";
@@ -188,10 +189,16 @@ const TITLES: Record<string, string> = {
   integrations: "Integrations",
   workspace: "Workspace",
   voice: "Voice",
-  appearance: "Appearance",
-  settings: "Settings",
+  appearance: "App icon",
+  menubar: "Menu bar",
+  settings: "Identity",
+  instructions: "Instructions",
+  helpers: "Helpers",
 };
 const HINTS: Record<string, string> = {
+  instructions: "What the agent is told at the start of every conversation.",
+  helpers: "Temporary helpers the agent may hand read-only work to.",
+  menubar: "The icon in the macOS menu bar and what it opens.",
   chat: "One primary agent. Your robot, its tools, and your conversation.",
   tasks: "Follow real work and the temporary helpers assigned by your agent.",
   device:
@@ -203,8 +210,8 @@ const HINTS: Record<string, string> = {
   integrations:
     "Connect MCP services and explicitly choose the tools your agent may use.",
   voice: "Configure the robot’s speech and hearing.",
-  appearance: "Review the preserved app icons and desktop menu designs.",
-  settings: "Identity, conversation storage, and supervised helper limits.",
+  appearance: "The icon in the Dock and in the app.",
+  settings: "The robot’s name and the kind of robot it is.",
 };
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -655,7 +662,7 @@ export function App({ compact = false }: { compact?: boolean }) {
   if (page === "models" && settings) {
     const a = settings.agent;
     content = (
-      <>
+      <SettingsPage title={TITLES.models} hint={HINTS.models}>
         <div className="page-actions">
           {saveButton}
           <button
@@ -820,7 +827,7 @@ export function App({ compact = false }: { compact?: boolean }) {
             </p>
           )}
         </Card>
-      </>
+      </SettingsPage>
     );
   }
   if (page === "device")
@@ -1268,7 +1275,7 @@ export function App({ compact = false }: { compact?: boolean }) {
     );
   if (page === "voice" && settings)
     content = (
-      <>
+      <SettingsPage title={TITLES.voice} hint={HINTS.voice}>
         <div className="page-actions">{saveButton}</div>
         <Card title="Speech on this robot">
           <Toggle
@@ -1340,15 +1347,14 @@ export function App({ compact = false }: { compact?: boolean }) {
             models must be installed on that device.
           </p>
         </Card>
-      </>
+      </SettingsPage>
     );
   if (page === "settings" && settings)
     content = (
-      <>
+      <SettingsPage title="Identity" hint={HINTS.settings}>
         <div className="page-actions">{saveButton}</div>
-        <div className="cards-grid">
-          <Card title="Robot identity">
-            <Field label="Robot name">
+        <Card title="This robot">
+            <Field label="Robot name" hint="What the agent calls itself and what the app shows">
               <input
                 value={settings.robot_name}
                 onChange={(e) =>
@@ -1356,7 +1362,7 @@ export function App({ compact = false }: { compact?: boolean }) {
                 }
               />
             </Field>
-            <Field label="Profile">
+            <Field label="Profile" hint="The kind of robot this agent runs on">
               <select
                 value={settings.robot_profile}
                 onChange={(e) =>
@@ -1368,7 +1374,15 @@ export function App({ compact = false }: { compact?: boolean }) {
                 ))}
               </select>
             </Field>
-            <Field label="Standing instructions">
+        </Card>
+      </SettingsPage>
+    );
+  if (page === "instructions" && settings)
+    content = (
+      <SettingsPage title="Instructions" hint={HINTS.instructions}>
+        <div className="page-actions">{saveButton}</div>
+        <Card title="Every conversation">
+            <Field label="Standing instructions" hint="Added to the start of every conversation">
               <textarea
                 rows={5}
                 value={settings.agent.system_prompt}
@@ -1380,8 +1394,14 @@ export function App({ compact = false }: { compact?: boolean }) {
               checked={settings.agent.persist_sessions}
               onChange={(b) => agent({ persist_sessions: b })}
             />
-          </Card>
-          <Card title="Temporary helpers">
+        </Card>
+      </SettingsPage>
+    );
+  if (page === "helpers" && settings)
+    content = (
+      <SettingsPage title="Helpers" hint={HINTS.helpers}>
+        <div className="page-actions">{saveButton}</div>
+          <Card title="Delegation">
             <Toggle
               label="Allow the primary agent to delegate read-only work"
               checked={settings.agent.helpers_enabled}
@@ -1414,12 +1434,11 @@ export function App({ compact = false }: { compact?: boolean }) {
               again or control physical devices.
             </p>
           </Card>
-        </div>
-      </>
+      </SettingsPage>
     );
   if (page === "appearance" && settings)
     content = (
-      <>
+      <SettingsPage title="App icon" hint={HINTS.appearance}>
         <div className="toolbar">
           <button
             onClick={() =>
@@ -1431,7 +1450,6 @@ export function App({ compact = false }: { compact?: boolean }) {
             Save appearance
           </button>
         </div>
-        <div className="card-grid">
           <Card title="App icon">
             <p>
               Choose the Dock and sidebar icon. Both original designs and the current avatar are available.
@@ -1442,11 +1460,27 @@ export function App({ compact = false }: { compact?: boolean }) {
               <span>Previous Agent web mark, preserved for comparison.</span>
             </div>
           </Card>
+      </SettingsPage>
+    );
+  if (page === "menubar" && settings)
+    content = (
+      <SettingsPage title="Menu bar" hint={HINTS.menubar}>
+        <div className="toolbar">
+          <button
+            onClick={() =>
+              act(async () => {
+                await api("/api/appearance", settings.appearance);
+              }, "Appearance saved. The desktop icon and menu update automatically.")
+            }
+          >
+            Save appearance
+          </button>
+        </div>
           <Card title="Menu bar">
-            <Field label="Menu icon">
+            <Field label="Menu icon" hint="The icon in the macOS menu bar">
               <IdentityPicker slot="menu" value={settings.appearance.menu_icon} onChange={menu_icon=>setSettings({...settings,appearance:{...settings.appearance,menu_icon}})}/>
             </Field>
-            <Field label="Left-click menu">
+            <Field label="Left-click menu" hint="What a click on that icon opens">
               <select
                 value={settings.appearance.menu_style}
                 onChange={(e) =>
@@ -1473,26 +1507,14 @@ export function App({ compact = false }: { compact?: boolean }) {
               Dock icon.
             </p>
           </Card>
-          <Card title="Nexus menu preview">
+          <Card title="Preview">
             <iframe
               title="Nexus menu preview"
               className="menu-preview"
               src="/?surface=menu"
             />
           </Card>
-          <Card title="Desktop integration">
-            <p>
-              The desktop app and browser share this Nexus interface.
-              Conversation, Settings, Models and This robot open the same pages
-              from the menu bar.
-            </p>
-            <p>
-              JaegerAI stays a separate app for comparison. Avatar and robot
-              hardware attach through their module contracts.
-            </p>
-          </Card>
-        </div>
-      </>
+      </SettingsPage>
     );
   const extra = PAGES.find(p => p.id === page);
   if (extra) content = <div className="robot-ui"><extra.Page go={setPage} /></div>;
@@ -1507,14 +1529,15 @@ export function App({ compact = false }: { compact?: boolean }) {
       panel: (close, floating) => <ConversationHistory conversations={conversations} selected={state.session} busy={chatBusy} floating={floating} onChanged={setConversations}
         onSelect={id => { close(); void changeChat(id); }} onNew={() => { close(); void changeChat(); }} onClose={close} /> },
     { id: "avatar", title: "Avatar", icon: "character", items: [
-      ...under("Packs", robotPages(id => ["avatars", "assets", "editors"].includes(id))), ...under("Playback", [...robotPages(id => ["outputs", "perform"].includes(id)), item("voice", "Voice", "mic")])] },
+      ...under("Packs", robotPages(id => ["avatars", "assets", "editors"].includes(id))), ...under("Playback", robotPages(id => ["outputs", "perform"].includes(id)))] },
     { id: "agent", title: "Agent", icon: "brain", items: [...under("Work", [item("workspace", "Workspace", "folder")]),
       ...under("Model", [item("models", "Models", "cpu"), item("memory", "Memory", "history")]),
       ...under("Abilities", [item("tools", "Tools", "wrench"), item("skills", "Skills", "sparkles"), item("integrations", "Integrations", "plug")])] },
     { id: "robot", title: "Robot", icon: "hardware", divider: true, items: [item("device", "This robot", "hardware"), ...robotPages(id => !AVATAR_PAGES.includes(id) && id !== "display-settings")] },
     { id: "settings", title: "Settings", icon: "settings", bottom: true,
-      items: [...under("Look", [item("appearance", "Appearance", "monitor"), ...robotPages(id => id === "display-settings").map(p => ({ ...p, icon: "display" }))]),
-        ...under("App", [item("settings", "Settings", "settings")])] },
+      items: [...under("Robot", [item("settings", "Identity", "character"), item("instructions", "Instructions", "edit"), item("helpers", "Helpers", "workflow")]),
+        ...under("App", [item("appearance", "App icon", "sparkles"), item("menubar", "Menu bar", "window"),
+          ...robotPages(id => id === "display-settings").map(p => ({ ...p, label: "Display", icon: "display" })), item("voice", "Voice", "mic")])] },
   ];
   const brand = { name: "Jaeger", suffix: "Agent", mark: `/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}` };
   const newChat = () => { if (!chatBusy) void changeChat(); };

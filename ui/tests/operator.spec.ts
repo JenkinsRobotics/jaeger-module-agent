@@ -2,9 +2,9 @@ import { test, expect, type Page } from "@playwright/test";
 
 // A page is reached through its section: the rail's button for the section, then the page in the section's panel.
 const SECTION: Record<string, string> = {
-  "Tasks & helpers": "Chat", "Avatar library": "Avatar", Editors: "Avatar", Outputs: "Avatar", Assets: "Avatar", Perform: "Avatar", Voice: "Avatar",
+  "Tasks & helpers": "Chat", "Avatar library": "Avatar", Editors: "Avatar", Outputs: "Avatar", Assets: "Avatar", Perform: "Avatar",
   Workspace: "Agent", Models: "Agent", Memory: "Agent", Tools: "Agent", Skills: "Agent", Integrations: "Agent", "This robot": "Robot", System: "Robot",
-  Appearance: "Settings", "Display settings": "Settings", Settings: "Settings",
+  Identity: "Settings", Instructions: "Settings", Helpers: "Settings", "App icon": "Settings", "Menu bar": "Settings", Display: "Settings", Voice: "Settings",
 };
 async function open(page: Page, name: string) {
   if (name === "Conversation") return page.getByRole("button", { name: "Chat section", exact: true }).click();
@@ -109,10 +109,11 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
   await expect(
     page.locator(".list-row").filter({ hasText: "operator-test" }),
   ).toBeVisible();
-  await open(page, "Appearance");
+  await open(page, "App icon");
   await page
     .getByRole("button", { name: "Jaeger shield", exact: true })
     .click();
+  await open(page, "Menu bar");
   await page.getByLabel("Menu icon", { exact: true }).selectOption("pillbot");
   await page
     .getByRole("button", { name: "Save appearance", exact: true })
@@ -121,9 +122,11 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
     page.getByRole("status").filter({ hasText: "Appearance saved." }),
   ).toBeVisible();
   await page.reload();
+  await open(page, "App icon");
   await expect(
     page.getByRole("button", { name: "Jaeger shield", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+  await open(page, "Menu bar");
   await expect(page.getByLabel("Menu icon", { exact: true })).toHaveValue(
     "pillbot",
   );
@@ -137,7 +140,9 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
     "Integrations",
     "Tasks & helpers",
     "Voice",
-    "Settings",
+    "Identity",
+    "Instructions",
+    "Helpers",
     "This robot",
   ]) {
     await open(page, name);
@@ -203,7 +208,7 @@ test('imported robot pages share the operator server and apply display settings'
   await expect(page.getByRole('heading', {name:'Avatar library',exact:true})).toHaveCount(1);
   await page.getByPlaceholder('Find a pack').fill('jaeger');
   await expect(page.getByRole('button', {name:'Play',exact:true}).first()).toBeVisible();
-  await open(page, "Display settings");
+  await open(page, "Display");
   await page.getByLabel('Brightness', {exact:false}).fill('0.6');
   await page.getByLabel('Brightness', {exact:false}).press('Tab');
   await expect(page.getByRole('status').filter({hasText:'Applied'})).toBeVisible();
