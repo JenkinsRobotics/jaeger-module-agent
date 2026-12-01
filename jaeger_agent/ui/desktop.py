@@ -77,9 +77,22 @@ def main(argv=None):
 
     def quit_app():
         nonlocal quitting
+        if quitting:
+            return
         quitting = True
         window.destroy()
         rich.destroy()
+        if sys.platform == "darwin":
+            import AppKit
+            from PyObjCTools import AppHelper
+            def finish():
+                # stop() can leave Cocoa waiting for its next event after the
+                # last window closes. Wake it so the owned service is reaped.
+                AppKit.NSApp.stop_(None)
+                event = AppKit.NSEvent.otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2_(
+                    AppKit.NSEventTypeApplicationDefined, (0, 0), 0, 0, 0, None, 0, 0, 0)
+                AppKit.NSApp.postEvent_atStart_(event, True)
+            AppHelper.callAfter(finish)
 
     def ready():
         if sys.platform == "darwin":
@@ -100,6 +113,8 @@ def main(argv=None):
             return False
         return True
     rich.events.closing += closing_rich
+    if sys.platform == "darwin":
+        signal.signal(signal.SIGTERM, lambda *_: quit_app())
     try:
         webview.start(ready)
     finally:
