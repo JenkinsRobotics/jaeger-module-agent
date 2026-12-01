@@ -33,11 +33,12 @@
 .conversation-history .history-new {display:flex;align-items:center;gap:8px;height:34px;padding:0 8px}
 .conversation-history input[type=search] {height:32px;box-sizing:border-box;width:100%;padding:0 10px;border-radius:10px;background:var(--aether-color-bg-control);border:1px solid var(--aether-color-border-subtle);color:var(--aether-color-text);font:13px var(--aether-font-family)}
 .conversation-history .history-caption {font-size:12px;color:var(--dim);padding:4px 8px 0}
-.conversation-history nav {display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0}
-.conversation-history nav button {display:flex;align-items:center;gap:10px;min-height:34px;padding:0 8px}
-.conversation-history nav button span {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.conversation-history nav button small {font-size:11px;color:var(--aether-color-text-faint);white-space:nowrap}
-.conversation-history nav button[aria-current=page] {background:var(--aether-color-bg-selected);color:var(--aether-color-text-on-selected)}
+.conversation-history nav {display:flex;flex-direction:column;gap:10px;overflow:auto;min-height:0}
+.conversation-history nav .history-open {display:flex;align-items:center;gap:10px;min-height:34px;padding:0 8px;flex:1;min-width:0}
+.conversation-history nav .history-open span {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conversation-history nav .history-open small {font-size:11px;color:var(--aether-color-text-faint);white-space:nowrap}
+.conversation-history nav .history-row:has([aria-current=page]) {background:var(--aether-color-bg-selected);color:var(--aether-color-text-on-selected)}
+.conversation-history nav .history-row:has([aria-current=page]) .history-open:hover {background:transparent}
 .conversation-history .dim {padding:0 8px;font-size:12px;color:var(--dim)}
 @media(max-width:760px) {
   .quick-chat .conversation .messages {padding:10px 18px}
@@ -49,3 +50,17 @@
   .quick-chat .composer-send {width:32px;height:32px;flex:none}
   .quick-chat .composer-footer {gap:3px}
 }
+/* A chat's row: its name, and a "…" that shows when the row is pointed at. Groups have a caption a chat can be dropped on. */
+.conversation-history .history-group {display:flex;flex-direction:column;gap:2px}
+.conversation-history .history-row {display:flex;align-items:center;border-radius:8px;min-height:34px}
+.conversation-history .history-row:hover {background:var(--aether-color-bg-hover)}
+.conversation-history .history-row .history-more {flex:none;width:26px;height:26px;margin-right:4px;padding:0;text-align:center;color:var(--aether-color-text-dim);opacity:0}
+.conversation-history .history-row:hover .history-more, .conversation-history .history-more:focus-visible, .conversation-history .history-more[aria-expanded=true] {opacity:1}
+.conversation-history .history-row:hover .history-open small {display:none}
+.conversation-history .history-row form {flex:1;min-width:0;padding:2px 4px}
+.conversation-history .history-row input, .chat-menu input {width:100%;height:28px;box-sizing:border-box;padding:0 8px;border-radius:6px;border:1px solid var(--aether-color-border-focus);background:var(--aether-color-bg-control);color:var(--aether-color-text);font:13px var(--aether-font-family)}
+.chat-menu.nx-pop {position:fixed;bottom:auto;width:224px;z-index:60}
+.chat-menu .nx-row {height:30px;min-height:30px}
+.chat-menu form {padding:2px 4px}
+.chat-menu input {border-color:transparent}
+.chat-menu .chat-delete {color:var(--aether-color-error)}

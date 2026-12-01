@@ -209,6 +209,10 @@ class Handler(BaseHTTPRequestHandler):
                 value = self.app.start()
             elif path == "/api/topic":
                 value = self.app.reset()
+            elif path == "/api/conversation/update":
+                value = self.app.update_conversation(data)
+            elif path == "/api/conversation/delete":
+                value = self.app.delete_conversation(data.get("id"))
             elif path == "/api/conversation/select":
                 value = self.app.select_conversation(data.get("session"))
             elif path == "/api/settings":

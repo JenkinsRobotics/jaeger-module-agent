@@ -259,12 +259,12 @@ test('chat window creates conversations, restores selection and fits narrow wind
   const history = page.getByRole('complementary',{name:'Conversation history'});
   await expect(history).toBeVisible();
   const saved = history.getByRole('navigation',{name:'Saved conversations'});
-  await expect(saved.getByRole('button')).toHaveCount(2);
+  await expect(saved.locator('.history-open')).toHaveCount(2);
   await page.getByRole('searchbox',{name:'Search conversations'}).fill('no matching conversation');
   await expect(history.getByText('No matching chats')).toBeVisible();
   await page.getByRole('searchbox',{name:'Search conversations'}).fill('');
   await page.screenshot({path:'/tmp/jaeger-agent-chat-history.png'});
-  await saved.locator('button:not([aria-current])').click();
+  await saved.locator('.history-open:not([aria-current])').click();
   await expect(page.getByLabel('Message the agent',{exact:true})).toHaveValue('Unsent draft in the original chat');
   expect((await (await request.get('/api/state')).json()).session).toBe(original);
   // Selection changes reach an already-open second window, without a new runtime.
@@ -321,4 +321,25 @@ test('the workspace lists the agent files beside the conversation and as a page'
   await page.keyboard.press('Escape');
   await open(page, 'Workspace');
   await expect(page.getByRole('heading', { name: 'Files' })).toBeVisible();
+});
+
+test('a chat can be renamed, pinned, grouped and deleted from its row', async ({ page }) => {
+  await page.goto('/');
+  const list = page.getByRole('navigation', { name: 'Saved conversations' });
+  const row = list.locator('.history-row').first();
+  const menu = page.getByRole('menu');
+  await row.hover(); await row.getByRole('button', { name: /^Options for/ }).click();
+  await menu.getByRole('menuitem', { name: 'Rename' }).click();
+  await page.getByLabel('Chat name').fill('Launch plan'); await page.getByLabel('Chat name').press('Enter');
+  await expect(list.getByRole('button', { name: 'Launch plan', exact: false }).first()).toBeVisible();
+  await row.hover(); await page.getByRole('button', { name: 'Options for Launch plan' }).click();
+  await menu.getByLabel('New group').fill('Work'); await menu.getByLabel('New group').press('Enter');
+  await expect(list.locator('.history-group', { hasText: 'Work' }).getByText('Launch plan')).toBeVisible();
+  await page.getByRole('button', { name: 'Options for Launch plan' }).click();
+  await menu.getByRole('menuitem', { name: 'Pin' }).click();
+  await expect(list.locator('.history-group', { hasText: 'Pinned' }).getByText('Launch plan')).toBeVisible();
+  await page.getByRole('button', { name: 'Options for Launch plan' }).click();
+  await menu.getByRole('menuitem', { name: 'Delete permanently' }).click();
+  await menu.getByRole('menuitem', { name: /Press again/ }).click();
+  await expect(list.getByText('Launch plan')).toHaveCount(0);
 });

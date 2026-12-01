@@ -247,6 +247,23 @@ class Operator:
             return {"state": self.snapshot(), "history": self.store.history(self.session),
                     "activity": self.activity(), "conversations": self.store.conversations()}
 
+    def update_conversation(self, values):
+        """Rename, pin or group a chat."""
+        self.store.update_conversation(values.get("id"), name=values.get("name"), pinned=values.get("pinned"), folder=values.get("folder"))
+        self.emit("conversation")
+        return {"conversations": self.store.conversations()}
+
+    def delete_conversation(self, session):
+        """Delete a chat for good. The open chat is left first, for the newest other one or a new one."""
+        with self.lock:
+            self._idle()
+            if session == self.session:
+                others = [c["id"] for c in self.store.conversations() if c["id"] != session]
+                self.select_conversation(others[0]) if others else self.reset()
+            self.store.delete_conversation(session)
+            self.emit("conversation")
+        return {"conversations": self.store.conversations()}
+
     def select_conversation(self, session):
         with self.lock:
             self._idle()

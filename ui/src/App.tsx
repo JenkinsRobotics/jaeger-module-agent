@@ -12,6 +12,7 @@ import {
 } from "react";
 import { AgentMenu } from "./AgentMenu";
 import { Panes } from "./Panes";
+import { ChatTabs } from "./ChatTabs";
 import { Workspace } from "./Workspace";
 import "./panes.css";
 import { ContextMenu, ContextRing, contextUsed } from "./ContextMenu";
@@ -543,19 +544,29 @@ export function App({ compact = false }: { compact?: boolean }) {
     if (bridge) void bridge.open_page(page).catch(e => setError(String(e)));
     else window.open(`/#${page}`, "jaeger-agent");
   };
-  const openChat = () => {
-    const bridge = (window as unknown as {pywebview?: {api?: {open_chat: () => Promise<void>}}}).pywebview?.api;
-    if (bridge) void bridge.open_chat().catch(e => setError(String(e)));
-    else window.open("/?surface=quick", "jaeger-agent-chat", "width=840,height=760");
+  // The chats open as tabs. The open chat is always one of them; a deleted chat's tab goes with it.
+  const [tabs, setTabs] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("agent-chat-tabs") || "[]"); } catch { return []; } });
+  useEffect(() => {
+    if (!conversations.length) return;
+    const known = new Set(conversations.map(c => c.id));
+    const next = tabs.filter(id => known.has(id));
+    if (state.session && known.has(state.session) && !next.includes(state.session)) next.push(state.session);
+    if (next.length !== tabs.length || next.some((id, i) => id !== tabs[i])) { setTabs(next); localStorage.setItem("agent-chat-tabs", JSON.stringify(next)); }
+  }, [conversations, state.session, tabs]);
+  const closeTab = (id: string) => {
+    const next = tabs.filter(tab => tab !== id);
+    setTabs(next); localStorage.setItem("agent-chat-tabs", JSON.stringify(next));
+    if (id === state.session && next.length) void changeChat(next[Math.max(0, tabs.indexOf(id) - 1)]);
   };
   let content: ReactNode = null;
   if (page === "chat")
     content = (() => {
-      const chat = (
+      const chat = (<>
+        {compact ? null : <ChatTabs open={tabs} conversations={conversations} selected={state.session} busy={chatBusy}
+          onSelect={id => { if (id !== state.session) void changeChat(id); }} onClose={closeTab} onNew={() => void changeChat()} />}
         <section className="card conversation">
           <div className="conversation-actions">
             {state.status === "stopped" && <button onClick={() => act(() => api("/api/start", {}))}>Start agent</button>}
-            {!compact && <button aria-label="Open chat window" title="Open chat window" onClick={openChat}><Icon name="window" /></button>}
           </div>
           <div className="messages" role="log" aria-label="Conversation">
             {!history.length && !pending && (
@@ -643,7 +654,7 @@ export function App({ compact = false }: { compact?: boolean }) {
             </div>
           </form>
         </section>
-      );
+      </>);
       // The page's views, side by side. The conversation is always there; the others are opened from the header's +.
       return <Panes id={compact ? "chat-window" : "chat"} panes={[
         { id: "chat", title: "Conversation", content: chat },
@@ -1506,7 +1517,7 @@ export function App({ compact = false }: { compact?: boolean }) {
     { id: "chat", title: "Chat", icon: "comment", controls: "conversation-history",
       // Pressing Chat opens the conversation, so the panel does not list it again: it holds the chats themselves.
       items: [{ ...item("chat", "Conversation", "comment"), hidden: true }, item("tasks", "Tasks & helpers", "workflow")],
-      panel: (close, floating) => <ConversationHistory conversations={conversations} selected={state.session} busy={chatBusy} floating={floating}
+      panel: (close, floating) => <ConversationHistory conversations={conversations} selected={state.session} busy={chatBusy} floating={floating} onChanged={setConversations}
         onSelect={id => { close(); void changeChat(id); }} onNew={() => { close(); void changeChat(); }} onClose={close} /> },
     { id: "avatar", title: "Avatar", icon: "character", items: [
       ...under("Packs", robotPages(id => ["avatars", "assets", "editors"].includes(id))), ...under("Playback", [...robotPages(id => ["outputs", "perform"].includes(id)), item("voice", "Voice", "mic")])] },

@@ -26,6 +26,10 @@ class RuntimeStore:
             CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY, created REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS operator_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         """)
+        have = {row[1] for row in self.db.execute("PRAGMA table_info(conversations)")}
+        for column in ("name TEXT", "pinned INTEGER NOT NULL DEFAULT 0", "folder TEXT"):   # a person's own name, pin and group for a chat
+            if column.split()[0] not in have:
+                self.db.execute(f"ALTER TABLE conversations ADD COLUMN {column}")
         self.db.commit()
 
     def recover_tasks(self):
@@ -58,17 +62,39 @@ class RuntimeStore:
 
     def add_conversation(self, session: str):
         with self._lock, self.db:
-            self.db.execute("INSERT OR IGNORE INTO conversations VALUES (?,?)", (session, time.time()))
+            self.db.execute("INSERT OR IGNORE INTO conversations(id, created) VALUES (?,?)", (session, time.time()))
 
     def conversations(self) -> list[dict]:
         """Only Operator conversations; helper/internal runtime sessions stay private."""
         with self._lock:
-            rows = self.db.execute("""SELECT c.id, c.created,
-                (SELECT user FROM turns WHERE session=c.id ORDER BY id LIMIT 1) AS title,
+            rows = self.db.execute("""SELECT c.id, c.created, c.pinned, c.folder,
+                COALESCE(c.name, (SELECT user FROM turns WHERE session=c.id ORDER BY id LIMIT 1)) AS title,
                 COALESCE((SELECT MAX(created) FROM turns WHERE session=c.id),c.created) AS updated,
                 (SELECT COUNT(*) FROM turns WHERE session=c.id) AS turns
                 FROM conversations c ORDER BY updated DESC LIMIT 500""").fetchall()
-            return [{**dict(r), "title": " ".join((r['title'] or 'New chat').split())[:100]} for r in rows]
+            return [{**dict(r), "pinned": bool(r['pinned']), "folder": r['folder'] or "",
+                     "title": " ".join((r['title'] or 'New chat').split())[:100]} for r in rows]
+
+    def update_conversation(self, session: str, *, name=None, pinned=None, folder=None):
+        """A person's name, pin or group for a chat. An empty name or group clears it."""
+        changes = {"name": None if name is None else " ".join(str(name).split())[:100] or None,
+                   "pinned": None if pinned is None else int(bool(pinned)),
+                   "folder": None if folder is None else " ".join(str(folder).split())[:60] or None}
+        given = {"name": name, "pinned": pinned, "folder": folder}
+        with self._lock, self.db:
+            if not self.db.execute("SELECT 1 FROM conversations WHERE id=?", (session,)).fetchone():
+                raise ValueError("Conversation not found")
+            for column, value in changes.items():
+                if given[column] is not None:
+                    self.db.execute(f"UPDATE conversations SET {column}=? WHERE id=?", (value, session))
+
+    def delete_conversation(self, session: str):
+        """The chat with its turns and its saved context. It cannot be undone."""
+        with self._lock, self.db:
+            if not self.db.execute("DELETE FROM conversations WHERE id=?", (session,)).rowcount:
+                raise ValueError("Conversation not found")
+            self.db.execute("DELETE FROM turns WHERE session=?", (session,))
+            self.db.execute("DELETE FROM transcripts WHERE session=?", (session,))
 
     def active_conversation(self, session=None):
         with self._lock, self.db:

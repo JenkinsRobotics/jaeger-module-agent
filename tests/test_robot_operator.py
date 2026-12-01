@@ -599,3 +599,19 @@ def test_system_usage_cache_gpu_probe_and_missing_dependency(monkeypatch):
     result = telemetry.sample()
     assert 'cpu_percent' not in result and 'gpu_percent' not in result
     assert result['pressure'] == 'unknown' and 'psutil' in result['telemetry_error']
+
+
+def test_a_chat_can_be_renamed_pinned_grouped_and_deleted(operator):
+    operator.reset()
+    first, second = [c["id"] for c in operator.store.conversations()][:2]
+    operator.update_conversation({"id": first, "name": "  Launch   plan ", "pinned": True, "folder": "Work"})
+    row = next(c for c in operator.store.conversations() if c["id"] == first)
+    assert (row["title"], row["pinned"], row["folder"]) == ("Launch plan", True, "Work")
+    operator.update_conversation({"id": first, "name": "", "folder": ""})
+    row = next(c for c in operator.store.conversations() if c["id"] == first)
+    assert (row["title"], row["pinned"], row["folder"]) == ("New chat", True, "")
+    open_now = operator.session
+    operator.delete_conversation(open_now)
+    assert open_now not in {c["id"] for c in operator.store.conversations()} and operator.session != open_now
+    with pytest.raises(ValueError):
+        operator.update_conversation({"id": "nope", "name": "x"})

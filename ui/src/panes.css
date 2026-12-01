@@ -27,3 +27,15 @@
   background: color-mix(in srgb, var(--nx-float, #232627) 88%, transparent); border: 1px solid var(--aether-color-border); box-shadow: 0 6px 20px rgba(0, 0, 0, .45); backdrop-filter: blur(10px); }
 .operator-page .avatar-float button { display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; color: var(--aether-color-text-soft); cursor: pointer; --nx-icon: 16px; }
 .operator-page .avatar-float button:hover, .operator-page .avatar-float button[aria-expanded="true"] { background: var(--aether-color-bg-hover); color: var(--aether-color-text); }
+/* Chat tabs: across the top of the conversation, flat, the open one lit. */
+.chat-tabs { display: flex; align-items: center; gap: 2px; flex: none; min-width: 0; padding: 6px 10px 0; overflow-x: auto; scrollbar-width: none; }
+.chat-tab { display: flex; align-items: center; min-width: 0; max-width: 200px; height: 30px; border-radius: 8px; color: var(--aether-color-text-dim); }
+.chat-tab:hover { background: var(--aether-color-bg-hover); }
+.chat-tab[data-current] { background: var(--aether-color-bg-control); color: var(--aether-color-text); }
+.operator-page .chat-tabs button { min-height: 0; border: 0; background: transparent; box-shadow: none; color: inherit; font: 400 12px var(--aether-font-family); cursor: pointer; }
+.operator-page .chat-tab > [role=tab] { min-width: 0; height: 30px; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.operator-page .chat-tab-close, .operator-page .chat-tab-new { display: grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0; border-radius: 6px; --nx-icon: 12px; }
+.operator-page .chat-tab-close { margin-right: 4px; opacity: 0; } .chat-tab:hover .chat-tab-close, .chat-tab[data-current] .chat-tab-close, .chat-tab-close:focus-visible { opacity: 1; }
+.operator-page .chat-tab-new { width: 28px; height: 28px; color: var(--aether-color-text-dim); --nx-icon: 15px; }
+.operator-page :is(.chat-tab-close, .chat-tab-new):hover:not(:disabled) { background: var(--aether-color-bg-selected); color: var(--aether-color-text); }
+.conversation-actions:not(:has(*)) { display: none; }
