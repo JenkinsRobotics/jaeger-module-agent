@@ -200,7 +200,7 @@ test("Rich TUI keeps its banner and commands and shares the primary session", as
 test('imported robot pages share the operator server and apply display settings', async ({ page, request }) => {
   await page.goto('/');
   await open(page, "Avatar library");
-  await expect(page.getByRole('heading', {name:'Avatar library',exact:true})).toHaveCount(2);
+  await expect(page.getByRole('heading', {name:'Avatar library',exact:true})).toHaveCount(1);
   await page.getByPlaceholder('Find a pack').fill('jaeger');
   await expect(page.getByRole('button', {name:'Play',exact:true}).first()).toBeVisible();
   await open(page, "Display settings");

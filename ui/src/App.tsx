@@ -1568,21 +1568,7 @@ export function App({ compact = false }: { compact?: boolean }) {
       }}
     >
       <div className="operator-page">
-        <header className="page-heading">
-          <div>
-            <div className="eyebrow">JAEGER AGENT</div>
-            <h1>{TITLES[page]}</h1>
-            <p>{HINTS[page]}</p>
-          </div>
-          <div className="page-actions">
-            <Badge tone={state.ready ? "ok" : ""}>{state.status}</Badge>
-            {state.status === "stopped" && (
-              <button onClick={() => act(() => api("/api/start", {}))}>
-                Start agent
-              </button>
-            )}
-          </div>
-        </header>
+        <h1 className="sr-only">{TITLES[page]}</h1>
         {(error || state.error) && (
           <div role="alert" className="banner error">
             {error || state.error}

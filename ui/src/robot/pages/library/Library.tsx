@@ -22,7 +22,7 @@ export function Library({ onOpened }: { onOpened: () => void }) {
   };
   return (
     <div className="library">
-      <header><h2>Avatar library</h2><p>{packs.length} of {new Set(looks.map(l => l.pack)).size} packs · {looks.length} looks. Packs are made in Jaeger Avatar and copied here unchanged.</p>
+      <header><p>{packs.length} of {new Set(looks.map(l => l.pack)).size} packs · {looks.length} looks. Packs are made in Jaeger Avatar and copied here unchanged.</p>
         <input type="search" placeholder="Find a pack" value={find} onChange={e => setFind(e.target.value)} aria-label="Find a pack" /></header>
       {note ? <p className="note" role="status">{note}</p> : null}
       <div className="packs">{packs.map(p => (

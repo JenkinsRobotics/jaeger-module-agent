@@ -36,7 +36,6 @@ export function Outputs() {
   return (
     <div className="outputs">
       <header>
-        <h2>Outputs</h2>
         <p>Virtual players show any look on a stream of its own. They never change the avatar the agent and the hardware use.</p>
       </header>
       <form className="open-player" onSubmit={e => { e.preventDefault(); open(); }}>

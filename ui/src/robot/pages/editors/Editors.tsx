@@ -33,7 +33,7 @@ export function Editors({ go }: { go: (id: string) => void }) {
   const kinds = [...new Set([...Object.keys(NEW), ...files.map(f => f.kind)])], bitmap = open?.kind === 'bitmap' ? readBitmap(text) : null;
   return (
     <div className="tool-page">
-      <header><h2>Editors</h2><p>Motion scripts, scenes and bitmaps. Each is checked by the reader that plays it before it is saved.</p></header>
+      <header><p>Motion scripts, scenes and bitmaps. Each is checked by the reader that plays it before it is saved.</p></header>
       <div className="chips">{kinds.map(k => <button key={k} className={k === kind ? 'on' : ''} onClick={() => setKind(k)}>{k} · {files.filter(f => f.kind === k).length}</button>)}</div>
       <div className="split">
         <div className="panel">

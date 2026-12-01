@@ -13,7 +13,7 @@ export function Perform({ go }: { go: (id: string) => void }) {
   const perform = () => call('perform', { script }).then(() => go('home'), e => setNote(said(e)));
   return (
     <div className="tool-page">
-      <header><h2>Perform</h2><p>A scene for the avatar on stage: one step a line. She performs it with her voice and body.</p></header>
+      <header><p>A scene for the avatar on stage: one step a line. She performs it with her voice and body.</p></header>
       {note ? <p className="note" role="alert">{note}</p> : null}
       <div className="panel">
         {scenes.length ? <div className="row" style={{ marginBottom: 10 }}>Saved scenes {scenes.map(s => <button key={s.path} className="ghost" onClick={() => load(s.path)}>{s.path.split('/').pop()}</button>)}</div> : null}

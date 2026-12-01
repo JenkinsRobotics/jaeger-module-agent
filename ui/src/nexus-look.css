@@ -13,9 +13,13 @@
 .operator-page .composer-send { width: 34px; height: 34px; background: var(--aether-color-text); color: #111; }
 .operator-page .msg.user { background: var(--aether-color-bg-selected); }
 .operator-page .card { background: transparent; }
+/* A page's name is in the header strip; the page keeps it only for screen readers. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .operator-page .page-heading .eyebrow { display: none; }            /* the header strip already says where you are */
 /* The sidebar is the shell's: the earlier blue selection, small caps captions and heavier rows give way to it. */
 .nx-sidebar .nx-row { border-radius: var(--aether-radius-row, 8px); font-weight: 400; }
 .nx-sidebar .nx-row[aria-current=page] { background: var(--aether-color-bg-selected); box-shadow: none; font-weight: 500; }
 .nx-sidebar .nx-caption { color: var(--aether-color-text-dim); font-size: 12px; letter-spacing: 0; }
 .nx-status { background: transparent; }
+/* The page is the shell's darker surface: pages do not paint a background of their own over it. */
+.nx-main > .operator-page, .nx-main .robot-ui { background: transparent; }
