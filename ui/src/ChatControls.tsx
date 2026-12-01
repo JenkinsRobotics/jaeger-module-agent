@@ -1,11 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type AgentSettings, type Model, type Settings, type State, type Tool } from "./App";
 import { Icon } from "./app-shell/AppShell";
+import { ChatAdd } from "./ChatAdd";
 
-export type ChatMenu = "" | "models" | "voice" | "tools" | "permissions";
+export type ChatMenu = "" | "add" | "models" | "voice" | "tools" | "permissions";
 
-export function ChatControls({ settings, state, menu, onMenu, onSaved }: {
+type Access = "chat" | "read" | "full" | "custom";
+const ACCESS: [Access, string, string][] = [
+  ["chat", "Chat only", "No tools: it can only talk"],
+  ["read", "Read only", "Tools that look things up; none that change or send anything"],
+  ["full", "Full access", "Every tool it has, without asking"],
+];
+const ACCESS_NAME: Record<Access, string> = { chat: "Chat only", read: "Read only", full: "Full access", custom: "Custom access" };
+// ponytail: the composer's label has no tool list to compare with, so many tools off reads as "Read only"; exact in the menu.
+const READ_ONLY_AT_LEAST = 20;
+
+export function ChatControls({ settings, state, menu, onMenu, onSaved, onAttach, onPage }: {
   settings: Settings; state: State; menu: ChatMenu; onMenu: (menu: ChatMenu) => void;
+  /** Text to put at the end of the message being written, and opening one of the app's pages: for the "+" menu. */
+  onAttach: (text: string) => void; onPage: (id: string) => void;
   onSaved: (settings: Settings, state: State) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -23,7 +36,7 @@ export function ChatControls({ settings, state, menu, onMenu, onSaved }: {
     setLoading(true); setError(""); setNotice(""); setFilter("");
     Promise.all([api<Settings>("/api/settings"),
       menu === "models" ? api<Model[]>("/api/models") : Promise.resolve([]),
-      menu === "tools" ? api<Tool[]>("/api/tools") : Promise.resolve([]),
+      menu === "tools" || menu === "permissions" ? api<Tool[]>("/api/tools") : Promise.resolve([]),
     ]).then(([s, m, t]) => { if (active) { setDraft(s); setModels(m); setTools(t); } })
       .catch(e => { if (active) setError(e.message); })
       .finally(() => { if (active) setLoading(false); });
@@ -48,17 +61,25 @@ export function ChatControls({ settings, state, menu, onMenu, onSaved }: {
   }
   const toggle = (next: ChatMenu) => onMenu(menu === next ? "" : next);
   const local = ["llama_cpp", "mlx"].includes(state.provider);
+  // The access level, from the settings alone where it can be told (chat only, full), and from the tool list for read only.
+  const notRead = tools.filter(t => t.side_effect !== "read").map(t => t.name);
+  const off = new Set(draft.agent.disabled_tools);
+  const access: Access = !draft.agent.tools_enabled ? "chat" : !off.size ? "full"
+    : tools.length && off.size === notRead.length && notRead.every(name => off.has(name)) ? "read" : "custom";
+  const shownAccess: Access = !settings.agent.tools_enabled ? "chat" : !settings.agent.disabled_tools.length ? "full"
+    : settings.agent.disabled_tools.length >= READ_ONLY_AT_LEAST ? "read" : "custom";
   const speaking = settings.voice.enabled && settings.voice.speak_replies !== false;
   return <div className="chat-controls" ref={root}>
-    <button type="button" className="composer-icon" aria-label="Tools and integrations" aria-expanded={menu === "tools"} onClick={() => toggle("tools")}><span aria-hidden="true">＋</span></button>
-    <button type="button" className="composer-icon" aria-label="Agent permissions" aria-expanded={menu === "permissions"} onClick={() => toggle("permissions")}><Icon name="shield" /></button>
+    <button type="button" className="composer-icon" aria-label="Add to the message" title="Add" aria-expanded={menu === "add" || menu === "tools"} onClick={() => toggle("add")}><span aria-hidden="true">＋</span></button>
+    <button type="button" className="composer-access" data-level={shownAccess} aria-label={`Agent access: ${ACCESS_NAME[shownAccess]}`} aria-expanded={menu === "permissions"} onClick={() => toggle("permissions")}>{ACCESS_NAME[shownAccess]}</button>
     <button type="button" className="composer-model" aria-label="Choose chat model" aria-expanded={menu === "models"} onClick={() => toggle("models")}>
       <span className="chat-runtime">{local ? "Local" : state.provider}</span> <span className="chat-model-name">{state.model || "Choose model"}</span> <span aria-hidden="true">⌄</span>
     </button>
     <button type="button" className={`composer-icon chat-voice ${speaking ? "on" : ""}`} aria-label="Chat voice controls" title={speaking ? "Speaking on" : "Speaking off"} aria-expanded={menu === "voice"} onClick={() => toggle("voice")}><Icon name="audio" /></button>
-    {menu && <div className="chat-popover" data-menu={menu} role="dialog" aria-label={{models:"Chat model", voice:"Chat voice", tools:"Chat tools", permissions:"Chat permissions"}[menu]}>
-      <header><strong>{{models:"Model & response", voice:"Voice & speaking", tools:"Tools & integrations", permissions:"Agent controls"}[menu]}</strong><button type="button" aria-label="Close chat controls" onClick={() => onMenu("")}><Icon name="close" /></button></header>
+    {menu && <div className="chat-popover" data-menu={menu} role="dialog" aria-label={{add:"Add", models:"Chat model", voice:"Chat voice", tools:"Chat tools", permissions:"Chat permissions"}[menu]}>
+      <header><strong>{{add:"Add", models:"Model & response", voice:"Voice & speaking", tools:"Tools & integrations", permissions:"Agent controls"}[menu]}</strong><button type="button" aria-label="Close chat controls" onClick={() => onMenu("")}><Icon name="close" /></button></header>
       {loading ? <p>Loading…</p> : <>
+        {menu === "add" && <ChatAdd onAttach={onAttach} onPage={onPage} onTools={() => onMenu("tools")} onClose={() => onMenu("")} />}
         {menu === "models" && <>
           <label>Search models<input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Installed or discovered models" /></label>
           <div className="chat-options">{models.filter(m => m.id.toLowerCase().includes(filter.toLowerCase())).map(m => <button type="button" disabled={blocked} key={m.source+m.id} aria-pressed={m.id === state.model} onClick={() => save({agent: m.path ? { provider:"llama_cpp", model:m.id, model_path:m.path, base_url:"", api_key_env:"" } : {model:m.id, model_path:""}})}>
@@ -85,10 +106,13 @@ export function ChatControls({ settings, state, menu, onMenu, onSaved }: {
           </details>
         </>}
         {menu === "permissions" && <>
-          <div className="chat-options">
-            <button type="button" disabled={blocked} aria-pressed={!draft.agent.tools_enabled} onClick={()=>save({agent:{tools_enabled:false}})}><span>Chat only</span><span>{!draft.agent.tools_enabled?'✓':''}</span></button>
-            <button type="button" disabled={blocked} aria-pressed={draft.agent.tools_enabled} onClick={()=>save({agent:{tools_enabled:true}})}><span>Agent tools</span><span>{draft.agent.tools_enabled?'✓':''}</span></button>
+          <small>How much the agent may do on its own. It does not stop to ask: a tool is either on or off.</small>
+          <div className="chat-options chat-access">
+            {ACCESS.map(([level, title, hint]) => <button type="button" key={level} disabled={blocked} aria-pressed={access === level} data-level={level}
+              onClick={() => save({agent: level === "chat" ? {tools_enabled: false} : {tools_enabled: true, disabled_tools: level === "read" ? notRead : []}})}>
+              <span><b>{title}</b><small>{hint}</small></span><span>{access === level ? "✓" : ""}</span></button>)}
           </div>
+          {access === "custom" ? <small>Custom: {draft.agent.disabled_tools.length} tools are off. Choose them under + → Tools.</small> : null}
           <details><summary>Task limits & helpers</summary>
           <label className="chat-toggle"><span>Allow read-only helpers</span><input type="checkbox" checked={draft.agent.helpers_enabled} onChange={e=>changeAgent({helpers_enabled:e.target.checked})}/></label>
           <label>Tool calls per turn<input type="number" min="1" value={draft.agent.max_tool_calls} onChange={e=>changeAgent({max_tool_calls:Number(e.target.value)})}/></label>

@@ -620,7 +620,8 @@ export function App({ compact = false }: { compact?: boolean }) {
             />
             <div className="composer-footer">
               {settings && <ChatControls settings={settings} state={state} menu={chatMenu} onMenu={setChatMenu}
-                onSaved={(next, current) => {setSettings(next);setState(current);}} />}
+                onSaved={(next, current) => {setSettings(next);setState(current);}}
+                onAttach={text => setDraft(draft + text)} onPage={id => { if (compact) openMain(id); else { location.hash = id; setPage(id); } }} />}
               {state.status === "working" && (
                 <button
                   type="button"

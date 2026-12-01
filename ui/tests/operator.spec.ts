@@ -343,3 +343,29 @@ test('a chat can be renamed, pinned, grouped and deleted from its row', async ({
   await menu.getByRole('menuitem', { name: /Press again/ }).click();
   await expect(list.getByText('Launch plan')).toHaveCount(0);
 });
+
+test('the composer + adds a text file to the message and leads to tools', async ({ page }) => {
+  await page.goto('/');
+  const add = page.getByRole('dialog', { name: 'Add', exact: true });
+  await expect(async () => {     // the page clears the draft once as the conversation loads: attach after that
+    if (!(await add.count())) await page.getByRole('button', { name: 'Add to the message' }).click();
+    await add.getByLabel('Text files to add').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('remember the milk') });
+    await expect(page.getByLabel('Message the agent')).toHaveValue(/File notes\.txt:[\s\S]*remember the milk/, { timeout: 1000 });
+  }).toPass({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Add to the message' }).click();
+  await add.getByRole('button', { name: /^Tools/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Chat tools' })).toBeVisible();
+});
+
+test('agent access is chosen as chat only, read only or full access', async ({ page, request }) => {
+  await page.goto('/');
+  const access = page.getByRole('button', { name: /^Agent access:/ });
+  await access.click();
+  const menu = page.getByRole('dialog', { name: 'Chat permissions' });
+  await menu.getByRole('button', { name: /^Read only/ }).click();
+  await expect(access).toHaveText('Read only', { timeout: 15000 });
+  const settings = (await (await request.get('/api/settings')).json()).agent;
+  const tools: { name: string; side_effect: string }[] = await (await request.get('/api/tools')).json();
+  expect(settings.tools_enabled).toBe(true);
+  expect(new Set(settings.disabled_tools)).toEqual(new Set(tools.filter(t => t.side_effect !== 'read').map(t => t.name)));
+});

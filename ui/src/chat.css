@@ -57,3 +57,21 @@
 .quick-chat .conversation-actions{gap:7px}
 .quick-chat .chat-controls .composer-model{max-width:280px}
 @media(max-width:560px){.quick-chat .chat-controls .composer-model{max-width:130px}.quick-chat .quick-heading{font-size:12px}}
+
+/* The composer's "+" menu: one row a thing, across the composer, as Codex's Add menu. */
+.operator-page .chat-popover[data-menu=add] { left: 10px; right: 10px; width: auto; }
+.chat-add { display: flex; flex-direction: column; gap: 1px; }
+.chat-add small { padding: 8px 8px 2px; color: var(--aether-color-text-dim); font-size: 12px; }
+.chat-add p { margin: 4px 8px; color: var(--aether-color-warn); font-size: 12px; }
+.operator-page .chat-popover .chat-add-row { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--aether-color-text); font: 13px var(--aether-font-family); text-align: left; cursor: pointer; --nx-icon: 16px; }
+.operator-page .chat-popover .chat-add-row:hover { background: var(--aether-color-bg-hover); }
+.chat-add-row b { font-weight: 400; white-space: nowrap; } .chat-add-row span:last-child { min-width: 0; color: var(--aether-color-text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-add-row .nx-icon { color: var(--aether-color-text-dim); }
+
+/* The agent's access level: a word beside the "+", and the levels to choose from. */
+.operator-page .chat-controls .composer-access { height: 28px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--aether-color-text-dim); font: 13px var(--aether-font-family); cursor: pointer; white-space: nowrap; }
+.operator-page .chat-controls .composer-access:hover, .operator-page .chat-controls .composer-access[aria-expanded="true"] { background: var(--aether-color-bg-hover); }
+.operator-page .chat-controls .composer-access[data-level="full"], .chat-access button[data-level="full"] b { color: #ff7a45; }
+.chat-access button > span:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
+.chat-access button b { font-weight: 400; } .chat-access button small { color: var(--aether-color-text-dim); font-size: 11px; }
+.operator-page .chat-popover[data-menu=permissions] { width: min(360px, calc(100% - 20px)); }

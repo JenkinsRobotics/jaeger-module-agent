@@ -22,7 +22,7 @@ test("chat speech changes use the inline endpoint and leave conversation navigat
     return {ok:true,json:async()=>url==='/api/settings' ? settings : {settings:{...settings,voice:{...settings.voice,speak_replies:false}},state,restarted:false}};
   }));
   const save=vi.fn(), navigate=vi.fn();
-  render(<ChatControls settings={settings} state={state} menu="voice" onMenu={navigate} onSaved={save}/>);
+  render(<ChatControls settings={settings} state={state} menu="voice" onMenu={navigate} onAttach={vi.fn()} onPage={vi.fn()} onSaved={save}/>);
   await waitFor(()=>expect(screen.getByLabelText('Speak replies')).toBeTruthy());
   fireEvent.click(screen.getByLabelText('Speak replies'));
   await waitFor(()=>expect(save).toHaveBeenCalled());
