@@ -40,6 +40,16 @@ python -m jaeger_agent.ui.desktop                 # Nexus desktop and menu bar
 python scripts/install_desktop.py                # ~/Applications/Jaeger Agent.app
 ```
 
+A robot app (Mochi, Jaeger Avatar) runs this same desktop from its own folder:
+
+```sh
+python -m jaeger_agent.ui.desktop --project . --state-dir .mochi/agent --port 8795 --name Mochi
+```
+
+`--project` makes the robot pages show that folder's `avatars/`, `assets/`, `scenes/` and `avatar.toml` panel
+settings. A new state folder starts with the project's packs, the avatar its `avatar.toml` names and `--name`;
+after that first run Settings owns them (`jaeger_agent/ui/project.py`). Each app needs its own port and state folder.
+
 The installer creates a development bundle linked to this checkout and Python
 environment. It requires a framework Python build and Xcode Command Line Tools.
 Its native launcher embeds Python under the app's own bundle identity and is

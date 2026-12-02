@@ -333,8 +333,14 @@ def main(argv=None):
     ap.add_argument("--start", action="store_true", help="Start the configured model immediately")
     ap.add_argument("--model", default=None, help="Override the configured provider model id")
     ap.add_argument("--hearing", default=None, help="Override the configured speech recognition model")
+    ap.add_argument("--project", type=Path, default=None, help="A robot project's folder: its packs, assets and avatar.toml (project.py)")
+    ap.add_argument("--name", default=None, help="The robot's name in a new state folder")
     args = ap.parse_args(argv)
+    if args.project:
+        from .project import seed
+        seed(args.state_dir, args.project, args.name)
     operator = Operator(args.state_dir, background=False)
+    operator.project = args.project.expanduser().resolve() if args.project else None
     if args.model:
         operator.settings.agent.model = args.model
     if args.hearing:

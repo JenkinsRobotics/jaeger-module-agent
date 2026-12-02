@@ -200,11 +200,13 @@ def operator_screen(operator):
             return operator.perform(script)
 
     avatar = operator.settings.avatar
-    face = Library(operator.root, avatar.library_dir)
+    root = getattr(operator, "project", None) or operator.root  # a robot project's own assets, scenes and avatar.toml
+    face = Library(root, avatar.library_dir)
     screen = Screen(
         Worker(),
         {"name": operator.settings.robot_name},
-        root=operator.root,
+        root=root,
+        settings_file=operator.root / ".jaeger/settings.json",
         face=face,
         operator=operator,
         device=Device(),

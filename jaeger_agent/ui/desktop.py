@@ -61,6 +61,8 @@ def main(argv=None):
     ap.add_argument("--runtime-python", default=sys.executable)
     ap.add_argument("--rich-tui", action="store_true", help="Open the original Rich TUI surface")
     ap.add_argument("--page", choices=sorted(PAGES), default="chat")
+    ap.add_argument("--project", type=Path, default=None, help="A robot project's folder: its packs, assets and avatar.toml (project.py)")
+    ap.add_argument("--name", default=None, help="The robot's name: the windows' title, and its name in a new state folder")
     args = ap.parse_args(argv)
     import webview  # optional desktop extra; never imported by embedded runtime
     webview.settings["ALLOW_DOWNLOADS"] = True  # Workspace exports use the native save dialog.
@@ -81,7 +83,9 @@ def main(argv=None):
         env.pop("__PYVENV_LAUNCHER__", None)
         from .service_process import ServiceProcess
         service = ServiceProcess([args.runtime_python, "-m", "jaeger_agent.ui", "--no-open", "--start",
-                                  "--port", str(args.port), "--state-dir", str(root)],
+                                  "--port", str(args.port), "--state-dir", str(root),
+                                   *(["--project", str(args.project.expanduser().resolve())] if args.project else []),
+                                   *(["--name", args.name] if args.name else [])],
                                  env, log, client, root, logger)
         service.start()
     def inset(path):   # on macOS the page draws under the title bar (titlebar.py)
@@ -134,11 +138,12 @@ def main(argv=None):
                 from PyObjCTools import AppHelper
                 AppHelper.callAfter(native[0].floating.resize, height)
     displays.api = ChatNavigation()
-    window = webview.create_window("Jaeger Agent", client.url + inset("/") + "#" + args.page, width=1440, height=960,
+    title = args.name or "Jaeger Agent"
+    window = webview.create_window(title, client.url + inset("/") + "#" + args.page, width=1440, height=960,
                                    min_size=(680, 500), background_color="#111722", hidden=args.rich_tui, js_api=ChatNavigation())
-    rich = webview.create_window("Jaeger Agent — Rich TUI", client.url + "/?surface=tui", width=760, height=660, min_size=(400, 320), background_color="#0b0e14", hidden=not args.rich_tui, js_api=ChatNavigation())
-    quick = webview.create_window("Jaeger Agent — Chat", client.url + inset("/?surface=quick"), width=840, height=760, min_size=(390, 420), background_color="#111722", hidden=True, js_api=ChatNavigation())
-    floating = webview.create_window("Jaeger Agent — Floating Input", client.url + "/?surface=floating",
+    rich = webview.create_window(title + " — Rich TUI", client.url + "/?surface=tui", width=760, height=660, min_size=(400, 320), background_color="#0b0e14", hidden=not args.rich_tui, js_api=ChatNavigation())
+    quick = webview.create_window(title + " — Chat", client.url + inset("/?surface=quick"), width=840, height=760, min_size=(390, 420), background_color="#111722", hidden=True, js_api=ChatNavigation())
+    floating = webview.create_window(title + " — Floating Input", client.url + "/?surface=floating",
                                     width=720, height=112, min_size=(360, 112), hidden=True, frameless=True,
                                     easy_drag=False, resizable=False, on_top=True, transparent=True, js_api=ChatNavigation())
     native = []
