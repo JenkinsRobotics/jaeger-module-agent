@@ -25,3 +25,4 @@ import "./work/work.css";
 
 import "./settings/about.css";
 import "./integrations/connections.css";
+import "./tools/tools.css";

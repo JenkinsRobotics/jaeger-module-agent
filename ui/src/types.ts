@@ -90,6 +90,7 @@ export type Tool = {
   name: string;
   description: string;
   category: string;
+  display_category?: string;
   permission: string;
   side_effect: string;
   available: boolean;

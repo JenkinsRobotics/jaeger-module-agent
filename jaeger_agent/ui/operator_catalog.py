@@ -11,17 +11,21 @@ import shutil
 
 def tools(self):
     from jaeger_os.core.tools.tool_registry import get_tools
+    from .tool_catalog import catalog_order, display_category
     tools = list(get_tools()) + self.integrations.tools()
     if self.runtime and self.runtime.helpers:
         parent = self.runtime._sessions.get(self.session)
         if parent is not None:
             tools += self.runtime.helpers.tools(self.session, parent)
+    # Match DefaultAgentRuntime: session helpers override legacy registry entries.
+    tools = list({tool.name: tool for tool in tools}.values())
     disabled = set(self.settings.agent.disabled_tools)
     return [{"name": t.name, "description": t.description, "category": t.toolset or "general",
+             "display_category": display_category(t.name, t.toolset),
              "side_effect": t.side_effect or "unclassified", "permission": t.permission_tier,
              "available": t.is_available(), "enabled": t.name not in disabled and self.settings.agent.tools_enabled
              and (not self.settings.agent.read_only_tools or t.side_effect == "read")}
-            for t in sorted(tools, key=lambda t: t.name)]
+            for t in sorted(tools, key=catalog_order)]
 
 
 def skills(self):

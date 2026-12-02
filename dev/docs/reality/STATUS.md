@@ -1,3 +1,18 @@
+# Categorized tool inventory — December 1, 2026
+
+Tools now uses compact, expandable category lists with name/description/category
+search, access and state filters, visible/total counts and individual switches.
+Groups derive from the existing agent tool bundles; unknown tools remain visible.
+The catalogue preserves permission metadata, labels unclassified access explicitly
+and deduplicates runtime helper overrides in the same order as the primary runtime.
+Global and read-only restrictions retain the operator's individual tool preferences.
+The shared page stays within Settings when opened there and keeps the macOS theme.
+
+Verification: 65 targeted Python checks, 29 UI unit checks, nine browser checks
+(including Settings navigation, saved-switch behavior and narrow-window layout),
+and the production build passed. Save/reload browser checks use an isolated fixture;
+no live model configuration or external tool grants were changed.
+
 # Settings navigation continuity — December 1, 2026
 
 Settings controls now retain the Settings sidebar and navigation context.
