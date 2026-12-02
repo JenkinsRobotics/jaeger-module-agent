@@ -25,7 +25,7 @@ export function AppearancePage(props: PageProps) {
       </div>
       <Card title="App icon">
         <p>
-          Choose the Dock and sidebar icon. Both original designs and the current avatar are available.
+          Choose the Dock and app header icon. Both original designs and the current avatar are available.
         </p>
         <IdentityPicker slot="app" value={settings.appearance.app_icon} onChange={app_icon => setSettings({ ...settings, appearance: { ...settings.appearance, app_icon } })} />
         <div className="original-mark">

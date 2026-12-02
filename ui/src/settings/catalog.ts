@@ -1,11 +1,11 @@
 /** One index for Settings navigation, search and the settings landing page. */
 export const SETTINGS_ITEMS = [
   {id:'preferences',label:'General',icon:'settings',group:'App',hint:'Theme, text size, motion, sending messages and task notifications'},
-  {id:'appearance',label:'App icon',icon:'sparkles',group:'App',hint:'Dock and sidebar identity'},
+  {id:'appearance',label:'App icon',icon:'sparkles',group:'App',hint:'Dock and app branding'},
   {id:'menubar',label:'Menu bar',icon:'window',group:'App',hint:'Native menu icon and layout'},
   {id:'desktop-settings',label:'Mac app',icon:'window',group:'App',hint:'Dock, window pinning, global Quick Ask shortcut and launch at login'},
   {id:'shortcuts',label:'Keyboard & windows',icon:'window',group:'App',hint:'Shortcuts, Quick Ask and Rich TUI'},
-  {id:'settings',label:'Identity',icon:'character',group:'Agent',hint:'Robot name and profile'},
+  {id:'settings',label:'Identity',icon:'character',group:'Agent',hint:'Agent name, profile and avatar portrait'},
   {id:'models',label:'Models',icon:'cpu',group:'Agent',hint:'Local and cloud providers, model discovery and limits'},
   {id:'runtime-settings',label:'Agent runtime',icon:'brain',group:'Agent',hint:'Sampling, request timeout, GPU layers, context protection, pruning and budgets'},
   {id:'instructions',label:'Instructions',icon:'edit',group:'Agent',hint:'Standing instructions and persistence'},

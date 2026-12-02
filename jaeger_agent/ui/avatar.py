@@ -131,11 +131,14 @@ class AvatarView:
             frame = self.latest_frame
             if not frame:
                 return None
+            width, height, _, rgb = frame
+            # The public stream sends a 0x0 heartbeat before its first picture.
+            if width <= 0 or height <= 0 or len(rgb) != width * height * 3:
+                return None
             if self.thumbnail_png and time.monotonic() - self.thumbnail_at < 1:
                 return self.thumbnail_png
             from io import BytesIO
             from PIL import Image
-            width, height, _, rgb = frame
             picture = Image.frombytes("RGB", (width, height), bytes(rgb))
             picture.thumbnail((128, 128), Image.Resampling.LANCZOS)
             output = BytesIO()

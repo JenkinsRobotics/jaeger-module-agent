@@ -124,6 +124,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, image(self.app, Path(path).stem, key), "image/png")
                 if path == "/api/avatar":
                     return self.reply(200, self.app.avatar.snapshot())
+                if path == "/api/avatar/icon.png":
+                    picture = self.app.avatar.thumbnail()
+                    return self.reply(200 if picture else 204, picture or b"", "image/png")
                 if path == "/api/avatar/tools":
                     return self.reply(200, self.app.avatar.tools())
                 if path == "/api/activity":

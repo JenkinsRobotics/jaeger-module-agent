@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Activity, type ActivityEvent } from "./Activity";
 import { AgentMenu } from "./AgentMenu";
+import { AgentIcon } from "./AgentIcon";
 import { Avatar } from "./Avatar";
 import { type ChatMenu } from "./ChatControls";
 import { Composer } from "./chat/Composer";
@@ -323,7 +324,7 @@ export function App({ compact = false }: { compact?: boolean }) {
         : <div className="nx-pop-head">Loading…</div>
     },
     {
-      id: "avatar-menu", label: state.robot_name || "Agent", icon: <img src={brand.mark} alt="" />, content: () => settings
+      id: "avatar-menu", label: state.robot_name || "Agent", icon: <AgentIcon name={state.robot_name || "Agent"} avatar={settings?.avatar} pack={settings?.appearance.agent_icon_pack} />, content: () => settings
         ? <AgentMenu state={state} settings={settings} onSaved={(next, current) => { setSettings(next); if (current) setState(current); }} />
         : <div className="nx-pop-head">Loading…</div>
     },

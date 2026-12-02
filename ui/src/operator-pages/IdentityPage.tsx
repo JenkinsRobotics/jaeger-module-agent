@@ -3,6 +3,7 @@ import { SettingsPage as SettingsFrame } from '../SettingsPage';
 import { HINTS } from './catalog';
 import { Card, Field } from './controls';
 import { usePageControls, type PageProps } from './usePageControls';
+import { AgentIconSettings } from './AgentIconSettings';
 export function IdentityPage(props: PageProps) {
   const { settings, setSettings } = props;
   const { saveButton } = usePageControls(props);
@@ -32,6 +33,7 @@ export function IdentityPage(props: PageProps) {
           </select>
         </Field>
       </Card>
+      <AgentIconSettings {...props} />
     </SettingsFrame>
   );
 }

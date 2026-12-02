@@ -298,6 +298,16 @@ def test_http_rejects_cross_origin_mutation_and_serves_real_settings(operator):
     try:
         with urlopen(base+'/api/settings') as response:
             assert json.load(response)['robot_name']=='Jaeger'
+        with urlopen(base+'/api/avatar/icon.png') as response:
+            assert response.status == 204
+        operator.avatar.latest_frame = (0, 0, 0, b'')
+        with urlopen(base+'/api/avatar/icon.png') as response:
+            assert response.status == 204
+        operator.avatar.latest_frame = (32, 32, 1, bytes([20, 120, 230]) * 32 * 32)
+        with urlopen(base+'/api/avatar/icon.png') as response:
+            assert response.headers['Content-Type'] == 'image/png'
+            assert response.read().startswith(b'\x89PNG')
+        assert operator.avatar.body is None
         request=Request(base+'/api/stop',data=b'{}',headers={'Content-Type':'application/json','X-Jaeger-Request':'1','Origin':'https://hostile.example'})
         with pytest.raises(HTTPError) as exc:
             urlopen(request)
@@ -369,10 +379,19 @@ def test_appearance_changes_do_not_restart_active_primary(tmp_path):
     try:
         app.status = "working"
         before = app.runtime
-        app.appearance({"app_icon":"shield", "menu_icon":"pillbot", "menu_style":"classic"})
+        assert app.settings.appearance.agent_icon_pack == ""
+        app.appearance({"app_icon":"shield", "menu_icon":"pillbot", "menu_style":"classic", "agent_icon_pack":"jaeger"})
         assert app.runtime is before and app.status == "working"
         from jaeger_agent.ui.settings import load
         assert load(app.settings_path).appearance.app_icon == "shield"
+        assert load(app.settings_path).appearance.agent_icon_pack == "jaeger"
+        assert load(app.settings_path).appearance.menu_icon == "pillbot"
+        app.configure_avatar({**app.settings.avatar.model_dump(), "enabled": False, "pack": "mochi"})
+        assert app.runtime is before and app.status == "working"
+        assert app.events[-1]["event"] == "settings"
+        assert app.settings.appearance.agent_icon_pack == "jaeger"
+        with pytest.raises(ValueError):
+            app.appearance({"agent_icon_pack":"../../other"})
         with pytest.raises(ValueError):
             app.appearance({"app_icon":"../../other"})
     finally:
@@ -570,6 +589,10 @@ def test_identity_catalog_validates_slots_and_avatar_thumbnail_uses_existing_fra
         assert image.size == (128, 64)
         assert image.getpixel((64, 32)) == (20, 120, 230)
         assert app.avatar.body is None  # An icon request never launches another renderer.
+        app.avatar.latest_frame = (0, 0, 0, b'')
+        assert app.avatar.thumbnail() is None
+        app.avatar.latest_frame = (32, 32, 2, b'truncated')
+        assert app.avatar.thumbnail() is None
         app.avatar.configure(app.settings.avatar.model_copy(update={'accent':'#ff0000'}))
         assert app.avatar.thumbnail() is None
     finally:

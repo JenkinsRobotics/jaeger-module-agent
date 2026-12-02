@@ -30,5 +30,5 @@ export const HINTS: Record<string, string> = {
   models: "Choose where the robot thinks and how much work each turn can do.",
   voice: "Configure the robot’s speech and hearing.",
   appearance: "The icon in the Dock and in the app.",
-  settings: "The robot’s name and the kind of robot it is.",
+  settings: "Your agent’s name, profile image and robot type.",
 };

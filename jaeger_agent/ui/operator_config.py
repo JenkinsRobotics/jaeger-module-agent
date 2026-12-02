@@ -41,6 +41,7 @@ def configure_avatar(self, values):
         self.avatar.configure(settings)
         if getattr(self, "robot_screen", None):
             self.robot_screen.sync_avatar(settings)
+    self.emit("settings")  # Keep agent portraits in other open windows in sync.
     return self.avatar.snapshot()
 
 

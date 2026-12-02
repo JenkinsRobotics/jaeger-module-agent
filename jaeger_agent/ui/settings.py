@@ -69,6 +69,8 @@ class AvatarSettings(BaseModel):
 
 class Appearance(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    # Empty follows the current avatar; otherwise use this pack's profile card.
+    agent_icon_pack: str = Field(default="", pattern=r"^(?:[a-z0-9][a-z0-9_-]{0,79})?$")
     app_icon: str = "legacy"
     menu_icon: str = "legacy"
     menu_style: Literal["classic", "control_center"] = "control_center"

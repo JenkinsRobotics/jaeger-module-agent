@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { type Settings, type State } from "./App";
 import { api } from "./api";
+import { AgentIcon } from "./AgentIcon";
 
 export function AgentMenu({ state, settings, onSaved }: {
   state: State;
@@ -31,7 +32,7 @@ export function AgentMenu({ state, settings, onSaved }: {
     <div className="nx-pop-line"><span>{label}</span>
       <button type="button" role="switch" className="nx-switch" aria-checked={on} aria-label={label} disabled={busy} onClick={() => change(!on)} /></div>);
   return <>
-    <div className="nx-pop-head"><b>{state.robot_name}</b></div>
+    <div className="nx-pop-head agent-profile-heading"><AgentIcon name={state.robot_name} avatar={settings.avatar} pack={settings.appearance.agent_icon_pack} /><b>{state.robot_name}</b></div>
     <div className="nx-pop-line"><span>Status</span><span className="nx-pill" data-connection={state.ready ? "connected" : "waiting"}>{state.status}</span></div>
     <div className="nx-pop-line"><span>Model</span><span title={state.model}>{state.model || "not chosen"}</span></div>
     <span className="nx-sep" />

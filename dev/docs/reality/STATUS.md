@@ -1,3 +1,24 @@
+# Agent profile icon — December 1, 2026
+
+The bottom sidebar profile and its menu now represent the agent independently
+of the app header and Dock branding. Current avatar uses an existing rendered
+frame, then the pack-owned portrait, then the agent's initials. Settings →
+Identity can instead assign a fixed portrait from the avatar library. The
+choice persists and applies without restarting the primary runtime; avatar
+changes notify the other open windows. Main and Quick Ask use the same component.
+
+Icons never start another renderer. The existing thumbnail adapter now ignores
+the animation stream's empty startup heartbeats and incomplete RGB frames.
+Avatar assets remain in their packs, with no copied character assets or renderer.
+
+Verification: production build, three targeted backend tests and four browser
+scenarios passed, with the two identity scenarios rerun after final refinements.
+Checks cover independent app/menu branding, persistence without restarting,
+current-avatar changes, fixed portraits, missing images, frame fallback and the
+390px layout. The actual Jaeger rendered face and expanded sidebar were visually
+checked against the running app. Existing settings and conversation selection
+were preserved during the desktop relaunch.
+
 # Activity, chat steering and integration browser — December 1, 2026
 
 Plugins & integrations now defaults to a compact list, with a saved card-view
