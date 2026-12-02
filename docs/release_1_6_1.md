@@ -123,3 +123,12 @@ update/startup checks. No live messaging, physical hardware, or personal-instanc
 migration was performed. Existing duplicate-ZIP fixture, MCP deprecation,
 pywhispercpp destructor and Vite bundle-size advisories remain unrelated to the
 updater qualification.
+
+Post-publication verification also passed: the scratch instance was pointed back
+to the normal GitHub repository, **Check for updates** discovered annotated tag
+`v1.6.1` at release commit `0bcdea137ffae8166531c63e59c592adb6585b62`, and
+`node /tmp/jaeger-update-public-browser.cjs` explicitly selected **Reinstall this
+release**. Real pip refetched the published release, validation passed, the native
+desktop restarted, and it again showed **1.6.1 / Up to date**. Settings, chat
+history and memory matched before/after. This verifies the public tag/download
+path as well as the pre-publication candidate transaction.
