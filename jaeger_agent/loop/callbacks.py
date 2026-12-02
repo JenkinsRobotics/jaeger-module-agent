@@ -103,6 +103,14 @@ class AgentCallbacks:
             except Exception:  # telemetry must never break execution
                 pass
 
+    # Persistence is deliberately fail-closed: a failed checkpoint must stop
+    # the turn before another tool can run. Unlike telemetry this can raise.
+    checkpoint: Callable[[list], None] | None = None
+
+    def on_checkpoint(self, messages: list) -> None:
+        if self.checkpoint is not None:
+            self.checkpoint(messages)
+
     # ── safe-invocation helpers ──────────────────────────────────────
     # Always call these from the agent loop rather than reaching for the
     # field directly: they no-op on missing callbacks and swallow handler

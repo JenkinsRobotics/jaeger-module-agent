@@ -136,6 +136,8 @@ class AgentConfig(BaseModel):
     persist_sessions: bool = False
     record_history: bool = False
     helpers_enabled: bool = False
+    helper_workspace_writes: bool = False
+    helper_auto_followup: bool = True
     helper_workers: int = Field(2, ge=1, le=4)
     helper_timeout_s: float = Field(120, ge=1, le=600)
     read_only_tools: bool = Field(default=False, description="Admit only tools explicitly marked read, including newly loaded tools")

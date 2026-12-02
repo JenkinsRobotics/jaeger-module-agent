@@ -21,6 +21,8 @@ export type AgentSettings = {
   context_protection: boolean;
   persist_sessions: boolean;
   helpers_enabled: boolean;
+  helper_workspace_writes?: boolean;
+  helper_auto_followup?: boolean;
   helper_workers: number;
   helper_timeout_s: number;
   disabled_tools: string[];
@@ -34,8 +36,10 @@ export type Connection = {
   allowed_users?: string[];
   receive_messages?: boolean;
   remote_tools?: boolean;
+  remote_approvals?: boolean;
+  progress_notifications?: boolean;
   credential_configured?: boolean;
-  listener?: { state: string; error: string; paused?: boolean; waiting_for?: string; counts: Record<string, number>; latest?: { status: string; error: string; request_id: string } | null };
+  listener?: { deliveries?: import("./integrations/DeliveryReceipts").Delivery[]; state: string; error: string; paused?: boolean; waiting_for?: string; counts: Record<string, number>; latest?: { status: string; error: string; request_id: string } | null };
   allowed_targets?: string[];
   allowed_services?: string[];
   name: string;

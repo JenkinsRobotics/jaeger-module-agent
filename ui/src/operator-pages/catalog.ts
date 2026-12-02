@@ -25,7 +25,7 @@ for (const [alias,target] of Object.entries(SETTINGS_ALIASES)) {
 }
 export const HINTS: Record<string, string> = {
   instructions: "What the agent is told at the start of every conversation.",
-  helpers: "Temporary helpers the agent may hand read-only work to.",
+  helpers: "Bounded helpers for research and optional private file work.",
   menubar: "The icon in the macOS menu bar and what it opens.",
   models: "Choose where the robot thinks and how much work each turn can do.",
   voice: "Configure the robot’s speech and hearing.",

@@ -18,7 +18,7 @@ def category(task):
         return "helpers"
     if task["kind"] == "deepthink":
         return "deepthink"
-    if task["kind"] == "scheduled":
+    if task["kind"] == "scheduled" or task.get("work_source") == "schedule":
         return "scheduled"
     if task["kind"] == "channel":
         return "messaging"

@@ -21,6 +21,8 @@ class Integration(BaseModel):
     allowed_users: list[str] = Field(default_factory=list, max_length=100)
     receive_messages: bool = False
     remote_tools: bool = False
+    remote_approvals: bool = False
+    progress_notifications: bool = False
     allowed_targets: list[str] = Field(default_factory=list, max_length=100)
     allowed_services: list[str] = Field(default_factory=list, max_length=100)
     timeout_s: float = Field(default=20, ge=1, le=120)

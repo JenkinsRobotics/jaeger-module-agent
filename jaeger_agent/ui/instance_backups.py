@@ -67,6 +67,7 @@ def restore_on_start(root):
         manifest = archive.extract(source, target)
         restored = settings.load(target / "operator.json")
         restored.automation.enabled = False
+        restored.agent.helper_auto_followup = False
         restored.deepthink.enabled = False
         for connection in restored.integrations:
             connection.receive_messages = False

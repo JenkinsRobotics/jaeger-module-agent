@@ -39,12 +39,13 @@ class WorkDispatcher:
 
     def tick(self):
         from .schedules import tick
+        from .helper_work import dispatch as helper_results
 
         app = self.app
         with app.lock:
             if idle_reason(app):
                 return None
-            lanes = [lambda: tick(app), app.cadence.step, app.deepthink.tick, self.ready_cards, app.channels.dispatch]
+            lanes = [lambda: tick(app), app.cadence.step, app.deepthink.tick, self.ready_cards, app.channels.dispatch, lambda: helper_results(app)]
             self.error = ""
             for offset in range(len(lanes)):
                 if idle_reason(app):

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Opt-in real-model acceptance in a temporary instance. Never operates hardware.
 
-Run with the installed Agent Python from the repository root. Only sandbox file
-I/O, page reading, schedules and bounded read-only helpers are exposed. Results
+Run with the installed Agent Python from the repository root. Only temporary-instance file
+I/O, page reading, schedules and bounded helpers are exposed. Results
 are evidence about this run, not a promise of general model reliability.
 """
 from __future__ import annotations
@@ -58,7 +58,7 @@ def main():
             app.settings.agent = app.settings.agent.model_copy(update={
                 'model_path': report['model'], 'model': Path(report['model']).stem,
                 'max_iterations': 8, 'max_tokens': 1024, 'ctx': 8192,
-                'turn_timeout_s': 150, 'helper_timeout_s': 120,
+                'turn_timeout_s': 150, 'helper_timeout_s': 120, 'helper_workspace_writes': True,
                 'disabled_tools': [t.name for t in get_tools() if t.name not in allow],
                 'system_prompt': 'You are a robot assistant in an isolated acceptance test. Use tools to perform requested work. Never claim a tool succeeded without evidence. Be concise.'})
             app.settings.voice.enabled = False
@@ -82,6 +82,9 @@ def main():
             task = turn(f'Use delegate_task to ask a temporary helper to independently read {url} and report the inspection code. Wait for its answer and summarize the result.')
             helpers = [t for t in app.store.tasks() if t.get('kind') == 'helper']
             record('model_created_helper', bool(helpers) and any(t['status'] == 'completed' and 'JA-VERIFIED-41' in t.get('result', '') for t in helpers), task=task, helpers=helpers)
+            task = turn('Use delegate_task with mode="build", wait=true and task="Create report.json containing {\"release\": \"1.6\"}. Use worker_check_files to check it." Then use delegate_review for that helper and delegate_publish with the returned review_token. Report the published path. Do not write the file yourself.')
+            published = list((app.layout.workspace_dir / 'delegated').glob('*/report.json'))
+            record('build_helper_review_and_publish', bool(published) and any(json.loads(p.read_text()).get('release') == '1.6' for p in published), task=task)
             task = turn('Use schedule_prompt to create a one-time task named quality-followup in 5 minutes with prompt: Reply with exactly SCHEDULE-VERIFIED. Then use list_schedules to verify it exists.')
             rows = memory.list_schedules()
             record('model_created_schedule', any(r['name'] == 'quality-followup' for r in rows), task=task)

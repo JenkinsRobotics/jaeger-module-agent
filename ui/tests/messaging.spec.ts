@@ -29,7 +29,9 @@ test("Telegram setup persists scopes, credentials and two-way controls in Settin
   await card.getByLabel("Allowed chat IDs (comma-separated)").fill("-123, 42");
   await card.getByLabel("Allowed user IDs (comma-separated)").fill("42");
   await card.getByLabel("Receive messages and reply", { exact: true }).check();
-  await card.getByLabel("Allow agent tools after desktop approval").check();
+  await card.getByLabel("Allow agent tools after task approval").check();
+  await card.getByLabel("Allow approvals from the initiating chat").check();
+  await card.getByLabel("Send task progress notifications").check();
   await page
     .getByRole("button", { name: "Save connections", exact: true })
     .click();
@@ -43,6 +45,8 @@ test("Telegram setup persists scopes, credentials and two-way controls in Settin
     enabled: false,
     receive_messages: true,
     remote_tools: true,
+    remote_approvals: true,
+    progress_notifications: true,
     allowed_channels: ["-123", "42"],
     allowed_users: ["42"],
     allowed_tools: ["send_message"],

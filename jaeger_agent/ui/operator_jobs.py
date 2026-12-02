@@ -21,7 +21,7 @@ def start(self):
     return {"ok": True, "status": "starting"}
 
 
-def submit(self, text, *, kind="turn", session=None, goal_id="", task_session=None, work_id="", work_source=""):
+def submit(self, text, *, kind="turn", session=None, goal_id="", task_session=None, work_id="", work_source="", request_id=None):
     if not isinstance(text, str) or not text.strip() or len(text) > 16000:
         raise ValueError("Send 1–16000 characters")
     with self.lock:
@@ -33,7 +33,7 @@ def submit(self, text, *, kind="turn", session=None, goal_id="", task_session=No
             raise BusyError("The task queue is full")
         if goal_id:
             self.store.goal(goal_id)
-        rid, cancel = uuid.uuid4().hex, threading.Event()
+        rid, cancel = request_id or uuid.uuid4().hex, threading.Event()
         self.store.task(rid, "operator", text, "queued", session=task_session or self.session,
                         goal_id=goal_id, kind="primary" if kind == "turn" else kind, work_id=work_id, work_source=work_source)
         self.requests[rid] = cancel
@@ -60,9 +60,10 @@ def stop(self):
         # Stop must not cause idle cadence to immediately queue more work.
         if not self.closed:
             self.cadence.store.configure({"enabled": False, "dispatch_ready": False})
-            if self.settings.automation.enabled:
+            if self.settings.automation.enabled or self.settings.agent.helper_auto_followup:
                 from . import settings
                 self.settings.automation.enabled = False
+                self.settings.agent.helper_auto_followup = False
                 settings.save(self.settings_path, self.settings)
         self.deepthink.pause()
         self.channels.paused = True
@@ -135,7 +136,7 @@ def _work(self):
                 self.work_metrics.sample()
                 self.emit("user", text, {"request_id": rid})
                 with turn_cancellation(cancel):
-                    if self.engine:
+                    if self.engine and kind != "helper_followup" and (not task or task["session"] == self.session):
                         if kind == "scene":
                             from ..body.tools import fitted
                             def fit(call):
@@ -159,7 +160,7 @@ def _work(self):
                             result_text = "Waiting for a human cue" if self.engine.scene_status["waiting"] else "Scripted segment finished"
                             outcome = "interrupted" if cancel.is_set() else "completed"
                     else:
-                        result = self.runtime.run_turn(text, session_key=self.session,
+                        result = self.runtime.run_turn(text, session_key=(task or {}).get("session") or self.session,
                             on_delta=lambda delta: self.emit("delta", delta, {"request_id": rid}))
                         result_text = result.error or result.text
                         outcome = result.outcome
@@ -178,7 +179,7 @@ def _work(self):
                 self.requests.pop(rid, None)
                 if kind == 'turn':
                     self.chat_steers.clear()
-                if kind in {"turn", "scheduled", "scene", "cue", "read", "switch", "delete", "deepthink", "channel"} and self.runtime:
+                if kind in {"turn", "scheduled", "scene", "cue", "read", "switch", "delete", "deepthink", "channel", "helper_followup"} and self.runtime:
                     self.status = "working" if self.requests else "ready"
                 self.current_request = ""
                 self.work_metrics.sample()

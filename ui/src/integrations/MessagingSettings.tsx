@@ -1,3 +1,4 @@
+import { DeliveryReceipts } from "./DeliveryReceipts";
 import type { Connection } from "../types";
 import { Toggle } from "../operator-pages/controls";
 import { CommaList } from "./CommaList";
@@ -44,14 +45,35 @@ export function MessagingSettings({
       {c.receive_messages && (
         <>
           <Toggle
-            label="Allow agent tools after desktop approval"
+            label="Allow agent tools after task approval"
             checked={!!c.remote_tools}
             onChange={(remote_tools) => change({ remote_tools })}
           />
           <p className="muted">
-            Off: text conversation only. On: approve each incoming task in this
-            app before it can use tools. Normal tool permissions still apply;
-            messages cannot grant owner access.
+            Off: text conversation only. On: each task requires approval before
+            using tools. Approve here or enable remote approvals below. Normal
+            tool permissions still apply.
+          </p>
+          <Toggle
+            label="Allow approvals from the initiating chat"
+            checked={!!c.remote_approvals}
+            onChange={(remote_approvals) => change({ remote_approvals })}
+          />
+          <p className="muted">
+            Authorized users can approve their own task and tool requests using
+            /approve or /deny. Each decision applies once, only to the sender,
+            chat and topic that initiated the work.
+          </p>
+          <Toggle
+            label="Send task progress notifications"
+            checked={!!c.progress_notifications}
+            onChange={(progress_notifications) =>
+              change({ progress_notifications })
+            }
+          />
+          <p className="muted">
+            Use /status, /cancel TASK_ID and /approvals in Telegram or Discord.
+            These controls remain available while the agent is busy.
           </p>
         </>
       )}
@@ -65,7 +87,7 @@ export function MessagingSettings({
           <span>
             {" "}
             · {listener.counts.pending || 0} waiting ·{" "}
-            {listener.counts.completed || 0} replied
+            {listener.counts.completed || 0} finished
           </span>
           {listener.paused && c.receive_messages && (
             <p className="muted">
@@ -78,6 +100,9 @@ export function MessagingSettings({
             listener.waiting_for && (
               <p className="muted">Waiting: {listener.waiting_for}</p>
             )}
+          {!!listener.deliveries?.length && (
+            <DeliveryReceipts deliveries={listener.deliveries} />
+          )}
           {listener.latest && (
             <p className="muted">
               Last message: {listener.latest.status}

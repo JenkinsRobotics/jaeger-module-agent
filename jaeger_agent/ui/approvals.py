@@ -22,7 +22,9 @@ class Approvals:
             return False
         cancel = current_cancellation()
         ident = uuid.uuid4().hex
+        from ..core.runtime_store import TASK_CONTEXT
         row = {
+            "request_id": (TASK_CONTEXT.get() or {}).get("id", ""),
             "id": ident,
             "operation": request.operation,
             "skill": request.skill,
@@ -37,6 +39,11 @@ class Approvals:
         self.app.emit("approval", data={"id": ident})
         deadline = time.monotonic() + self.timeout
         try:
+            try:
+                from .channel_delivery import approval
+                approval(self.app, row)
+            except Exception:
+                self.app.emit('delivery_error', 'Approval notification could not be queued; use the desktop approval.')
             while (
                 time.monotonic() < deadline
                 and not self.app.closed

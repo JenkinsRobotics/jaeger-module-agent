@@ -12,6 +12,7 @@ def _append_message(self, msg: Message) -> None:
     in-turn append goes through here so the two stay in lockstep."""
     self.messages.append(msg)
     self._turn_messages.append(msg)
+    self.callbacks.on_checkpoint(self.messages)
 
 
 def _pop_message(self) -> None:

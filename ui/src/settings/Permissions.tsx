@@ -63,7 +63,7 @@ export function Permissions() {
       <section className="settings-section">
         <h2>Helpers and autonomous work</h2>
         <p>
-          Helpers have bounded, read-only tools. Goal cadence is opt-in for both
+          Helpers have bounded research tools or an explicitly enabled private file workspace. Goal cadence is opt-in for both
           the scheduler and each goal; it pauses for user activity and holds
           failed or exhausted work for review.
         </p>

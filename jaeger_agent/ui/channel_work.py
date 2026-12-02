@@ -18,6 +18,8 @@ def run(app, rid, cancel):
     app.status = "working"
     app.store.task(rid, "operator", task["task"], "running")
     app.work_metrics.sample()
+    from .channel_delivery import stage, drain, notice
+    notice(app, rid, "started", f"Started task {rid}. Use /status or /cancel {rid}.")
     with turn_cancellation(cancel):
         if cfg.remote_tools:
             from jaeger_os.core.safety.permissions import PermissionRequest, PermissionTier
@@ -37,25 +39,16 @@ def run(app, rid, cancel):
         text = result.text.strip()
         if not text:
             raise ValueError("The agent produced no reply")
-        limit = 1900 if cfg.transport == "discord" else 4000
-        for offset in range(0, len(text), limit):
-            if cancel.is_set() or app.closed:
-                app.store.task(rid, "operator", task["task"], "interrupted", "Reply interrupted")
-                return
-            current = app.integrations.configs.get(cfg.name)
-            if not current or not allowed(current, message):
-                raise ValueError("Reply cancelled because the connection or sender grant changed")
-            args = {"channel": message["chat"], "text": text[offset:offset + limit]}
-            if cfg.transport == "discord" and message["direct"]:
-                args.update(channel=message["user"], recipient_kind="user")
-            if cfg.transport == "telegram" and message.get("topic"):
-                args["topic"] = message["topic"]
-            response = app.integrations.request(cfg.name, "send_message", args)
-            if not response.get("ok"):
-                raise ValueError("Reply delivery failed; no automatic retry. " + response.get("error", ""))
+        stage(app, rid, cfg, message, text)
+        drain(app, prefix=rid)
+        deliveries = [r for r in app.channels.store.outbox.rows(cfg.name) if r['id'].startswith(rid + ':') and r['purpose'] == 'reply']
+        if any(r['status'] != 'sent' for r in deliveries):
+            raise ValueError('Reply delivery incomplete; no automatic retry. Inspect delivery receipts before retrying. The saved answer does not need to be generated again.')
 
 
 def finished(app, task):
     if task and task["kind"] == "channel":
+        from .channel_delivery import notice
+        notice(app, task["id"], "finished", f'Task {task["id"]}: {task["status"]}')
         app.channels.store.update(task["work_id"], task["status"],
                                   error=task["result"] if task["status"] != "completed" else "")

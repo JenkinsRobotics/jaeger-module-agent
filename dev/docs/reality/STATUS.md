@@ -1,3 +1,38 @@
+# Release candidate 1.6.0 — December 2, 2026
+
+Prepared on `dev-1.6`; package, module discovery and VERSION agree at 1.6.0.
+No tag or push has been made. The installed desktop and personal Lilith data
+remain unchanged. See [release behavior and limits](../../../docs/release_1_6.md).
+
+Adds durable per-turn checkpoints with explicit recovery, uncertain-action
+review and linked continuation receipts; isolated build-helper workspaces with
+file diffs, syntax checks and reviewed publication; durable background-helper
+returns and bounded parent follow-ups; and sender-scoped Telegram/Discord status,
+cancellation, one-time approval and progress controls. A durable delivery outbox
+holds ambiguous sends for review and can retry a saved reply without rerunning
+the task. New settings and receipt controls are available in the UI.
+
+The existing shared board, OEE, optional inline activity, messaging setup,
+Home Assistant integration and personal-instance migration are included. The
+runtime, checkpoints, helper files, helper returns, remote controls and delivery
+modules remain separate; no second agent engine was introduced.
+
+Verification: 1,073 Python tests, 66 UI unit tests and 20 browser workflows passed.
+The clean wheel was inspected for current UI assets and absence of bytecode;
+61 runtime/recovery/messaging tests passed from its isolated installation.
+Changed-file Ruff, production build/typecheck and whitespace checks passed.
+Nine real local-model cases passed in a temporary instance: startup, research
+with file readback, research delegation, build-helper review/publication,
+schedule creation, scheduled execution, Kanban delivery with review, bounded
+goal cadence and public documentation fetching. The model was the installed
+Gemma 4 E4B Q4_K_M, with an 8,192-token test context. These results qualify the
+recorded workflows, not arbitrary model behavior.
+
+Live Telegram/Discord checks were explicitly deferred by the user: the checked
+Agent and Lilith installations had no configured bots or credentials. No real
+messages or physical device actions were sent. Existing pywhispercpp destructor,
+MCP deprecation, duplicate-ZIP test-fixture and Vite bundle advisories remain.
+
 # Development 1.6 — December 2, 2026
 
 On `dev-1.6`, based on the 1.5.1 release: optional inline chat activity, a unified
@@ -7,8 +42,8 @@ available. Scheduled work includes a weekly skill-review draft. Runtime, work
 aggregation, admission, metrics and UI detail controls remain separate modules.
 See [behavior, metric definitions and boundaries](../../../docs/agent_work_observability.md).
 
-Package version remains 1.5.1 until a release is requested; this is development
-work, not a new tag or a deployment to JaegerAI. Deterministic runtime, API and
+The branch began at 1.5.1 and is now prepared as the 1.6.0 candidate described
+above. It is not a new tag or a deployment to JaegerAI. Deterministic runtime, API and
 browser tests cover the new behavior; no new physical robot or microphone
 qualification is claimed.
 

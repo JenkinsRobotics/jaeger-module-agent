@@ -16,7 +16,14 @@ class ChannelStore:
             CREATE TABLE IF NOT EXISTS cursors(id TEXT PRIMARY KEY, value INTEGER);
         """)
         with self.db:
-            self.db.execute("UPDATE inbox SET status='interrupted', error='App restarted; request was not replayed' WHERE status IN ('queued','running')")
+            self.db.execute("UPDATE inbox SET status='interrupted', error='App restarted; request was not replayed' WHERE status IN ('queued','running','control')")
+
+        from .channel_outbox import ChannelOutbox
+        self.outbox = ChannelOutbox(self)
+
+    def recent(self, connection):
+        with self.lock:
+            return [dict(r) for r in self.db.execute('SELECT * FROM inbox WHERE connection=? ORDER BY created DESC LIMIT 200', (connection,))]
 
     def accept(self, key, connection, message):
         with self.lock, self.db:

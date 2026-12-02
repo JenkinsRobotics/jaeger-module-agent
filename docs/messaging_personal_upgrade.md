@@ -99,3 +99,11 @@ replaced, and this development work is not a release.
 Network adapters, durable inbox, primary-worker integration, settings mapping,
 migration and UI editors live in separate modules. No second agent engine or
 dependency on JaegerAI/Lilith executable code was introduced.
+
+
+## 1.6 release candidate follow-up
+
+The candidate now supports scoped remote status/cancel/approval commands,
+optional progress notifications and durable reply delivery. Desktop approvals
+remain available; remote approval is a separate opt-in in the connection editor.
+See [1.6 behavior, setup and qualification limits](release_1_6.md).

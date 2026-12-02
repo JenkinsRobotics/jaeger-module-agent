@@ -235,7 +235,8 @@ class DefaultAgentRuntime:
         if self.config.helpers_enabled:
             from .helpers import BoundedHelpers
             self.helpers = BoundedHelpers(self.store, max_workers=self.config.helper_workers,
-                                          timeout_s=self.config.helper_timeout_s)
+                                          timeout_s=self.config.helper_timeout_s, workspace=workspace,
+                                          allow_writes=self.config.helper_workspace_writes and not self.config.read_only_tools)
 
     def start(self, *, events: Any = None, bus: Any = None) -> None:
         """Optional lifecycle hook — the bridge hands us its event sink.
@@ -349,6 +350,10 @@ class DefaultAgentRuntime:
             )
             if self.config.persist_sessions and self.store:
                 agent.messages = self.store.load(session_key)
+            if self.store and self.config.persist_sessions:
+                from .runtime_store import TASK_CONTEXT
+                agent.callbacks.checkpoint = lambda messages: self.store.checkpoints.save(
+                    (TASK_CONTEXT.get() or {}).get('id'), messages)
             self._sessions[session_key] = agent
         self._configure_tools(session_key, agent)
         # Host-owned identity can change between turns without dropping history
@@ -394,6 +399,9 @@ class DefaultAgentRuntime:
             session_filter = self.host_services.get("session_tools")
             if session_filter:
                 agent._all_tools = session_filter(session_key, agent._all_tools)
+            from .runtime_store import TASK_CONTEXT
+            if (TASK_CONTEXT.get() or {}).get('kind') == 'helper_followup':
+                agent._all_tools = [t for t in agent._all_tools if t.name != 'delegate_task']
             agent._dispatch_by_name = {t.name: t for t in agent._all_tools}
             agent._tools_filter_locked = True
 

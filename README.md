@@ -1,8 +1,8 @@
 # JaegerAgent
 
 JaegerAgent is the robot’s primary agent runtime and its optional operator app.
-It keeps one primary agent in charge of the robot, with bounded, read-only helpers
-for delegated research. The existing JaegerAgent loop, local inference, tool
+It keeps one primary agent in charge of the robot, with bounded helpers
+for delegated research and reviewed private file work. The existing JaegerAgent loop, local inference, tool
 permissions and interruption remain the foundation.
 
 The operator app uses the Nexus UI: conversation and avatar, expandable activity,
@@ -11,7 +11,7 @@ It runs in a browser or its own desktop window with a Dock icon and menu bar.
 Applications such as Mochi and JP01 can still import the headless runtime without
 installing a desktop toolkit. JaegerAI is a reference application, not a dependency.
 
-**Release:** 1.5.1 (December 2, 2026). The default release branch is `master`; ongoing work uses `dev`.
+**Release candidate:** 1.6.0 on `dev-1.6` (December 2, 2026), not yet tagged or published. Latest published release: 1.5.1. The release branch is `master`.
 [Project website](https://jenkinsrobotics.github.io/jaeger-module-agent/) · [Releases](https://github.com/JenkinsRobotics/jaeger-module-agent/releases)
 
 New in 1.5.1: a robot app such as Mochi or Jaeger Avatar runs this same desktop from its own folder
@@ -23,7 +23,7 @@ JaegerAI v1.0.5 comparison. The [Mochi import](docs/mochi_import.md) adds the sh
 
 Development on `dev-1.6` adds [shared work and Agent OEE](docs/agent_work_observability.md)
 and [Telegram/Discord setup, two-way chat and personal-install migration](docs/messaging_personal_upgrade.md).
-These additions are not part of the 1.5.1 release.
+This candidate also adds [checkpoint recovery, reviewed worker deliverables and remote task controls](docs/release_1_6.md). These additions are not part of the published 1.5.1 release; the installation command below remains pinned to that stable release.
 
 ```bash
 # Not on PyPI: install the framework, then this release, from GitHub. llama.cpp included; no server, no API key.

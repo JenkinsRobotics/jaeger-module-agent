@@ -3,6 +3,8 @@ from jaeger_agent.ui import updates
 
 
 def test_release_lookup_is_independent_of_unpublished_dev_branch(monkeypatch):
+    import jaeger_agent
+    monkeypatch.setattr(jaeger_agent, "__version__", "1.5.1")
     calls = []
     def git(*args):
         calls.append(args)

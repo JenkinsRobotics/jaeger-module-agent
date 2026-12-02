@@ -47,6 +47,10 @@ class RuntimeStore:
             self.db.execute("ALTER TABLE turns ADD COLUMN request_id TEXT NOT NULL DEFAULT ''")
         self.db.execute('CREATE INDEX IF NOT EXISTS task_updated ON tasks(updated)')
         self.db.commit()
+        from .work_checkpoints import WorkCheckpoints
+        self.checkpoints = WorkCheckpoints(self)
+        from .helper_returns import HelperReturns
+        self.helper_returns = HelperReturns(self)
 
     def recover_tasks(self):
         with self._lock, self.db:
@@ -129,6 +133,9 @@ class RuntimeStore:
             self.db.execute("DELETE FROM turns WHERE session=?", (session,))
             self.db.execute("DELETE FROM transcripts WHERE session=?", (session,))
             self.db.execute("DELETE FROM activity WHERE json_extract(event, '$.session')=?", (session,))
+            self.db.execute("DELETE FROM checkpoints WHERE request IN (SELECT id FROM tasks WHERE session=?)", (session,))
+            self.db.execute("DELETE FROM continuations WHERE original IN (SELECT id FROM tasks WHERE session=?)", (session,))
+            self.db.execute("DELETE FROM helper_returns WHERE parent=?", (session,))
             self.db.execute("UPDATE tasks SET session='' WHERE session=?", (session,))
 
     def active_conversation(self, session=None):

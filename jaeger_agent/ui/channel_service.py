@@ -43,6 +43,8 @@ class Channels:
     def watch(self):
         while not self.stop_event.is_set():
             self.reconcile()
+            from .channel_delivery import drain
+            drain(self.app)
             self.stop_event.wait(1)
 
     def reconcile(self):
@@ -93,7 +95,11 @@ class Channels:
             return True
         message = {**message, "text": text, "connection_key": key}
         receipt = hashlib.sha256(f"{key}:{message['chat']}:{message['id']}".encode()).hexdigest()
-        return self.store.accept(receipt, cfg.name, message)
+        accepted = self.store.accept(receipt, cfg.name, message)
+        if accepted:
+            from .channel_commands import handle
+            handle(self.app, cfg, receipt, message)
+        return accepted
 
     def dispatch(self):
         app = self.app
@@ -130,7 +136,9 @@ class Channels:
         status = self.health.get(cfg.name, {"state": "Waiting to connect", "error": ""})
         if not cfg.enabled or not cfg.receive_messages:
             status = {"state": "Off", "error": ""}
-        return {**status, "paused": self.paused, "waiting_for": idle_reason(self.app), **self.store.summary(cfg.name)}
+        deliveries = [{k: r[k] for k in ('id', 'status', 'purpose', 'error', 'created')}
+                      for r in self.store.outbox.rows(cfg.name)][:10]
+        return {**status, "deliveries": deliveries, "paused": self.paused, "waiting_for": idle_reason(self.app), **self.store.summary(cfg.name)}
 
     def close(self):
         with self.lifecycle:
