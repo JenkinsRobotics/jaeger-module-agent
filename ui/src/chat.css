@@ -81,3 +81,10 @@
 @keyframes dictating { 50% { opacity: .6; } } @media (prefers-reduced-motion: reduce) { .operator-page .composer-dictate[data-recording] { animation: none; } }
 .operator-page .composer-voice { display: grid; place-items: center; --nx-icon: 18px; }
 .operator-page .composer-voice[aria-pressed="true"] { background: var(--aether-color-accent); color: #fff; }
+
+/* The composer's foot as Codex has it: every icon the same size on one line, the + under the start of the text,
+   the microphone plain (only voice mode is a filled circle). */
+.operator-page .chat-controls > .composer-icon:first-child { margin-left: -8px; }
+.operator-page .composer-footer .composer-icon { --nx-icon: 17px; }
+.operator-page .composer-footer .composer-dictate:not([data-recording]) { border: 0; background: transparent; box-shadow: none; }
+.operator-page .composer-footer .composer-dictate:not([data-recording]):hover { background: var(--aether-color-bg-hover); }

@@ -72,7 +72,7 @@ export function ChatControls({ settings, state, menu, onMenu, onSaved, onAttach,
   const shownAccess = accessLevel(settings.agent, tools);
   const speaking = settings.voice.enabled && settings.voice.speak_replies !== false;
   return <div className="chat-controls" ref={root}>
-    <button type="button" className="composer-icon" aria-label="Add to the message" title="Add" aria-expanded={menu === "add" || menu === "tools"} onClick={() => toggle("add")}><span aria-hidden="true">＋</span></button>
+    <button type="button" className="composer-icon" aria-label="Add to the message" title="Add" aria-expanded={menu === "add" || menu === "tools"} onClick={() => toggle("add")}><Icon name="plus" /></button>
     <button type="button" className="composer-access" data-level={shownAccess} aria-label={`Agent access: ${ACCESS_NAME[shownAccess]}`} aria-expanded={menu === "permissions"} onClick={() => toggle("permissions")}>{ACCESS_NAME[shownAccess]}</button>
     <button type="button" className="composer-model" aria-label="Choose chat model" aria-expanded={menu === "models"} onClick={() => toggle("models")}>
       <span className="chat-runtime">{local ? "Local" : state.provider}</span> <span className="chat-model-name">{state.model || "Choose model"}</span> <span aria-hidden="true">⌄</span>
