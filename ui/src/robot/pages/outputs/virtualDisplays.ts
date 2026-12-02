@@ -15,5 +15,24 @@ export const added = (rows: VirtualDisplay[], size: number): VirtualDisplay[] =>
   const number = Math.max(0, ...rows.map(r => +(r.name.match(/^Display (\d+)$/)?.[1] ?? 0))) + 1;
   return [...rows, { id: `d${Date.now().toString(36)}`, name: `Display ${number}`, size }];
 };
-/** The display in a window of its own. */
-export const popOut = (d: VirtualDisplay, viewer: string) => window.open(viewer, `jaeger-display-${d.id}`, `popup,width=${Math.min(d.size, 900) + 40},height=${Math.min(d.size, 900) + 80}`);
+
+// The desktop app opens display windows itself (ui/display_windows.py); in a browser they are browser windows.
+type Desk = { open_display: (id: string, name: string, size: number) => Promise<boolean>; close_display: (id: string) => Promise<boolean>; open_displays: () => Promise<string[]> };
+const desk = () => (window as unknown as { pywebview?: { api?: Partial<Desk> } }).pywebview?.api;
+
+/** The display in a window of its own: it shows the avatar and stays when the main window is closed. */
+export async function popOut(d: VirtualDisplay): Promise<void> {
+  const api = desk();
+  if (api?.open_display) await api.open_display(d.id, d.name, d.size);
+  else window.open(`/?surface=display&id=${d.id}`, `jaeger-display-${d.id}`, `popup,width=${Math.min(d.size, 900)},height=${Math.min(d.size, 900)}`);
+}
+export const closeWindow = (id: string): Promise<unknown> => desk()?.close_display?.(id) ?? Promise.resolve();
+/** The displays open as windows now. Only the desktop app can say; a browser answers none. */
+export const openWindows = (): Promise<string[]> => desk()?.open_displays?.().catch(() => []) ?? Promise.resolve([]);
+
+/** The avatar view's pop-out: the display named "Avatar window", made on first use, in a window. */
+export async function popOutAvatar(): Promise<void> {
+  let rows = load(), mine = rows.find(r => r.id === 'avatar');
+  if (!mine) { mine = { id: 'avatar', name: 'Avatar window', size: 512 }; rows = save([...rows, mine]); }
+  await popOut(mine);
+}

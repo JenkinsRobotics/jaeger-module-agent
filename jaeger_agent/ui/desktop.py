@@ -86,7 +86,15 @@ def main(argv=None):
     def inset(path):   # on macOS the page draws under the title bar (titlebar.py)
         from .titlebar import QUERY
         return path if sys.platform != "darwin" else path + ("&" if "?" in path else "?") + QUERY
+    from .display_windows import DisplayWindows
+    displays = DisplayWindows(webview.create_window, client.url)
     class ChatNavigation:
+        def open_display(self, key, name, size):
+            return displays.open(key, name, size)
+        def close_display(self, key):
+            return displays.close(key)
+        def open_displays(self):
+            return displays.open_ids()
         def open_page(self, page):
             if page not in PAGES:
                 raise ValueError("Unknown Agent page")
@@ -107,6 +115,7 @@ def main(argv=None):
         if quitting:
             return
         quitting = True
+        displays.close_all()
         window.destroy()
         rich.destroy()
         quick.destroy()

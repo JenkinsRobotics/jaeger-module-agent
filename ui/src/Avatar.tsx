@@ -1,3 +1,4 @@
+import { popOutAvatar } from "./robot/pages/outputs/virtualDisplays";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "./app-shell/AppShell";
@@ -144,8 +145,8 @@ export function Avatar({
       {(error || view.status) && <p role="alert">{error || view.status}</p>}
       {/* Floating over the foot of the avatar: its output in a window of its own, its settings, and closing the view. */}
       <div className="avatar-float" role="toolbar" aria-label="Avatar view controls">
-        {view.url ? <button type="button" aria-label="Pop out the avatar output" title="Pop out the avatar output"
-          onClick={() => window.open(view.url, "jaeger-avatar-output", "popup,width=560,height=600")}><Icon name="window" /></button> : null}
+        {view.url ? <button type="button" aria-label="Pop out the avatar as a display window" title="Pop out as a display window"
+          onClick={() => void popOutAvatar()}><Icon name="window" /></button> : null}
         <AvatarTools look={`${settings.pack}/${settings.representation}/${view.url}`} />
         <button type="button" aria-label="Configure avatar" title="Avatar settings" aria-expanded={setup} disabled={saving} onClick={() => {setDraft(settings); setSetup(!setup);}}><Icon name="settings" /></button>
         {onClose ? <button type="button" aria-label="Close the avatar view" title="Close the avatar view" onClick={onClose}><Icon name="close" /></button> : null}
