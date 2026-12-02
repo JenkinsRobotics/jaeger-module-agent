@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 // A page is reached through its section: the rail's button for the section, then the page in the section's panel.
 const SECTION: Record<string, string> = {
-  "Tasks & helpers": "Agent space", "Avatar library": "Avatar", "Motion sequences": "Animatronics", Outputs: "Robot", Assets: "Avatar", "Stage & cues": "Animatronics",
+  "Tasks": "Agent space", "Avatar library": "Avatar", "Motion sequences": "Animatronics", Outputs: "Robot", Assets: "Avatar", "Stage & cues": "Animatronics",
   Workspace: "Agent space", Models: "Settings", Memory: "Settings", Tools: "Customize", Skills: "Customize", "Plugins & integrations": "Customize", "This robot": "Robot", System: "Robot",
   Identity: "Settings", Instructions: "Settings", Helpers: "Settings", "App icon": "Settings", "Menu bar": "Settings", Display: "Settings", Voice: "Settings",
 };
@@ -138,7 +138,7 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
   for (const name of [
     "Tools",
     "Plugins & integrations",
-    "Tasks & helpers",
+    "Tasks",
     "Voice",
     "Identity",
     "Instructions",

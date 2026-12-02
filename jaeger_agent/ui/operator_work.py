@@ -9,7 +9,14 @@ from .operator_state import BusyError
 
 def work_snapshot(self):
     with self.lock:
-        return {"state": self.snapshot(), "tasks": self.store.tasks(), "goals": self.store.goals(),
+        recent = self.store.tasks()
+        active = self.store.tasks(active=True)
+        # Active helpers must remain visible even beyond the recent-history cap.
+        tasks = sorted({t["id"]: t for t in [*recent, *active]}.values(), key=lambda t: t["created"], reverse=True)
+        helper_tasks = [t for t in tasks if t["kind"] == "helper"]
+        return {"state": self.snapshot(), "tasks": tasks, "goals": self.store.goals(),
+                "helper_counts": {status: sum(t["status"] == status for t in helper_tasks)
+                                  for status in ("queued", "running", "completed", "failed", "interrupted", "incomplete")},
                 "helpers_enabled": self.settings.agent.helpers_enabled,
                 "helper_limit": self.settings.agent.helper_workers,
                 "helper_active": len(self.runtime.helpers.active) if self.runtime and self.runtime.helpers else 0}
@@ -26,6 +33,7 @@ def save_goal(self, values):
         goal = self.store.save_goal(goal_id, values.get("title", old["title"]),
                                     values.get("description", old["description"]), status)
         if status == "paused":
+            self.cadence.store.hold(goal_id, "Goal paused")
             for task in active:
                 self.cancel_task(task["id"])
     self.emit("work")

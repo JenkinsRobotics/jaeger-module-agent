@@ -11,7 +11,11 @@ export const SETTINGS_ITEMS = [
   {id:'instructions',label:'Instructions',icon:'edit',group:'Agent',hint:'Standing instructions and persistence'},
   {id:'helpers',label:'Helpers',icon:'workflow',group:'Agent',hint:'Delegation, concurrency and timeout'},
   {id:'memory',label:'Memory',icon:'history',group:'Agent',hint:'Inspect, save and forget facts'},
-  {id:'config-integrations',label:'Plugins & integrations',icon:'plug',group:'Connections',hint:'MCP endpoints, connection tests and tool grants'},
+  {id:'permissions',label:'Permissions & safety',icon:'shield',group:'Safety & autonomy',hint:'Host policy, one-action approvals, read-only access and tool grants'},
+  {id:'cadence',label:'Autonomy & limits',icon:'gauge',group:'Safety & autonomy',hint:'Idle goal progression, cooldowns, hourly budgets and review holds'},
+  {id:'scheduled',label:'Scheduled work',icon:'calendar',group:'Safety & autonomy',hint:'Enable, pause and configure scheduled primary-agent work'},
+  {id:'embodiment',label:'Models & embodiment',icon:'robot',group:'Robot & Avatar',hint:'Model, voice, perception, avatar and connected robot controls'},
+  {id:'config-integrations',label:'Plugins & integrations',icon:'plug',group:'Connections',hint:'Discord, Slack, Aether, Minecraft, HTTP and stdio MCP, tool grants'},
   {id:'config-tools',label:'Tool permissions',icon:'wrench',group:'Connections',hint:'Enable tools and inspect permissions'},
   {id:'config-skills',label:'Skills',icon:'sparkles',group:'Connections',hint:'Installed and personal skills'},
   {id:'credentials',label:'Credentials',icon:'shield',group:'Connections',hint:'Store, replace and remove API keys without revealing them'},
@@ -23,6 +27,7 @@ export const SETTINGS_ITEMS = [
   {id:'updates',label:'Updates',icon:'info',group:'Maintenance',hint:'Installed version, development branch and upstream comparison'},
   {id:'about',label:'About',icon:'info',group:'Maintenance',hint:'Version and key features'},
   {id:'diagnostics',label:'Diagnostics',icon:'gauge',group:'Maintenance',hint:'Run the CLI selfcheck from the app'},
+  {id:'capabilities',label:'Capability map',icon:'library',group:'Maintenance',hint:'Find backend controls, CLI utilities and incomplete integrations'},
 ];
 export const SETTINGS_ALIASES: Record<string,string> = {'config-integrations':'integrations','config-tools':'tools','config-skills':'skills'};
 export const SCHEMA_PAGES: Record<string,{title:string;hint:string;section:string;fields:string[]}> = {

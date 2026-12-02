@@ -1,3 +1,4 @@
+import {ApprovalRequests} from './settings/ApprovalRequests';
 import {
   useCallback,
   useEffect,
@@ -18,6 +19,7 @@ import { ReplyMarkdown } from "./ReplyMarkdown";
 import { Scheduled } from "./Scheduled";
 import { VoiceButtons } from "./VoiceButtons";
 import { Workspace } from "./Workspace";
+import { WorkCenter } from "./work/WorkCenter";
 import { api } from "./api";
 import { AppShell, Row, type ShellMenu } from "./app-shell/AppShell";
 import "./chat.css";
@@ -310,7 +312,8 @@ export function App({ compact = false }: { compact?: boolean }) {
     })();
   if (page === "workspace") content = <Panes id="workspace" panes={[{ id: "workspace", title: "Workspace", content: <Workspace tick={`${state.status}${state.queued}`} /> }]} />;
 
-  if (page === "tasks") content = <Panes id="tasks" panes={[{ id: "tasks", title: "Tasks & helpers", content: <Workspace key="tasks" tick={`${state.status}${state.queued}`} initialTab="tasks" /> }]} />;
+  if (page === "tasks") content = <Panes id="tasks" panes={[{ id: "tasks", title: "Tasks", content: <Workspace key="tasks" tick={`${state.status}${state.queued}`} initialTab="tasks" /> }]} />;
+  if (page === "board" || page === "subagents" || page === "cadence" || page === "proposals") content = <WorkCenter view={page} tick={`${state.status}${state.queued}`} />;
 
   if (settings) content = operatorPage(page, { settings, setSettings, state, act, refresh, setError }) || content;
   const extra = PAGES.find(p => p.id === page);
@@ -352,7 +355,7 @@ export function App({ compact = false }: { compact?: boolean }) {
         newLabel: "New chat", onNew: newChat,
         title: <><span className="chat-title" title={chatTitle}>{chatTitle}</span><span className="chat-status" role="status"><i data-ready={state.ready} />{state.status}</span></>
       }}>
-      <div className="operator-page quick-chat">
+      <div className="operator-page quick-chat"><ApprovalRequests/>
         {(error || state.error) && <div className="banner error" role="alert">{error || state.error}</div>}
         <div className="page-body chat-body">{content}</div>
       </div>
@@ -384,7 +387,7 @@ export function App({ compact = false }: { compact?: boolean }) {
       menus={menus}
       tray={<p className="tray-empty">The bottom tray. Nothing uses it yet.</p>}
     >
-      <div className="operator-page">
+      <div className="operator-page"><ApprovalRequests/>
         <h1 className="sr-only">{TITLES[page]}</h1>
         {(error || state.error) && (
           <div role="alert" className="banner error">

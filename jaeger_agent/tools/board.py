@@ -12,13 +12,10 @@ Five small, individual tools (not one action-dispatched umbrella) — a local
 model routes over distinct named verbs better than over one tool's `action=`
 parameter. The `kanban` SKILL carries the workflow (columns, when to file).
 
-The board is one JSON file inside the instance (``memory/board.json``);
-these tools are local bookkeeping and are NOT confirmation-gated — the
-same low-risk class as ``remember``. The whole board is actionable
-work — backlog included — so the agent can self-promote and pick up
-cards autonomously when idle. The user still owns the board (anything
-can be moved by hand via ``/board`` in the TUI). Deep Think jobs live
-on this same board (``source="deepthink"``).
+The board is one JSON file inside the instance (memory/board.json), shared
+with Agent space. Planning a card does not execute it. The desktop assigns
+cards to the primary queue and preserves results for human review. Deep Think
+approval is user-owned; automatic coder-model switching is not connected.
 """
 
 from __future__ import annotations
@@ -69,22 +66,10 @@ def board_add(
     priority: str = "med",
     kind: str = "general",
 ) -> dict[str, Any]:
-    """Add a card to the kanban board.
-
-    ``kind`` picks the worker that will pick this card up when the
-    user is idle:
-
-      * ``"general"`` (default) — worked by the current loaded model
-        on a normal turn. Right for routine tasks: small files,
-        memory updates, notes, narrations, lookups.
-      * ``"deepthink"`` — worked by the Deep Think coder model
-        (model swap on entry). Right for hard tasks: skill authoring,
-        long-form code, multi-step research that needs the strongest
-        model in the toolbox.
-
-    The card lands in ``ready`` (general) or ``backlog`` (deepthink —
-    awaiting the user's approval before the model swap fires).
-    ``priority`` is low / med / high."""
+    """Plan work on the shared board. General cards land in ready; Deep Think
+    proposals land in backlog for human approval. The desktop runs assigned
+    work with its current model and tools; adding a card does not start work.
+    Priority is low / med / high."""
     clean = (title or "").strip()
     if not clean:
         return {"ok": False, "error": "empty card title"}
@@ -93,8 +78,8 @@ def board_add(
         return {"ok": False,
                 "error": f"unknown kind {kind!r}; use 'general' or 'deepthink'"}
     board = board_for_layout(_require_layout())
-    # Deep-think cards land in backlog (the user still approves the
-    # model swap); general cards land in ready (work immediately).
+    # Deep Think proposals require approval. General cards are ready to
+    # assign; adding one does not execute it.
     column = "backlog" if kind_clean == "deepthink" else "ready"
     source = "deepthink" if kind_clean == "deepthink" else "agent"
     card = board.add(
@@ -108,24 +93,22 @@ def board_add(
 
 
 def board_move(card_id: str, column: str) -> dict[str, Any]:
-    """Move a card to another column — ``ready`` to promote it from
-    backlog, ``in_progress`` when you start it, ``done`` when
-    finished, ``blocked`` when it needs the user.
-
-    The legacy approval gate (``backlog → ready`` was user-only) was
-    removed when the agent gained autonomous backlog pickup: the
-    whole board is now actionable work, and self-promotion is
-    expected. The user still owns the board (they can move anything
-    anywhere via ``/board``); the agent just doesn't have to wait."""
+    """Move an unassigned general card between planning columns. Assigned
+    cards and Deep Think proposals are reviewed by the user in Agent space."""
     board = board_for_layout(_require_layout())
-    card = board.get(card_id)
-    if card is None:
-        return {"ok": False, "error": f"no card {card_id!r}"}
-    if column not in COLUMNS:
-        return {"ok": False, "error": f"unknown column {column!r}; "
-                f"use one of {', '.join(COLUMNS)}"}
-    moved = board.move(card_id, column)
-    return {"ok": True, "card_id": card_id, "column": moved.column}
+    with board.lock:
+        card = board.get(card_id)
+        if card is None:
+            return {"ok": False, "error": f"no card {card_id!r}"}
+        if card.source == "deepthink":
+            return {"ok": False, "error": "Deep Think approvals belong to the user in Agent space → Proposals"}
+        if card.request_id:
+            return {"ok": False, "error": "This card has an assigned task. Report results; the user reviews its column."}
+        if column not in COLUMNS:
+            return {"ok": False, "error": f"unknown column {column!r}; "
+                    f"use one of {', '.join(COLUMNS)}"}
+        moved = board.move(card_id, column)
+        return {"ok": True, "card_id": card_id, "column": moved.column}
 
 
 def board_update(
@@ -141,26 +124,27 @@ def board_update(
     running log; ``result`` records the outcome; ``add_tag`` adds one
     tag. Empty arguments are left unchanged."""
     board = board_for_layout(_require_layout())
-    card = board.get(card_id)
-    if card is None:
-        return {"ok": False, "error": f"no card {card_id!r}"}
-    fields: dict[str, Any] = {}
-    if title.strip():
-        fields["title"] = title.strip()
-    if description.strip():
-        fields["description"] = description.strip()
-    if priority.strip():
-        fields["priority"] = priority.strip()
-    if add_tag.strip() and add_tag.strip() not in card.tags:
-        fields["tags"] = [*card.tags, add_tag.strip()]
-    if note.strip():
-        fields["notes"] = (card.notes + "\n" + note.strip()).strip()
-    if result.strip():
-        fields["result"] = result.strip()
-    if not fields:
-        return {"ok": False, "error": "nothing to update"}
-    board.update(card_id, **fields)
-    return {"ok": True, "card_id": card_id, "updated": sorted(fields)}
+    with board.lock:
+        card = board.get(card_id)
+        if card is None:
+            return {"ok": False, "error": f"no card {card_id!r}"}
+        fields: dict[str, Any] = {}
+        if title.strip():
+            fields["title"] = title.strip()
+        if description.strip():
+            fields["description"] = description.strip()
+        if priority.strip():
+            fields["priority"] = priority.strip()
+        if add_tag.strip() and add_tag.strip() not in card.tags:
+            fields["tags"] = [*card.tags, add_tag.strip()]
+        if note.strip():
+            fields["notes"] = (card.notes + "\n" + note.strip()).strip()
+        if result.strip():
+            fields["result"] = result.strip()
+        if not fields:
+            return {"ok": False, "error": "nothing to update"}
+        board.update(card_id, **fields)
+        return {"ok": True, "card_id": card_id, "updated": sorted(fields)}
 
 
 def board_delete(card_id: str) -> dict[str, Any]:
@@ -169,9 +153,13 @@ def board_delete(card_id: str) -> dict[str, Any]:
     if not (card_id or "").strip():
         return {"ok": False, "error": "delete needs a card_id"}
     board = board_for_layout(_require_layout())
-    if board.remove(card_id):
-        return {"ok": True, "card_id": card_id, "deleted": True}
-    return {"ok": False, "error": f"no card {card_id!r}"}
+    with board.lock:
+        card = board.get(card_id)
+        if card and (card.source == "deepthink" or card.request_id):
+            return {"ok": False, "error": "Use Agent space to review or remove this assigned work"}
+        if board.remove(card_id):
+            return {"ok": True, "card_id": card_id, "deleted": True}
+        return {"ok": False, "error": f"no card {card_id!r}"}
 
 
 @register_tool_from_function(name="board_view", side_effect="read")
@@ -188,10 +176,9 @@ def _t_board_add(
     tags: list[str] | None = None, priority: str = "med",
     kind: str = "general",
 ) -> dict:
-    """Add a card to the kanban board (lands in `ready`, set to
-    work). Use this to lay out a multi-step task as cards so you and
+    """Plan a card on the kanban board (lands in `ready`). Use this to lay out a multi-step task as cards so you and
     the user can track progress. `priority` is low/med/high.
-    `kind="deepthink"` files it for the Deep Think coder model (lands
+    `kind="deepthink"` files a skill-development proposal (lands
     in `backlog` for the user to approve) — but for a genuine hard
     build/fix, prefer `propose_deep_think_task`."""
     return board_add(title=title, description=description,
@@ -202,8 +189,8 @@ def _t_board_add(
 def _t_board_move(card_id: str, column: str) -> dict:
     """Move a board card: `ready` to promote it from backlog,
     `in_progress` when you start it, `done` when finished, `blocked`
-    when it needs the user. Self-promoting `backlog → ready` is
-    allowed — the whole board is actionable work."""
+    when it needs the user. Assigned cards and Deep Think proposals
+    require user review in Agent space."""
     return board_move(card_id=card_id, column=column)
 
 

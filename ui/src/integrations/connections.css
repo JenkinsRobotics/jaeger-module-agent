@@ -1,0 +1,73 @@
+.integration-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 14px;
+  margin: 22px 0 30px;
+}
+.integration-preset {
+  background: var(--aether-color-bg-panel);
+  border: 1px solid var(--aether-color-border);
+  border-radius: 14px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.integration-preset h3,
+.integration-preset p {
+  margin: 0;
+}
+.integration-preset p {
+  color: var(--aether-color-text-dim);
+  line-height: 1.5;
+  flex: 1;
+}
+.integration-preset button {
+  align-self: flex-start;
+}
+.connection-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.connection-secret {
+  padding: 14px;
+  border: 1px solid var(--aether-color-border);
+  border-radius: 12px;
+}
+.connection-secret button {
+  margin-top: 10px;
+}
+.connections-page .page-actions {
+  flex-wrap: wrap;
+}
+.connection-fields input,
+.connection-fields textarea {
+  max-width: 100%;
+}
+
+.approval-request {
+  position: fixed;
+  z-index: 300;
+  top: 55px;
+  right: 20px;
+  width: min(460px, calc(100vw - 40px));
+  max-height: 75vh;
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid var(--aether-color-border-control);
+  background: var(--aether-color-bg-panel);
+  box-shadow: 0 12px 40px #0006;
+  border-radius: 16px;
+}
+.approval-request pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 35vh;
+  overflow: auto;
+}
+.approval-request > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}

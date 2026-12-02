@@ -7,13 +7,18 @@ Read-only admission also applies at the permission layer, including child turns.
 from jaeger_os.core.safety.permissions import PermissionPolicy, PermissionTier, PolicyMode, current_policy
 
 
-def tool_policy(config):
+def tool_policy(config, approvals=None):
     host = current_policy()
 
     class LocalWrites:
         def confirm(self, request):
             if request.tier == PermissionTier.WRITE_LOCAL:
                 return config.tools_enabled and not config.read_only_tools
+            from jaeger_os.core.safety.permissions import DenyAllProvider
+            if (approvals is not None and host.mode == PolicyMode.NORMAL
+                    and type(host.confirmation) is DenyAllProvider
+                    and request.tier == PermissionTier.EXTERNAL_EFFECT):
+                return approvals.confirm(request)
             host.check(request)
             return True
 

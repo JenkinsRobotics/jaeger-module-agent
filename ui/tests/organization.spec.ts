@@ -2,8 +2,7 @@ import {test,expect} from '@playwright/test';
 const headers={'X-Jaeger-Request':'1'};
 test('agent work, scripted performances and embodiment are separate sections',async({page})=>{
  await page.goto('/');
- const sections=await page.locator('nav[aria-label="Sections"] .nx-cat').allTextContents();
- expect(sections).toEqual(['Chat','Agent space','Scheduled','Customize','Animatronics','Robot','Avatar']);
+ await expect(page.locator('nav[aria-label="Sections"] .nx-cat')).toHaveText(['Chat','Agent space','Scheduled','Customize','Animatronics','Robot','Avatar']);
  await page.getByRole('button',{name:'Animatronics section',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Stage & cues',exact:true})).toBeVisible();
  await expect(page.locator('.nx-dock').getByRole('button',{name:'Scenes & interactions',exact:true})).toBeVisible();

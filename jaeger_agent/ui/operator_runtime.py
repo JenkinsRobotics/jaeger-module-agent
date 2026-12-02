@@ -20,7 +20,7 @@ def _start_runtime(self):
     self.runtime = factory(config=self.settings.agent.model_dump())
     self.runtime.extra_tools = self.integrations.tools()
     from .permissions import tool_policy
-    self.runtime.permission_policy = tool_policy(self.settings.agent)
+    self.runtime.permission_policy = tool_policy(self.settings.agent, self.approvals)
     service = self
     class Events:
         def activity(self, kind, text, **_):
@@ -149,4 +149,5 @@ def close(self):
         self.robot_screen.players.close_all()
     self.avatar.close()
     if not self.worker or not self.worker.is_alive():
+        self.cadence.store.close()
         self.store.close()

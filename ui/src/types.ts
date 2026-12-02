@@ -26,6 +26,11 @@ export type AgentSettings = {
   disabled_tools: string[];
 };
 export type Connection = {
+  transport?: "streamable_http" | "stdio" | "discord" | "slack";
+  preset?: string;
+  command?: string;
+  args?: string[];
+  allowed_channels?: string[];
   name: string;
   url: string;
   token_env: string;

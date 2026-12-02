@@ -20,6 +20,8 @@ from __future__ import annotations
 import json
 import time
 import uuid
+import threading
+from functools import wraps
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -27,6 +29,19 @@ from typing import Any
 
 COLUMNS = ("backlog", "ready", "in_progress", "blocked", "done")
 PRIORITIES = ("low", "med", "high")
+
+# Tools and the desktop may each construct a Board for the same file. Serialize
+# the entire read/modify/write, not just the atomic rename.
+_LOCKS: dict[str, Any] = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+def _locked(fn):
+    @wraps(fn)
+    def call(self, *args, **kwargs):
+        with self.lock:
+            return fn(self, *args, **kwargs)
+    return call
 
 
 @dataclass
@@ -51,6 +66,11 @@ class Card:
     notes: str = ""
     result: str = ""
     attempts: int = 0
+    goal_id: str = ""
+    request_id: str = ""
+    session: str = ""
+    due_at: float | None = None
+    review_required: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -70,6 +90,8 @@ class Board:
 
     def __init__(self, path: Path) -> None:
         self.path = path
+        with _LOCKS_GUARD:
+            self.lock = _LOCKS.setdefault(str(path.resolve()), threading.RLock())
 
     # ── persistence ─────────────────────────────────────────────────
 
@@ -78,8 +100,10 @@ class Board:
             return []
         try:
             doc = json.loads(self.path.read_text(encoding="utf-8"))
-        except Exception:  # noqa: BLE001 — a corrupt board is an empty board
-            return []
+        except (OSError, ValueError) as exc:
+            raise ValueError("Cannot read the saved board; the file was left unchanged") from exc
+        if not isinstance(doc, dict) or not isinstance(doc.get("cards"), list):
+            raise ValueError("Invalid saved board; the file was left unchanged")
         return [Card.from_dict(c) for c in doc.get("cards", []) if isinstance(c, dict)]
 
     def _save(self, cards: list[Card]) -> None:
@@ -94,6 +118,7 @@ class Board:
 
     # ── operations ──────────────────────────────────────────────────
 
+    @_locked
     def add(
         self,
         title: str,
@@ -121,12 +146,14 @@ class Board:
         self._save(cards)
         return card
 
+    @_locked
     def get(self, card_id: str) -> Card | None:
         for c in self._load():
             if c.id == card_id:
                 return c
         return None
 
+    @_locked
     def list(
         self,
         *,
@@ -149,6 +176,7 @@ class Board:
                                   pri_rank.get(c.priority, 1), c.created_at))
         return cards
 
+    @_locked
     def move(self, card_id: str, column: str) -> Card | None:
         """Move a card to ``column``. Stamps started_at / finished_at as
         the card enters in_progress / done."""
@@ -163,7 +191,10 @@ class Board:
             card.started_at = time.time()
         if column == "done":
             card.finished_at = time.time()
+        else:
+            card.finished_at = None
 
+    @_locked
     def update(self, card_id: str, **fields: Any) -> Card | None:
         """Update mutable fields of a card (title, description, tags,
         priority, parent, notes, result, attempts, started/finished_at,
@@ -172,10 +203,12 @@ class Board:
             "title", "description", "tags", "priority", "parent", "notes",
             "result", "attempts", "started_at", "finished_at",
             "created_by", "source",
+            "goal_id", "request_id", "session", "due_at", "review_required",
         }
         clean = {k: v for k, v in fields.items() if k in allowed}
         return self._mutate(card_id, lambda c: [setattr(c, k, v) for k, v in clean.items()])
 
+    @_locked
     def remove(self, card_id: str) -> bool:
         cards = self._load()
         kept = [c for c in cards if c.id != card_id]
@@ -184,6 +217,7 @@ class Board:
         self._save(kept)
         return True
 
+    @_locked
     def summary(self) -> dict[str, int]:
         """Card counts per column + total."""
         cards = self._load()

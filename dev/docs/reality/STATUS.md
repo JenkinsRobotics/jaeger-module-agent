@@ -1,3 +1,42 @@
+# Settings and integration standardization — December 1, 2026
+
+Jaeger Agent now has editable integration cards for Aether Studio/CAD, Discord,
+Slack, REA, Minecraft/Mindcraft, Blender, Resolve and custom MCP. HTTP/stdio
+connections have explicit tool grants, credential references and connection
+checks. Discord/Slack provide outbound bot messages to allowed channel IDs;
+incoming channel listeners and the Minecraft host are not bundled. Saving
+connections preserves the model/conversation and rejects stale edits.
+
+Settings adds Permissions & safety, Autonomy & limits and Models & embodiment,
+retaining existing models, memory, tools, skills, native app and avatar controls.
+External integration tools now consult the host permission policy. The desktop
+supports one-action approvals with cancellation/expiry, while helpers and
+hardware retain their existing restrictions. Modules separate configuration,
+transports, approval state, HTTP routes and UI cards.
+
+Quality verification: 920 full-suite Python checks, 87 targeted checks after
+final discovery/revocation changes, 26 UI unit tests, 39 browser checks, production
+build and all eight real local Gemma acceptance tasks passed. Avatar gallery/list
+and About changes in 803f16f were included. No real channel messages or physical
+actuation were performed. See the [settings integration review](../../../docs/settings_integration_review_20261201.md)
+for reference coverage, limits and evidence. All work remains in Agent/dev.
+
+# Agent space work views and bounded autonomy — December 1, 2026
+
+Agent space now exposes the existing Kanban board in board/list and
+Today/Inbox/Next/Waiting views, structured project intake, a dedicated Sub-agents
+view, opt-in goal cadence and the existing Deep Think proposal queue. Assigned
+work uses the primary queue and produces reviewable receipts. The Settings
+Capability map points to backend controls and labels incomplete integrations.
+The existing macOS design, local model policy and single primary loop remain.
+
+Cadence is disabled by default and requires per-goal opt-in. Cooldowns, hourly
+budgets, review limits, idle/microphone/scene gates and failure holds are enforced.
+The full AutoDream/training/rollback and deep-sleep cycles remain unfinished;
+the UI makes those boundaries visible. See the
+[work review](../../../docs/agent_space_work_review_20261201.md) for behavior,
+module boundaries and verification. Work stays in Jaeger Agent on `dev`.
+
 # Core and capability quality review — December 1, 2026
 
 The agent loop, multimodal engine, operator service and main UI now delegate to

@@ -1,17 +1,15 @@
 /** Agent space is a view of the robot's actual workspace and primary work queue. */
 import { useCallback, useEffect, useState } from "react";
-import { type State } from "./App";
 import { api } from "./api";
 import { Icon } from "./app-shell/AppShell";
 import { ReplyMarkdown } from "./ReplyMarkdown";
 import "./workspace.css";
 import { readWorkspaceDraft, keepWorkspaceDraft, type OpenFile } from "./workspaceDraft";
+import {WorkTabs} from './work/WorkTabs';
+import {TaskReceipt} from './work/TaskReceipt';
+import {type Task, type Goal, type Work, running} from './work/types';
 
 type File = { path: string; size: number; modified: number };
-type Task = { id: string; task: string; status: string; result: string; kind: string; session: string; goal_id: string; parent_task: string; created: number };
-type Goal = { id: string; title: string; description: string; status: string };
-type Work = { state: State; tasks: Task[]; goals: Goal[]; helpers_enabled: boolean; helper_limit: number; helper_active: number };
-const running = (task: Task) => ["queued", "running"].includes(task.status);
 const size = (n: number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
 const when = (n: number) => new Date(n * 1000).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"});
 const download = (path: string) => `/api/workspace/download?path=${encodeURIComponent(path)}`;
@@ -72,21 +70,10 @@ export function Workspace({ tick, initialTab = "files" }: {tick: string; initial
   const selectedGoal = work?.goals.find(g => g.id === goalId);
   const visibleTasks = (work?.tasks || []).filter(t => filter === "all" || (filter === "active" ? running(t) : t.kind === filter));
   const shown = files.filter(f => f.path.toLowerCase().includes(find.toLowerCase()));
-  const taskRow = (task: Task) => <details className="work-task" key={task.id} id={`work-${task.id}`}>
-    <summary><span className="work-task-text"><b>{task.task.split('\n')[0]}</b><small>{task.kind === "helper" ? "Helper" : task.kind === "read" ? "Speech playback" : "Primary agent"} · {when(task.created)}{task.goal_id ? ` · ${work?.goals.find(g => g.id === task.goal_id)?.title || "Goal"}` : ""}</small></span><span className="work-status" data-status={task.status}>{task.status}</span></summary>
-    <div className="work-task-detail">
-      <p className="work-prompt">{task.task}</p>
-      {task.parent_task && <p className="workspace-note">Assigned by: {work?.tasks.find(t => t.id === task.parent_task)?.task.split('\n')[0] || "Primary agent task"}</p>}
-      {task.result ? <ReplyMarkdown text={task.result} streaming={false} /> : <p className="workspace-note">{running(task) ? "Waiting for a result…" : "No result was recorded."}</p>}
-      <div className="workspace-actions">
-        {running(task) && <button disabled={busy} onClick={() => void act(async () => {await api("/api/tasks/cancel", {id:task.id}); setNotice("Stop requested."); await refresh();})}>Stop task</button>}
-        {task.session && <button disabled={busy || !!active.length} onClick={() => void act(async () => {await api("/api/conversation/select", {session:task.session}); location.hash = "chat";})}>Open conversation</button>}
-      </div>
-    </div>
-  </details>;
+  const taskRow = (task: Task) => work && <TaskReceipt key={task.id} {...{task, work, busy, act, refresh}} />;
   return <div className="workspace agent-space">
     <header className="space-heading"><div><h2>Agent space</h2><p>{work ? <>{work.state.robot_name} · {work.state.status} · {active.length} active task{active.length === 1 ? "" : "s"}</> : "Loading workspace…"}</p></div><button aria-label="Refresh Agent space" title="Refresh" disabled={busy} onClick={() => void act(refresh)}>↻</button></header>
-    <nav className="space-tabs" aria-label="Agent space views">{([['files','Files', files.length], ['tasks','Tasks', work?.tasks.length || 0], ['goals','Goals',work?.goals.length || 0]] as const).map(([id,label,count]) => <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>{label}<small>{count}</small></button>)}</nav>
+    <WorkTabs current={tab==='files'?'workspace':tab} onSelect={id=>{if(id==='workspace'||id==='tasks'||id==='goals')setTab(id==='workspace'?'files':id);else location.hash=id;}}/>
     {error && <p className="workspace-feedback error" role="alert">{error}</p>}
     {notice && <p className="workspace-feedback" role="status">{notice}</p>}
     {tab === "files" && (open ? <>
@@ -137,6 +124,7 @@ export function Workspace({ tick, initialTab = "files" }: {tick: string; initial
             {goal.status !== 'completed' && <button disabled={busy} onClick={() => {setGoalId(goal.id); setRequest(""); setTab("tasks");}}>Work on goal</button>}
             <button disabled={busy} onClick={() => setGoalForm({...goal})}>Edit goal</button>
             {goal.status === 'active' && <button disabled={busy} onClick={() => updateGoal(goal,'paused')}>Pause goal</button>}
+            {['planned','paused'].includes(goal.status) && <button disabled={busy} onClick={() => updateGoal(goal,'active')}>Activate goal</button>}
             <button disabled={busy || working} onClick={() => updateGoal(goal,goal.status === 'completed' ? 'planned' : 'completed')}>{goal.status === 'completed' ? 'Reopen goal' : 'Mark complete'}</button>
           </div>
           <details className="goal-tasks"><summary>{linked.length} linked task{linked.length === 1 ? '' : 's'}{working ? ' · work in progress' : ''}</summary>{linked.map(taskRow)}{!linked.length && <p className="workspace-note">No steps assigned yet.</p>}</details>

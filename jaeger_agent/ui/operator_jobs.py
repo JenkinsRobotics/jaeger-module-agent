@@ -56,6 +56,9 @@ def perform(self, script):
 
 def stop(self):
     with self.lock:
+        # Stop must not cause idle cadence to immediately queue more work.
+        if not self.closed:
+            self.cadence.store.configure({"enabled": False})
         for cancel in self.requests.values():
             cancel.set()
         if self.runtime:
@@ -78,6 +81,7 @@ def _work(self):
             from .schedules import tick
             try:
                 tick(self)
+                self.cadence.step()
             except Exception as exc:
                 self.emit("schedule_error", str(exc))
             continue

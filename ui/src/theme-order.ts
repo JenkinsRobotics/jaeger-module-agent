@@ -20,3 +20,7 @@ import "./mac-controls.css";
 import "./conversation-window.css";
 import "./nexus-look.css";
 import "./settings/preferences.css";
+import "./work/work.css";
+
+import "./settings/about.css";
+import "./integrations/connections.css";

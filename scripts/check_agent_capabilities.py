@@ -93,6 +93,19 @@ def main():
             wait(lambda: not app.requests)
             dispatched = [t for t in app.store.tasks() if t.get('kind') == 'scheduled']
             record('schedule_executed_primary_queue', any(t['status'] == 'completed' and 'SCHEDULE-VERIFIED' in t.get('result', '') for t in dispatched), tasks=dispatched)
+            card = app.work_board.save({'title': 'Write a board deliverable', 'description': 'Use write_file to create workspace/board-check.txt containing exactly BOARD-VERIFIED. Then read_file to verify it.'})
+            rid = app.work_board.run(card['id'])['request_id']
+            wait(lambda: rid not in app.requests)
+            saved = next(c for c in app.work_board.snapshot() if c['id'] == card['id'])
+            output = app.layout.workspace_dir / 'board-check.txt'
+            record('board_primary_execution_and_review', saved['review_required'] and saved['column'] == 'blocked' and output.exists() and 'BOARD-VERIFIED' in output.read_text(), task=app.store.task_by_id(rid), card=saved)
+            goal = app.save_goal({'title': 'Verify a bounded goal step', 'description': 'Read workspace/board-check.txt and report the exact code from it. Do not change the file.', 'status': 'active'})
+            app.cadence.enroll(goal['id'], True)
+            app.cadence.store.configure({'enabled': True, 'steps_per_goal': 1})
+            wait(lambda: bool(app.cadence.store.actions()) and not app.requests)
+            cadence = app.cadence.snapshot()
+            record('idle_goal_cadence_and_review_limit', len(cadence['actions']) == 1 and cadence['actions'][0]['status'] == 'completed' and 'BOARD-VERIFIED' in cadence['actions'][0]['result'] and not cadence['goals'][goal['id']]['enabled'], cadence=cadence)
+            app.cadence.store.configure({'enabled': False})
             fetched = web_fetch('https://docs.python.org/3/library/asyncio-task.html', max_chars=1000)
             record('public_document_fetch', fetched.get('ok') and bool(fetched.get('text')), error=fetched.get('error'))
         finally:

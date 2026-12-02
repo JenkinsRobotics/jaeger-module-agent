@@ -4,33 +4,19 @@ Uses the same SDK transport as JaegerAI, adapted to JaegerAgent ToolDef.
 A session's async contexts are opened and closed in the same task. Merely
 discovering a server never authorizes its tools or launches another agent.
 """
+
 from __future__ import annotations
 
 import asyncio
 import json
 import os
 from typing import Any
-from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 from jaeger_os.core.tools.tool_schema import ToolDef
 
 
-class Integration(BaseModel):
-    name: str = Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]{0,47}$")
-    url: str
-    token_env: str = Field(default="", pattern=r"^$|^[A-Za-z_][A-Za-z0-9_]*$")
-    enabled: bool = False
-    allowed_tools: list[str] = Field(default_factory=list)
-    timeout_s: float = Field(default=20, ge=1, le=120)
-
-    @field_validator("url")
-    @classmethod
-    def valid_url(cls, value):
-        parsed = urlsplit(value)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
-            raise ValueError("Use an HTTP(S) MCP endpoint without embedded credentials")
-        return value
+from .connection_config import Integration as Integration
 
 
 class Integrations:
@@ -39,30 +25,13 @@ class Integrations:
         self.health: dict[str, dict] = {}
 
     async def _request(self, cfg, tool=None, arguments=None):
-        from mcp import ClientSession
-        from mcp.client.streamable_http import streamablehttp_client
-        headers = {}
-        if cfg.token_env:
-            token = os.environ.get(cfg.token_env)
-            if not token:
-                raise ValueError(f"Credential environment variable {cfg.token_env} is not set")
-            headers["Authorization"] = f"Bearer {token}"
-        async with asyncio.timeout(cfg.timeout_s):
-            async with streamablehttp_client(cfg.url, headers=headers) as (read, write, _):
-                async with ClientSession(read, write) as session:
-                    await session.initialize()
-                    if tool is None:
-                        tools, cursor = [], None
-                        for _ in range(10):
-                            page = await session.list_tools(cursor=cursor)
-                            tools += [{"name": t.name, "description": t.description or "", "schema": t.inputSchema} for t in page.tools]
-                            cursor = page.nextCursor
-                            if not cursor:
-                                return {"ok": True, "tools": tools}
-                        raise ValueError("MCP catalog exceeded 10 pages")
-                    result = await session.call_tool(tool, arguments or {})
-                    parts = [getattr(c, "text", "[non-text content]") for c in result.content]
-                    return {"ok": not result.isError, "output": "\n".join(parts)[:48000]}
+        if cfg.transport in {"discord", "slack"}:
+            from .messaging_transport import request
+
+            return await asyncio.to_thread(request, cfg, tool, arguments)
+        from .mcp_transport import request
+
+        return await request(cfg, tool, arguments)
 
     def request(self, name, tool=None, arguments=None):
         cfg = self.configs.get(name)
@@ -72,10 +41,12 @@ class Integrations:
             return {"ok": False, "error": "Tool has no operator grant", "retryable": False}
         try:
             result = asyncio.run(self._request(cfg, tool, arguments))
-            self.health[name] = {"connected": True, "error": None}
+            self.health[name] = {"connected": bool(result.get("ok")), "error": result.get("error")}
             secret = os.environ.get(cfg.token_env, "") if cfg.token_env else ""
             if secret:
-                result = json.loads(json.dumps(result).replace(json.dumps(secret)[1:-1], "[redacted]"))
+                result = json.loads(
+                    json.dumps(result).replace(json.dumps(secret)[1:-1], "[redacted]")
+                )
             return result
         except ImportError:
             error = "MCP support is not installed; install jaeger-agent[mcp]"
@@ -88,12 +59,17 @@ class Integrations:
         return {"ok": False, "error": error}
 
     def tools(self):
+        class ListArgs(BaseModel):
+            pass
+
         class CatalogArgs(BaseModel):
             server: str
+
         class CallArgs(BaseModel):
             server: str
             tool: str
             arguments: dict[str, Any] = Field(default_factory=dict)
+
         def catalog(server):
             cfg = self.configs.get(server)
             if not cfg or not cfg.enabled:
@@ -101,10 +77,64 @@ class Integrations:
             result = self.request(server)
             if result.get("ok"):
                 result["tools"] = [t for t in result["tools"] if t["name"] in cfg.allowed_tools]
+                if cfg.transport in {"discord", "slack"}:
+                    result["allowed_channels"] = list(cfg.allowed_channels)
             return result
-        return [
-            ToolDef("integration_tools", "List granted MCP tool schemas for a configured server.", CatalogArgs,
-                    catalog, side_effect="read"),
-            ToolDef("integration_call", "Call an operator-granted MCP tool using its discovered schema.", CallArgs,
-                    lambda server, tool, arguments: self.request(server, tool, arguments), side_effect="external"),
-        ] if any(c.enabled for c in self.configs.values()) else []
+
+        def call(server, tool, arguments):
+            cfg = self.configs.get(server)
+            if not cfg or not cfg.enabled or tool not in cfg.allowed_tools:
+                return {"ok": False, "error": "Tool has no operator grant", "retryable": False}
+            from jaeger_os.core.safety.permissions import (
+                current_policy,
+                PermissionRequest,
+                PermissionTier,
+            )
+
+            summary = json.dumps(arguments, ensure_ascii=False)
+            if len(summary) > 16000:
+                raise ValueError("Integration arguments exceed the review limit")
+            secret = os.environ.get(cfg.token_env, "") if cfg.token_env else ""
+            if secret:
+                summary = summary.replace(secret, "[redacted]")
+            current_policy().check(
+                PermissionRequest(PermissionTier.EXTERNAL_EFFECT, server, tool, summary)
+            )
+            return self.request(server, tool, arguments)
+
+        return (
+            [
+                ToolDef(
+                    "list_integrations",
+                    "List configured integration names, transports and operator-granted tools; never returns credentials.",
+                    ListArgs,
+                    lambda: [
+                        {
+                            "name": c.name,
+                            "transport": c.transport,
+                            "enabled": c.enabled,
+                            "allowed_tools": c.allowed_tools,
+                        }
+                        for c in self.configs.values()
+                    ],
+                    side_effect="read",
+                ),
+                ToolDef(
+                    "integration_tools",
+                    "List granted tool schemas for a configured connection.",
+                    CatalogArgs,
+                    catalog,
+                    side_effect="read",
+                ),
+                ToolDef(
+                    "integration_call",
+                    "Call an operator-granted integration tool using its discovered schema.",
+                    CallArgs,
+                    call,
+                    side_effect="external",
+                    permission_tier="EXTERNAL_EFFECT",
+                ),
+            ]
+            if any(c.enabled for c in self.configs.values())
+            else []
+        )

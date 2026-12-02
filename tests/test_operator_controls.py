@@ -136,6 +136,9 @@ def test_export_omits_secret_values_and_credentials_can_be_removed(operator):
 @pytest.mark.parametrize(
     "path",
     [
+        "/api/integrations/save",
+        "/api/integrations/test",
+        "/api/permissions/answer",
         "/api/settings/patch",
         "/api/settings/credentials/delete",
         "/api/schedules/save",

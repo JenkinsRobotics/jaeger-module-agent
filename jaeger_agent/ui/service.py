@@ -45,12 +45,18 @@ class Operator:
         if self.session not in {c["id"] for c in self.store.conversations()}:
             self.session = self.store.active_conversation(self.store.conversations()[0]["id"])
         self.lock = threading.RLock()
+        from .work_board import WorkBoard
+        from .work_cadence import GoalCadence
+        self.work_board = WorkBoard(self)
+        self.cadence = GoalCadence(self)
         self.events = deque(maxlen=1000)
         self.event_id = 0
         self.listeners = set()
         self.jobs = queue.Queue(maxsize=16)
         self.requests: dict[str, threading.Event] = {}
         self.closed = False
+        from .approvals import Approvals
+        self.approvals = Approvals(self)
         self.worker = None
         if background:
             self.worker = threading.Thread(target=self._work, name="jaeger-primary", daemon=True)

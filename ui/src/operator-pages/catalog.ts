@@ -5,7 +5,7 @@ export const TITLES: Record<string, string> = {
   "settings-home": "Settings", goals: "Goals", scheduled: "Scheduled tasks", scenes: "Scenes & interactions", sequences: "Motion sequences", bitmaps: "Bitmap editor",
   ...Object.fromEntries(PAGES.map(p => [p.id, p.label])),
   chat: "Conversation",
-  tasks: "Tasks & helpers",
+  tasks: "Tasks", board: "Work board", subagents: "Sub-agents", cadence: "Autonomy", proposals: "Proposals",
   device: "This robot",
   models: "Models",
   memory: "Memory",
