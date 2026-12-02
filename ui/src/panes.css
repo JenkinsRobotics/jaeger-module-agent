@@ -63,3 +63,9 @@
 .operator-page .chat-tab[data-current] > [role=tab] { font-weight: 500; }
 .operator-page .chat-tab > [role=tab]:not(:last-child) { padding-right: 6px; }
 .operator-page .chat-tab-new { margin-left: 4px; }
+/* The tabs' tops are rounded and stand a little below the strip's top; only the open one has an outline. */
+.chat-tabs { align-items: flex-end; padding: 6px 8px 0; }
+.chat-tab { height: 30px; border: 1px solid transparent; border-bottom-color: transparent; border-radius: 8px 8px 0 0; }
+.chat-tab[data-current] { border-color: var(--aether-color-border-subtle); border-bottom-color: var(--nx-surface, #131416); }
+.operator-page .chat-tab > [role=tab] { height: 28px; }
+.operator-page .chat-tab-new { align-self: center; margin-bottom: 3px; }
