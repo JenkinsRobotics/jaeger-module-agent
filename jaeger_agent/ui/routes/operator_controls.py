@@ -31,6 +31,8 @@ def answer(screen, method, path, body):
             return 200, prepare(body, app.settings.avatar.library_dir)
         if path == "/api/updates/check":
             return 200, updates.info(check=True)
+        if path == "/api/updates/install":
+            return 200, updates.install(body.get("tag"))
         if path == "/api/diagnostics":
             from ...core.selfcheck import run
             return 200, run().to_dict()

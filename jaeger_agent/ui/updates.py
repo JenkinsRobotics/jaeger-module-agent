@@ -1,8 +1,10 @@
-"""Read-only update discovery for source installs. Never reset or overwrite a checkout."""
+"""Update discovery, and installing a release into a packaged install. Never reset or overwrite a checkout."""
 import importlib.metadata
+import importlib.util
 from pathlib import Path
 import subprocess
 import re
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY = "https://github.com/JenkinsRobotics/jaeger-module-agent"
@@ -16,6 +18,30 @@ def git(*args):
     return result.stdout.strip()
 
 
+def checkout():
+    """A source checkout is updated through Git by its owner; only a packaged install is updated here."""
+    return (ROOT / ".git").exists()
+
+
+def install(tag):
+    """Install the newest published release into this Python environment. The app must be restarted after."""
+    if checkout():
+        raise ValueError("This is a source checkout; update it through Git")
+    found = info(check=True)
+    if not found.get("update_available"):
+        raise ValueError(found.get("release_error") or "No newer release is published")
+    if tag != found["latest_release"]:  # only the release just looked up, never a ref the page names
+        raise ValueError("Check for updates again; the newest release changed")
+    # ponytail: asks again for the extras whose packages are here; a brand-new extra is added by hand.
+    extras = [name for name, module in (("desktop", "webview"), ("mcp", "mcp")) if importlib.util.find_spec(module)]
+    wanted = f"jaeger-agent[{','.join(extras)}] @ git+{REPOSITORY}.git@{tag}"
+    done = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", wanted],
+                          capture_output=True, text=True, timeout=1800, check=False)
+    if done.returncode:
+        raise ValueError("The release did not install; the current version is unchanged. " + done.stderr.strip()[-400:])
+    return {"ok": True, "installed": tag, "message": f"{tag} is installed. Quit and reopen the app to use it."}
+
+
 def info(check=False):
     try:
         version = importlib.metadata.version("jaeger-agent")
@@ -23,7 +49,8 @@ def info(check=False):
         version = "source"
     from .. import __version__
     result = {"version": __version__, "package_version": version, "repository": REPOSITORY, "releases": REPOSITORY + "/releases",
-              "installation": "manual", "migration_available": True}
+              "installation": "manual" if checkout() else "package", "can_install": not checkout(),
+              "migration_available": True}
     if check:
         try:
             refs = git("ls-remote", "--tags", "--refs", REPOSITORY + ".git")
@@ -39,6 +66,9 @@ def info(check=False):
                               update_available=bool(current and number > tuple(map(int, current.groups()))))
         except (OSError, ValueError, subprocess.TimeoutExpired):
             result["release_error"] = "Release lookup unavailable; retry when connected."
+    if not checkout():
+        result["message"] = "Installed as a package. A newer release can be installed here."
+        return result
     try:
         branch, commit = git("branch", "--show-current"), git("rev-parse", "HEAD")
         result.update(branch=branch or "detached", commit=commit, dirty=bool(git("status", "--porcelain")))

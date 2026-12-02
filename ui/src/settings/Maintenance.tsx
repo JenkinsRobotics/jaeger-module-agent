@@ -15,6 +15,7 @@ type Build = {
   release_url?: string;
   update_available?: boolean;
   release_error?: string;
+  can_install?: boolean;
 };
 type Report = {
   ok: boolean;
@@ -24,7 +25,19 @@ export function Maintenance({ page }: { page: "updates" | "diagnostics" }) {
   const [build, setBuild] = useState<Build>(),
     [report, setReport] = useState<Report>(),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [installed, setInstalled] = useState("");
+  async function install(tag: string) {
+    setBusy(true);
+    setError("");
+    try {
+      setInstalled((await api<{ message: string }>("/api/updates/install", { tag })).message);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   useEffect(() => {
     if (page === "updates")
       api<Build>("/api/updates").then(setBuild, (e) => setError(String(e)));
@@ -83,6 +96,14 @@ export function Maintenance({ page }: { page: "updates" | "diagnostics" }) {
               </a>
             </div>
           )}
+          {build.update_available && build.can_install && build.latest_release && !installed && (
+            <div className="settings-buttons">
+              <button disabled={busy} onClick={() => void install(build.latest_release!)}>
+                {busy ? "Installing…" : `Install ${build.latest_release}`}
+              </button>
+            </div>
+          )}
+          {installed && <p role="status">{installed}</p>}
           {build.release_error && <p role="status">{build.release_error}</p>}
           {build.dirty && <p>This checkout contains local edits.</p>}
           {build.message && <p role="status">{build.message}</p>}
@@ -96,11 +117,19 @@ export function Maintenance({ page }: { page: "updates" | "diagnostics" }) {
               </a>
             )}
           </div>
-          <p>
-            Source builds are updated through Git on their current branch, then
-            the UI is rebuilt and the app restarted. The update check preserves
-            local work and does not switch to a release branch.
-          </p>
+          {build.can_install ? (
+            <p>
+              This is a packaged install. Installing a release replaces the
+              app's code only; settings, chats and memory are kept. Quit and
+              reopen the app afterwards.
+            </p>
+          ) : (
+            <p>
+              Source builds are updated through Git on their current branch,
+              then the UI is rebuilt and the app restarted. The update check
+              preserves local work and does not switch to a release branch.
+            </p>
+          )}
           <p>Jenkins Robotics · One primary robot agent</p>
         </section>
       )}
