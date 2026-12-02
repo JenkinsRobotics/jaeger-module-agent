@@ -1,5 +1,4 @@
-"""The text files a person edits in the app: motion scripts, scenes and bitmaps. (Avatar packs are made in Jaeger
-Avatar and copied here unchanged; they are not edited in this app.)
+"""The text files a person edits in the app: motion scripts, scenes and bitmaps. (Character editing uses the separate, validated pack_document service.)
 
     editable()            [{path, kind}]            what may be opened
     read(path)            its text

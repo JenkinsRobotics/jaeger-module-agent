@@ -104,7 +104,7 @@ class Screen:
                 width=avatar.width, height=avatar.height, fps=avatar.fps, gpu=avatar.gpu
             )
 
-    def apply_settings(self, changes):
+    def apply_settings(self, changes, *, force_avatar=False):
         check(changes)
         with self.lock:
             candidate = {
@@ -112,7 +112,7 @@ class Screen:
                 for table, values in self.settings.items()
             }
             wanted = candidate["player"]["avatar"]
-            switch = any(candidate[t] != self.settings[t] for t in ("player", "stream"))
+            switch = force_avatar or any(candidate[t] != self.settings[t] for t in ("player", "stream"))
             if switch and not wanted:
                 raise ValueError(
                     "Choose a pack/look to change the avatar or its stream while running"
@@ -128,6 +128,8 @@ class Screen:
                 if switch:
                     if self.operator:
                         previous = self.operator.settings.avatar
+                        if force_avatar:
+                            self.operator.avatar.close()
                         self.operator.configure_avatar(
                             {
                                 **previous.model_dump(),

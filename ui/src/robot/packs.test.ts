@@ -22,3 +22,10 @@ test('one rig adapter can expose 2D, 3D and LED representations',()=>{
  expect(kindOf(look('pill_bot','screen','pillbot'))).toBe('led');
  expect(kindOf(look('pill_bot','obsidian','pillbot'))).toBe('2d');
 });
+
+
+test('persona-only packs remain discoverable without renderable looks', () => {
+  const shelf = shelve([pack('persona', '1.0.0')], []);
+  expect(shelf.map(p => p.pack)).toEqual(['persona']);
+  expect(shelf[0].looks).toEqual([]);
+});

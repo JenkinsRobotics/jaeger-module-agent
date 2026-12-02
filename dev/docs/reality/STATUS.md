@@ -1,3 +1,24 @@
+# Avatar character workspace — December 1, 2026
+
+The Avatar library now exposes **Open character** from cards and list rows, with
+Overview, Character, Traits, Looks & controls, Assets and Pack settings panels.
+It edits canonical avatar/v1 identity, narrative, voice preferences, grouped traits
+and advanced appearance data, using the animation module's existing reader and
+players. Activation is explicit and persisted; reloading the same avatar reloads
+its saved definition. Persona-only packs remain listed, and disabled avatars are
+not incorrectly marked active.
+
+Persona application is a separate action through existing chat configuration;
+visual activation does not change Operator's conversation or permissions. Saves
+validate isolated drafts, retain source snapshots and assets, keep a manifest
+backup and reject stale revisions. Drafts survive section navigation. Editing,
+preview controls, transport, persistence and layout are separate modules.
+Verified: 80 focused screen/pack checks (including 12 authoring regressions),
+62 UI unit tests, four real-server browser scenarios, production build/typecheck,
+Ruff and diff checks. All 58 canonical packs pass the character-field check.
+Desktop and narrow layouts were inspected. No live voice-quality claim is made.
+See [character workspace](../../../docs/avatar_character_workspace.md).
+
 # Floating Input simplification — December 1, 2026
 
 Removed the Commands, Open chat and Shortcuts row from Floating Input, along

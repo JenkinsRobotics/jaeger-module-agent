@@ -26,7 +26,7 @@ export const kindOf = (l: Look): Exclude<Kind, 'all'> => {
 /** One row per pack, including packs that could not be read (their only look carries the reason). */
 export function shelve(rows: Pack[], looks: Look[]): Shelf[] {
   const known = new Map(rows.map(p => [p.pack, p]));
-  return [...new Set(looks.map(l => l.pack))].map(name => ({
+  return [...new Set([...looks.map(l => l.pack), ...rows.map(p => p.pack)])].map(name => ({
     ...(known.get(name) ?? { pack: name, name: name.replaceAll('_', ' '), version: '', description: '', author: '', license: '', card: false }),
     looks: looks.filter(l => l.pack === name),
   }));
