@@ -16,6 +16,12 @@ Verification: 1,030 Python tests, 64 UI unit tests and 19 browser tests passed;
 the final shared-work reconciliation check passed in the 48-test work suite.
 The production UI build, changed-file Ruff and `git diff --check` also passed.
 
+A follow-up adds a compact current-work strip to Agent space and OEE, separating
+Working, Standing by, queued work, human waits and Offline. It shows the active
+task and queue/helper counts and replaces stale status with Connection lost on
+refresh failure. Checks passed: 55 focused backend tests, 66 UI tests and 15
+browser tests including desktop and phone widths.
+
 # Release 1.5.1 — December 2, 2026
 
 Adds to 1.5.0: a robot app can run the full desktop from its own folder

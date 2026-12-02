@@ -50,6 +50,13 @@ changes; it does not promise neural-weight training or automatic publication.
 
 ## Agent OEE
 
+The work board and OEE page put a compact live status strip above the history:
+Working with the current task, Standing by, Work queued, Waiting for approval,
+Waiting for a cue, Sub-agents working, Starting, or Offline. Queue and active
+helper counts stay visible. A failed refresh shows Connection lost rather than
+continuing to present the last working state as current. It refreshes every
+2.5–3 seconds while the page is open.
+
 Agent space → **Agent OEE** offers 1-hour, 24-hour and 7-day windows, work-category
 breakdowns, idle/unavailable reasons, and the enabled automatic work sources.
 This is an agent adaptation, using productive utilization in place of the

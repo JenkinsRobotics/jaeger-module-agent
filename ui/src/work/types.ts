@@ -1,4 +1,5 @@
 import type { State } from "../types";
+import type { CurrentStatus } from "./CurrentWork";
 export type Task = {
   id: string;
   task: string;
@@ -18,6 +19,7 @@ export type Goal = {
   status: string;
 };
 export type Work = {
+  current?: CurrentStatus;
   state: State;
   tasks: Task[];
   goals: Goal[];

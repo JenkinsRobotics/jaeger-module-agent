@@ -12,6 +12,7 @@ import time
 
 from .work_index import category
 from .work_cadence import idle_reason
+from .work_status import current_work
 
 
 class WorkMetrics:
@@ -192,6 +193,7 @@ class WorkMetrics:
                 }
             )
         return {
+            "current": current_work(self.app),
             "hours": hours,
             "observed_s": round(observed, 1),
             "available_s": round(available, 1),

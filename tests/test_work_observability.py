@@ -248,3 +248,30 @@ def test_approval_wait_is_available_but_not_productive(app, monkeypatch):
     metrics = app.work_metrics.snapshot(now=110)
     assert metrics["available_s"] == 10 and metrics["productive_s"] == 0
     assert metrics["waiting"] == [{"reason": "Waiting for tool approval", "seconds": 10}]
+
+
+def test_current_status_distinguishes_standby_queued_execution_and_human_wait(app, monkeypatch):
+    from jaeger_agent.ui.work_status import current_work
+
+    assert current_work(app)["label"] == "Offline"
+    ready(app)
+    assert current_work(app)["label"] == "Standing by"
+    app.store.task("now", "operator", "Review the skill library", "queued")
+    app.status = "working"  # A queued request is not yet executing.
+    app.current_request = "now"
+    assert current_work(app)["label"] == "Work queued"
+    app.store.task("now", "operator", "", "running")
+    state = current_work(app)
+    assert state["label"] == "Working" and state["detail"] == "Review the skill library"
+    assert state["queued"] == 0
+    monkeypatch.setattr(app.approvals, "listing", lambda: [{"id": "approval"}])
+    assert current_work(app)["label"] == "Waiting for approval"
+    monkeypatch.setattr(app.approvals, "listing", lambda: [])
+    app.store.task("now", "operator", "", "completed")
+    app.status = "ready"
+    app.store.task("helper-now", "helper-session", "Check the sources", "running", kind="helper")
+    assert current_work(app)["label"] == "Sub-agents working"
+    assert current_work(app)["helpers"] == 1
+    app.engine = SimpleNamespace(scene_status={"waiting": True})
+    assert current_work(app)["label"] == "Waiting for a cue"
+    app.engine = None

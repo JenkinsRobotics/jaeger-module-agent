@@ -172,6 +172,9 @@ for (const width of [1440, 700, 390])
     page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewportSize({ width, height: 980 });
     await page.goto("/#efficiency");
+    await expect(page.getByLabel("Agent current status")).toContainText(
+      "Offline",
+    );
     await expect(
       page.getByRole("heading", { name: "Agent OEE", exact: true, level: 2 }),
     ).toBeVisible();
@@ -188,6 +191,9 @@ for (const width of [1440, 700, 390])
       fullPage: true,
     });
     await page.goto("/#board");
+    await expect(page.getByLabel("Agent current status")).toContainText(
+      "Offline",
+    );
     await expect(page.getByLabel("Work type", { exact: true })).toBeVisible();
     await expect
       .poll(() =>

@@ -4,8 +4,10 @@ import { WorkTabs } from "./WorkTabs";
 import type { BoardData } from "./types";
 import "./efficiency.css";
 import { categoryNames } from "./categories";
+import { CurrentWork, type CurrentStatus } from "./CurrentWork";
 
 type Metrics = {
+  current: CurrentStatus;
   hours: number;
   observed_s: number;
   available_s: number;
@@ -90,6 +92,7 @@ export function Efficiency() {
         </select>
       </header>
       <WorkTabs current="efficiency" />
+      <CurrentWork current={data?.current} disconnected={!!error} />
       {error && <p role="alert">{error}</p>}
       {!data ? (
         <p>Loading utilization…</p>

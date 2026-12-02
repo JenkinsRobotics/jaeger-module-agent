@@ -8,13 +8,14 @@ import uuid
 from .operator_state import BusyError
 
 def work_snapshot(self):
+    from .work_status import current_work
     with self.lock:
         recent = self.store.tasks()
         active = self.store.tasks(active=True)
         # Active helpers must remain visible even beyond the recent-history cap.
         tasks = sorted({t["id"]: t for t in [*recent, *active]}.values(), key=lambda t: t["created"], reverse=True)
         helper_tasks = [t for t in tasks if t["kind"] == "helper"]
-        return {"state": self.snapshot(), "tasks": tasks, "goals": self.store.goals(limit=-1),
+        return {"state": self.snapshot(), "current": current_work(self), "tasks": tasks, "goals": self.store.goals(limit=-1),
                 "helper_counts": {status: sum(t["status"] == status for t in helper_tasks)
                                   for status in ("queued", "running", "completed", "failed", "interrupted", "incomplete")},
                 "helpers_enabled": self.settings.agent.helpers_enabled,
