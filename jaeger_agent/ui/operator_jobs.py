@@ -25,6 +25,8 @@ def submit(self, text, *, kind="turn", session=None, goal_id="", task_session=No
     if not isinstance(text, str) or not text.strip() or len(text) > 16000:
         raise ValueError("Send 1–16000 characters")
     with self.lock:
+        if getattr(self, "maintenance", False):
+            raise BusyError("An application update or restart is in progress")
         if session is not None and session != self.session:
             raise BusyError("The conversation changed in another window. Review it before sending.")
         if self.status not in {"ready", "working"}:

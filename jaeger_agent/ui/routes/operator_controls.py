@@ -14,7 +14,7 @@ def answer(screen, method, path, body):
         if path == "/api/settings/export":
             return 200, preferences.export_data(app)
         if path == "/api/updates":
-            return 200, updates.info()
+            return 200, updates.manager(app).info()
         if path == "/api/schedules":
             return 200, {"enabled": app.settings.automation.enabled, "schedules": schedules.listing(),
                          "waiting_for": "Voice mode microphone" if app.microphone is not None else app.status}
@@ -30,9 +30,11 @@ def answer(screen, method, path, body):
             from ..legacy_upgrade import prepare
             return 200, prepare(body, app.settings.avatar.library_dir)
         if path == "/api/updates/check":
-            return 200, updates.info(check=True)
+            return 200, updates.manager(app).check()
         if path == "/api/updates/install":
-            return 200, updates.install(body.get("tag"))
+            return 202, updates.manager(app).install(body.get("tag"), body.get("extras"), reinstall=body.get("reinstall") is True)
+        if path == "/api/updates/preferences":
+            return 200, updates.manager(app).preferences(body.get("automatic"))
         if path == "/api/diagnostics":
             from ...core.selfcheck import run
             return 200, run().to_dict()

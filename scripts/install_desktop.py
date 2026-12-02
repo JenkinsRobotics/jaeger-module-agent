@@ -58,7 +58,7 @@ def main():
     }))
     site_paths = [p for p in sys.path if p.endswith("site-packages")]
     boot = contents / "Resources/boot.py"
-    boot.write_text("import sys, site\n" + f"[site.addsitedir(p) for p in {site_paths!r}]\n" + f"sys.path[:0] = {json.dumps([str(root), *site_paths])}\n" +
+    boot.write_text("import sys, site, os\nos.environ['JAEGER_MANAGED_INSTALL'] = 'application-bundle'\n" + f"[site.addsitedir(p) for p in {site_paths!r}]\n" + f"sys.path[:0] = {json.dumps([str(root), *site_paths])}\n" +
                     "from jaeger_agent.ui.desktop import main\n" +
                     f"raise SystemExit(main({['--state-dir', str(args.state_dir.expanduser().resolve()), '--port', str(args.port), '--runtime-python', str(runtime_python)]!r} + sys.argv[1:]))\n")
     from jaeger_agent import __version__

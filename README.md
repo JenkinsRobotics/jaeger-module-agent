@@ -11,7 +11,13 @@ It runs in a browser or its own desktop window with a Dock icon and menu bar.
 Applications such as Mochi and JP01 can still import the headless runtime without
 installing a desktop toolkit. JaegerAI is a reference application, not a dependency.
 
-**Release candidate:** 1.6.0 on `dev-1.6` (December 2, 2026), not yet tagged or published. Latest published release: 1.5.1. The release branch is `master`.
+**Release:** 1.6.1 (December 2, 2026). The release branch is `master`.
+
+Settings → Updates checks stable release tags, prepares a packaged update in a
+separate environment, and offers **Restart now**. The old version stays running
+until restart; failed preparation leaves it unchanged. Automatic discovery can
+be turned off and never installs anything. See [update paths and verification](docs/release_1_6_1.md),
+including the one-time bootstrap for 1.6.0 and ownership rules for project apps.
 [Project website](https://jenkinsrobotics.github.io/jaeger-module-agent/) · [Releases](https://github.com/JenkinsRobotics/jaeger-module-agent/releases)
 
 New in 1.5.1: a robot app such as Mochi or Jaeger Avatar runs this same desktop from its own folder

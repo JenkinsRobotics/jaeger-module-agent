@@ -1,3 +1,22 @@
+# Release 1.6.1 — December 2, 2026
+
+Built-in packaged updates: fixed-repository stable tag discovery, a persisted
+installation-extras profile, isolated environment preparation, dependency/import
+validation, explicit reinstall, progress/errors, and owned desktop/server restart
+with startup rollback. The running version stays visible until restart. Active
+and queued work blocks installation and restart. Automatic discovery is daily,
+optional, and never installs. Source, managed bundle and project-pin ownership is
+preserved. See [release notes and exact qualification](../../../docs/release_1_6_1.md).
+
+Verification: 1,096 Python tests, 71 UI tests, four browser navigation/migration
+workflows, production build, updater Ruff and whitespace checks passed. A real
+scratch packaged upgrade using the backported updater and local candidate tag
+passed Install → native desktop restart → 1.6.1 / Up to date; settings, chats and
+memory were identical. Published 1.6.0 itself lacks an Install button and needs
+the explicit bootstrap documented in the release notes. Lilith was not modified.
+
+Earlier entries below describe their historical development checkpoints.
+
 # Release candidate 1.6.0 — December 2, 2026
 
 Prepared on `dev-1.6`; package, module discovery and VERSION agree at 1.6.0.

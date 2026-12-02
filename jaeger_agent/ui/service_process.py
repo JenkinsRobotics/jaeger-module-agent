@@ -13,6 +13,8 @@ class ServiceProcess:
         self.stopped = threading.Event()
         self.thread = None
         self.restarts = []
+        self.on_restart = None
+        self.restarting = False
 
     def start(self):
         self.child = subprocess.Popen(
@@ -57,7 +59,18 @@ class ServiceProcess:
     def watch(self):
         while not self.stopped.wait(2):
             try:
-                self.recover()
+                request = self.env.get("JAEGER_DESKTOP_RESTART_FILE")
+                if request and self.on_restart and not self.restarting:
+                    from pathlib import Path
+                    from ..updates.profile import read
+                    import os
+                    data = read(request)
+                    if data.get("desktop_pid") == os.getpid() and self.child and data.get("service_pid") == self.child.pid:
+                        self.restarting = True
+                        Path(request).unlink(missing_ok=True)
+                        self.on_restart()
+                if not self.restarting:
+                    self.recover()
             except Exception:
                 self.logger.exception("Could not recover operator service")
 

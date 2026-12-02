@@ -349,6 +349,9 @@ def main(argv=None):
     if args.hearing:
         operator.settings.voice.hearing = args.hearing
     server = create_server(operator, args.port)
+    args.port = server.server_address[1]
+    from .updates import configure_host
+    configure_host(operator, server.screen, args, argv)
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     print(f"Jaeger Agent: {url}", flush=True)
     if args.start:

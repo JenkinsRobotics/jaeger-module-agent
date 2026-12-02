@@ -82,6 +82,8 @@ def main(argv=None):
         env = os.environ.copy()
         env.pop("PYTHONHOME", None)
         env.pop("__PYVENV_LAUNCHER__", None)
+        env["JAEGER_DESKTOP_PID"] = str(os.getpid())
+        env["JAEGER_DESKTOP_RESTART_FILE"] = str(root / ".updates/desktop-request.json")
         from .service_process import ServiceProcess
         service = ServiceProcess([args.runtime_python, "-m", "jaeger_agent.ui", "--no-open", "--start",
                                   "--port", str(args.port), "--state-dir", str(root),
@@ -174,6 +176,21 @@ def main(argv=None):
                     AppKit.NSEventTypeApplicationDefined, (0, 0), 0, 0, 0, None, 0, 0, 0)
                 AppKit.NSApp.postEvent_atStart_(event, True)
             AppHelper.callAfter(finish)
+
+    def relaunch_desktop():
+        from ..updates.restart import launch
+        from .update_lifecycle import desktop_command
+        command = desktop_command(args, root, title)
+        launch(root, command, [os.getpid(), service.child.pid],
+               health_url=client.url + "/api/updates", state_dir=root)
+        if sys.platform == "darwin":
+            from PyObjCTools import AppHelper
+            AppHelper.callAfter(quit_app)
+        else:
+            quit_app()
+
+    if service:
+        service.on_restart = relaunch_desktop
 
     restored = []
     def ready():

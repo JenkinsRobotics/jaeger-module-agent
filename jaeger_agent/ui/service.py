@@ -150,6 +150,8 @@ class Operator:
 
 
     def _idle(self):
+        if getattr(self, "maintenance", False):
+            raise BusyError("An application update or restart is in progress")
         if self.dictation.busy:
             raise BusyError("Finish dictation before changing configuration or conversations")
         if self.requests or self.status in {"starting", "working", "switching"}:

@@ -1,63 +1,104 @@
+"""Stable release discovery and installation ownership are independent of dev branches."""
+
+from types import SimpleNamespace
+from pathlib import Path
 import pytest
-from jaeger_agent.ui import updates
+from jaeger_agent.updates import Product, catalog, profile
 
 
-def test_release_lookup_is_independent_of_unpublished_dev_branch(monkeypatch):
-    import jaeger_agent
-    monkeypatch.setattr(jaeger_agent, "__version__", "1.5.1")
+@pytest.fixture
+def product(tmp_path):
+    return Product(
+        "Jaeger Agent",
+        "jaeger-agent",
+        "jaeger_agent",
+        "1.6.0",
+        "https://github.com/JenkinsRobotics/jaeger-module-agent",
+        tmp_path,
+    )
+
+
+def test_only_stable_tags_not_branch_heads(monkeypatch, product):
     calls = []
-    def git(*args):
-        calls.append(args)
-        if "--tags" in args:
-            return "a refs/tags/v1.5.1\nb refs/tags/v1.6.0\nc refs/tags/v2.0.0-rc1\nd refs/tags/bad"
-        if args == ("branch", "--show-current"):
-            return "dev-1.6"
-        if args == ("rev-parse", "HEAD"):
-            return "abc"
-        return ""
-    monkeypatch.setattr(updates, "git", git)
-    result = updates.info(check=True)
-    assert result["latest_release"] == "v1.6.0" and result["update_available"]
-    assert result["branch"] == "dev-1.6" and "no published upstream" in result["message"]
-    assert all(args[0] in {"ls-remote", "branch", "rev-parse", "status"} for args in calls)
+
+    def run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(
+            returncode=0,
+            stdout="aaa refs/tags/v1.5.1\nbbb refs/tags/v1.6.1\nccc refs/tags/v2.0.0-rc1\nddd refs/tags/bad",
+        )
+
+    monkeypatch.setattr(catalog.subprocess, "run", run)
+    found = catalog.latest(product)
+    assert found["latest_release"] == "v1.6.1"
+    assert found["release_commit"] == "bbb" and found["update_available"]
+    assert calls == [["git", "ls-remote", "--tags", "--refs", product.repository + ".git"]]
 
 
-@pytest.mark.parametrize("error", [ValueError("unreachable"), FileNotFoundError("git is not installed")])
-def test_offline_update_check_keeps_installed_version_visible(monkeypatch, error):
-    def fail(*args):
-        raise error
-    monkeypatch.setattr(updates, "git", fail)
-    result = updates.info(check=True)
-    assert result["version"] and "unavailable" in result["release_error"]
-    assert result["migration_available"] and result["installation"] == "manual"
+def dist(extras=(), requires=(), direct="{}", name="jaeger-agent"):
+    class Metadata(dict):
+        def get_all(self, key):
+            return list(extras) if key == "Provides-Extra" else []
+
+    return SimpleNamespace(
+        metadata=Metadata(Name=name), requires=list(requires), read_text=lambda _: direct
+    )
 
 
-def packaged(monkeypatch, version="1.5.1"):
-    import jaeger_agent
-    monkeypatch.setattr(jaeger_agent, "__version__", version)
-    monkeypatch.setattr(updates, "checkout", lambda: False)
-    monkeypatch.setattr(updates, "git", lambda *args: "a refs/tags/v1.5.1\nb refs/tags/v1.6.0")
-    ran = []
-    monkeypatch.setattr(updates.subprocess, "run", lambda command, **_: ran.append(command) or type("Done", (), {"returncode": 0, "stderr": ""})())
-    return ran
+def packaged(monkeypatch, product, prefix):
+    (prefix / "pyvenv.cfg").write_text("include-system-site-packages = false")
+    monkeypatch.setattr(profile.metadata, "distribution", lambda _: dist())
+    monkeypatch.setattr(profile.metadata, "distributions", lambda: [])
+    monkeypatch.delenv("JAEGER_MANAGED_INSTALL", raising=False)
 
 
-def test_a_packaged_install_installs_only_the_newest_release(monkeypatch):
-    ran = packaged(monkeypatch)
-    found = updates.info(check=True)
-    assert found["can_install"] and found["installation"] == "package" and "unavailable" not in found["message"]
-    with pytest.raises(ValueError):
-        updates.install("v1.5.1")
-    assert not ran
-    assert updates.install("v1.6.0")["installed"] == "v1.6.0"
-    assert ran[0][1:4] == ["-m", "pip", "install"] and ran[0][-1].endswith("jaeger-module-agent.git@v1.6.0")
+def test_packaged_wording_and_pinned_projects(monkeypatch, product, tmp_path):
+    packaged(monkeypatch, product, tmp_path)
+    assert profile.policy(product, prefix=tmp_path)[0] == "package"
+    assert "unavailable" not in profile.policy(product, prefix=tmp_path)[1]
+    assert profile.policy(product, prefix=tmp_path, project=Path("/project"))[0] == "managed"
+    monkeypatch.setenv("JAEGER_MANAGED_INSTALL", "application-bundle")
+    assert profile.policy(product, prefix=tmp_path)[0] == "managed"
+    monkeypatch.delenv("JAEGER_MANAGED_INSTALL")
+    monkeypatch.setattr(
+        profile.metadata,
+        "distributions",
+        lambda: [dist(requires=["jaeger-agent==1.6.0"], name="Mochi")],
+    )
+    assert "Mochi" in profile.policy(product, prefix=tmp_path)[1]
+    (tmp_path / ".git").write_text("gitdir: /somewhere")
+    assert profile.policy(product, prefix=tmp_path)[0] == "source"
 
 
-def test_install_refuses_a_current_install_and_a_source_checkout(monkeypatch):
-    ran = packaged(monkeypatch, "1.6.0")
-    with pytest.raises(ValueError, match="No newer release"):
-        updates.install("v1.6.0")
-    monkeypatch.setattr(updates, "checkout", lambda: True)
-    with pytest.raises(ValueError, match="source checkout"):
-        updates.install("v1.6.0")
-    assert not ran
+def test_recorded_extras_survive_new_dependencies(monkeypatch, product, tmp_path):
+    monkeypatch.setattr(
+        profile.metadata,
+        "distribution",
+        lambda _: dist(["desktop", "mcp", "dev"], ['discord.py>=2; extra == "desktop"']),
+    )
+    profile.write(tmp_path / ".jaeger-update-profile.json", {"jaeger-agent": ["desktop", "mcp"]})
+    monkeypatch.setattr(
+        profile.metadata,
+        "version",
+        lambda _: (_ for _ in ()).throw(AssertionError("Must not infer recorded extras")),
+    )
+    assert profile.extras(product, tmp_path) == {
+        "extras": ["desktop", "mcp"],
+        "available_extras": ["desktop", "mcp"],
+        "extras_source": "recorded",
+    }
+
+
+def test_legacy_extras_are_explicit_review_not_import_probes(monkeypatch, product, tmp_path):
+    monkeypatch.setattr(
+        profile.metadata,
+        "distribution",
+        lambda _: dist(
+            ["desktop", "mcp"], ['pywebview>=5; extra == "desktop"', 'mcp>=1; extra == "mcp"']
+        ),
+    )
+    monkeypatch.setattr(
+        profile.metadata, "version", lambda name: "5.0" if name == "pywebview" else "0.1"
+    )
+    found = profile.extras(product, tmp_path)
+    assert found["extras"] == ["desktop"] and found["extras_source"] == "review"

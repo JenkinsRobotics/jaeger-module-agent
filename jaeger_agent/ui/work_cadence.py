@@ -9,6 +9,8 @@ from .work_store import WorkStore
 
 
 def idle_reason(app):
+    if getattr(app, "maintenance", False):
+        return "Application update or restart in progress"
     if app.closed or app.status != "ready" or not app.runtime:
         return "Start the agent and wait until it is ready"
     if app.requests or not app.jobs.empty():

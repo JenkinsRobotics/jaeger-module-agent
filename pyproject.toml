@@ -17,6 +17,7 @@ dynamic = ["version"]
 #
 # jinja2 rides along because local chat templates are Jinja.
 dependencies = [
+    "packaging>=23",
     "jaeger-os>=0.9.0",
     "llama-cpp-python>=0.3",
     "jinja2>=3.1",
