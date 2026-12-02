@@ -15,7 +15,7 @@ import sys
 import threading
 import urllib.request
 
-PAGES = frozenset({"chat", "tasks", "board", "subagents", "cadence", "proposals", "capabilities", "permissions", "embodiment", "device", "voice", "models", "integrations",
+PAGES = frozenset({"chat", "tasks", "board", "efficiency", "subagents", "cadence", "proposals", "capabilities", "permissions", "embodiment", "device", "voice", "models", "integrations",
                    "memory", "tools", "skills", "settings", "appearance", "workspace",
                    "instructions", "helpers", "menubar", "avatars", "demo", "editors", "outputs",
                    "assets", "perform", "system", "display-settings", "goals", "scheduled", "scenes", "sequences", "bitmaps",

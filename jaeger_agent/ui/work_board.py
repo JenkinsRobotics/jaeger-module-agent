@@ -85,6 +85,10 @@ class WorkBoard:
             ):
                 raise ValueError("Choose a valid due date")
             fields.update(priority=priority, goal_id=goal_id, due_at=due)
+            if 'auto_run' in values:
+                if type(values['auto_run']) is not bool:
+                    raise ValueError('Automatic work must be true or false')
+                fields['auto_run'] = values['auto_run']
             if "tags" in values:
                 tags = values["tags"]
                 if not isinstance(tags, list) or len(tags) > 20:
@@ -116,10 +120,12 @@ class WorkBoard:
                 raise ValueError("Use the proposal controls for Deep Think work")
             self.board.move(card_id, column)
             self.board.update(card_id, review_required=False)
+            if card.request_id and column in {'done', 'ready'} and self.app.store.task_by_id(card.request_id):
+                self.app.work_metrics.review(card.request_id, column == 'done')
         self.app.emit("work")
         return {"ok": True}
 
-    def run(self, card_id, session=None):
+    def run(self, card_id, session=None, *, automatic=False):
         with self.app.lock, self.board.lock:
             card = self.card(card_id)
             self.editable(card)
@@ -141,7 +147,8 @@ class WorkBoard:
             )
             if len(text) > 16000:
                 raise ValueError("Shorten this card's instructions or notes before assigning it")
-            result = self.app.submit(text, session=session, goal_id=card.goal_id)
+            result = self.app.submit(text, session=session, goal_id=card.goal_id,
+                                     work_id=card.id, work_source='board-auto' if automatic else 'board')
             self.board.update(
                 card_id,
                 request_id=result["request_id"],
@@ -204,6 +211,8 @@ class WorkBoard:
                         dict.fromkeys([*card.tags, *(["rejected"] if action == "reject" else [])])
                     ),
                 )
+                if card.request_id and self.app.store.task_by_id(card.request_id):
+                    self.app.work_metrics.review(card.request_id, action == 'complete')
             else:
                 raise ValueError("Unknown proposal action")
         self.app.emit("work")

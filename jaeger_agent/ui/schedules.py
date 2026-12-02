@@ -7,7 +7,7 @@ from ..memory import memory, sqlite_store
 
 def listing():
     rows = sqlite_store.connection().execute(
-        "SELECT * FROM schedules ORDER BY created_at DESC, id DESC LIMIT 500").fetchall()
+        "SELECT * FROM schedules ORDER BY created_at DESC, id DESC").fetchall()
     return [{**memory._schedule_row_to_dict(row), "status": row["status"]} for row in rows]
 
 
@@ -52,7 +52,7 @@ def tick(app):
         rows = memory.claim_due_schedules(now=claimed_at, limit=1)
         for row in rows:
             try:
-                result = app.submit(row["prompt"], kind="scheduled")
+                result = app.submit(row["prompt"], kind="scheduled", work_id=row['name'], work_source='schedule')
             except Exception:
                 # Restore this claim only; a concurrent edit/cancel must win.
                 with sqlite_store.writer() as db:
@@ -64,3 +64,4 @@ def tick(app):
                          row["prompt"], row["cron"]))
                 raise
             app.emit("scheduled", row["name"], result)
+            return result

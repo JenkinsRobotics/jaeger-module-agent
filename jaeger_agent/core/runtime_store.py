@@ -37,16 +37,21 @@ class RuntimeStore:
                 self.db.execute(f"ALTER TABLE conversations ADD COLUMN {column}")
         task_columns = {row[1] for row in self.db.execute("PRAGMA table_info(tasks)")}
         for column in ("kind TEXT NOT NULL DEFAULT ''", "session TEXT NOT NULL DEFAULT ''",
-                       "goal_id TEXT NOT NULL DEFAULT ''", "parent_task TEXT NOT NULL DEFAULT ''"):
+                       "goal_id TEXT NOT NULL DEFAULT ''", "parent_task TEXT NOT NULL DEFAULT ''",
+                       "work_id TEXT NOT NULL DEFAULT ''", "work_source TEXT NOT NULL DEFAULT ''",
+                       "started_at REAL", "finished_at REAL"):
             if column.split()[0] not in task_columns:
                 self.db.execute(f"ALTER TABLE tasks ADD COLUMN {column}")
         self.db.execute("UPDATE tasks SET kind=CASE WHEN parent='operator' THEN 'primary' ELSE 'helper' END WHERE kind=''")
+        if 'request_id' not in {r[1] for r in self.db.execute('PRAGMA table_info(turns)')}:
+            self.db.execute("ALTER TABLE turns ADD COLUMN request_id TEXT NOT NULL DEFAULT ''")
+        self.db.execute('CREATE INDEX IF NOT EXISTS task_updated ON tasks(updated)')
         self.db.commit()
 
     def recover_tasks(self):
         with self._lock, self.db:
-            self.db.execute("UPDATE tasks SET status='interrupted', result=?, updated=? WHERE status IN ('queued','running')",
-                            ('Runtime restarted; task was not replayed.', time.time()))
+            self.db.execute("UPDATE tasks SET status='interrupted', result=?, updated=?, finished_at=? WHERE status IN ('queued','running')",
+                            ('Runtime restarted; task was not replayed.', time.time(), time.time()))
 
     def load(self, session: str) -> list:
         with self._lock:
@@ -63,13 +68,22 @@ class RuntimeStore:
 
     def record(self, session: str, user: str, answer: str, outcome: str, error: str | None = None):
         with self._lock, self.db:
-            self.db.execute("INSERT INTO turns(session,user,answer,outcome,error,created) VALUES (?,?,?,?,?,?)",
-                            (session, user, answer, outcome, error, time.time()))
+            self.db.execute("INSERT INTO turns(session,user,answer,outcome,error,created,request_id) VALUES (?,?,?,?,?,?,?)",
+                            (session, user, answer, outcome, error, time.time(), (TASK_CONTEXT.get() or {}).get('id', '')))
 
     def history(self, session: str, limit: int = 100) -> list[dict]:
         with self._lock:
             rows = self.db.execute("SELECT * FROM turns WHERE session=? ORDER BY id DESC LIMIT ?", (session, max(1, min(limit, 500)))).fetchall()
             return [dict(r) for r in reversed(rows)]
+
+    def link_voice_turn(self, session, request_id):
+        """Voice events can originate outside the worker's task context."""
+        with self._lock, self.db:
+            task = self.task_by_id(request_id)
+            if task:
+                self.db.execute("""UPDATE turns SET request_id=? WHERE id=(
+                    SELECT MAX(id) FROM turns WHERE session=? AND request_id='' AND created>=?)""",
+                    (request_id, session, task['created']))
 
     def export_conversations(self, session: str | None = None):
         """Export all operator turns, without the UI's 500-row paging limit."""
@@ -127,7 +141,7 @@ class RuntimeStore:
             return row[0] if row else 'robot'
 
     def task(self, task_id: str, parent: str, task: str, status: str, result: str = "", *,
-             kind: str = "", session: str = "", goal_id: str = ""):
+             kind: str = "", session: str = "", goal_id: str = "", work_id: str = "", work_source: str = ""):
         now = time.time()
         context = TASK_CONTEXT.get() or {}
         kind = kind or ("primary" if parent == "operator" else "helper")
@@ -135,10 +149,15 @@ class RuntimeStore:
         goal_id = goal_id or context.get("goal_id", "")
         parent_task = context.get("id", "") if kind == "helper" else ""
         with self._lock, self.db:
-            self.db.execute("""INSERT INTO tasks(id,parent,task,status,result,created,updated,kind,session,goal_id,parent_task)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE
-                SET status=excluded.status,result=excluded.result,updated=excluded.updated""",
-                            (task_id, parent, task, status, result, now, now, kind, session, goal_id, parent_task))
+            started = now if status == 'running' else None
+            finished = now if status not in {'queued', 'running'} else None
+            self.db.execute("""INSERT INTO tasks(id,parent,task,status,result,created,updated,kind,session,goal_id,parent_task,work_id,work_source,started_at,finished_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE
+                SET status=excluded.status,result=excluded.result,updated=excluded.updated,
+                    started_at=COALESCE(tasks.started_at,excluded.started_at),
+                    finished_at=COALESCE(tasks.finished_at,excluded.finished_at)""",
+                            (task_id, parent, task, status, result, now, now, kind, session, goal_id, parent_task,
+                             work_id, work_source, started, finished))
 
     def task_by_id(self, task_id):
         with self._lock:
@@ -176,7 +195,7 @@ class RuntimeStore:
                 (goal_id, title.strip(), description, status, now, now))
         return self.goal(goal_id)
 
-    def tasks(self, parent: str | None = None, *, goal_id=None, active=False, kind=None) -> list[dict[str, Any]]:
+    def tasks(self, parent: str | None = None, *, goal_id=None, active=False, kind=None, limit=100, since=None) -> list[dict[str, Any]]:
         with self._lock:
             sql = "SELECT * FROM tasks"
             params, conditions = [], []
@@ -191,10 +210,16 @@ class RuntimeStore:
                 params.append(kind)
             if active:
                 conditions.append("status IN ('queued','running')")
+            if since is not None:
+                conditions.append("updated>=?")
+                params.append(since)
             if conditions:
                 sql += " WHERE " + " AND ".join(conditions)
             # Active work must never disappear behind the history display limit.
-            sql += " ORDER BY created DESC" + ("" if active else " LIMIT 100")
+            sql += " ORDER BY created DESC"
+            if not active:
+                sql += " LIMIT ?"
+                params.append(limit)
             return [dict(r) for r in self.db.execute(sql, params)]
 
     def activity(self, event=None, *, session=None, request=None):

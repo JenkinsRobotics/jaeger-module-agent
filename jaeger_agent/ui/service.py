@@ -57,7 +57,7 @@ class Operator:
         self.work_board = WorkBoard(self)
         self.cadence = GoalCadence(self)
         if restored:
-            self.cadence.store.configure({"enabled": False})
+            self.cadence.store.configure({"enabled": False, "dispatch_ready": False})
         from .deepthink import DeepThink
         self.deepthink = DeepThink(self)
         self.events = deque(maxlen=1000)
@@ -67,6 +67,12 @@ class Operator:
         self.requests: dict[str, threading.Event] = {}
         self.chat_steers: set[str] = set()
         self.closed = False
+        from .work_index import WorkIndex
+        from .work_metrics import WorkMetrics
+        from .work_dispatch import WorkDispatcher
+        self.work_index = WorkIndex(self)
+        self.work_metrics = WorkMetrics(self)
+        self.dispatcher = WorkDispatcher(self)
         from .approvals import Approvals
         self.approvals = Approvals(self)
         self.worker = None
@@ -77,6 +83,8 @@ class Operator:
 
     def emit(self, event, text="", data=None):
         with self.lock:
+            if event == 'approval':
+                self.work_metrics.sample()
             if event == 'state' and text in {'thinking', 'speaking', 'listening'}:
                 self.phase = text
             elif event == 'user':
@@ -170,8 +178,9 @@ class Operator:
         return operator_jobs.start(self)
 
 
-    def submit(self, text, *, kind='turn', session=None, goal_id=''):
-        return operator_jobs.submit(self, text, kind=kind, session=session, goal_id=goal_id)
+    def submit(self, text, *, kind='turn', session=None, goal_id='', work_id='', work_source=''):
+        return operator_jobs.submit(self, text, kind=kind, session=session, goal_id=goal_id,
+                                    work_id=work_id, work_source=work_source)
 
     def steer_chat(self, values):
         return operator_chat.steer(self, values)

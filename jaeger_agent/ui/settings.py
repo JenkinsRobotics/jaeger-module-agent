@@ -35,6 +35,7 @@ class AppSettings(BaseModel):
     text_size: Literal["small", "normal", "large"] = "normal"
     reduce_motion: bool = False
     send_with_enter: bool = True
+    show_chat_activity: bool = False
     notify_tasks: bool = False
     show_dock_icon: bool = True
     window_on_top: bool = False

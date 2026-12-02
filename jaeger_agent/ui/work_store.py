@@ -7,7 +7,7 @@ import sqlite3
 import threading
 
 
-DEFAULTS = {"enabled": False, "cooldown_s": 900, "max_actions_per_hour": 4, "steps_per_goal": 3}
+DEFAULTS = {"enabled": False, "cooldown_s": 900, "max_actions_per_hour": 4, "steps_per_goal": 3, "dispatch_ready": False}
 
 
 class WorkStore:
@@ -39,7 +39,7 @@ class WorkStore:
         if not isinstance(values, dict) or set(values) - DEFAULTS.keys():
             raise ValueError("Unknown cadence setting")
         for key, value in values.items():
-            if key == "enabled":
+            if key in {"enabled", "dispatch_ready"}:
                 if type(value) is not bool:
                     raise ValueError("Enabled must be true or false")
             else:

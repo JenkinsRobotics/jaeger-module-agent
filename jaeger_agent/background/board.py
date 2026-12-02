@@ -71,6 +71,7 @@ class Card:
     session: str = ""
     due_at: float | None = None
     review_required: bool = False
+    auto_run: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -203,7 +204,7 @@ class Board:
             "title", "description", "tags", "priority", "parent", "notes",
             "result", "attempts", "started_at", "finished_at",
             "created_by", "source",
-            "goal_id", "request_id", "session", "due_at", "review_required",
+            "goal_id", "request_id", "session", "due_at", "review_required", "auto_run",
         }
         clean = {k: v for k, v in fields.items() if k in allowed}
         return self._mutate(card_id, lambda c: [setattr(c, k, v) for k, v in clean.items()])

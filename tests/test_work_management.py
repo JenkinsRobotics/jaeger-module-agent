@@ -417,6 +417,17 @@ def test_primary_worker_executes_a_board_card_and_idle_goal(tmp_path, monkeypatc
         assert app.cadence.snapshot()["goals"][g["id"]]["steps"] == 1
         assert not app.cadence.snapshot()["goals"][g["id"]]["enabled"]
         assert app.store.history(app.session)[-1]["answer"] == "Here is the evidence to review."
+        automatic = app.work_board.save({"title": "Approved idle work", "auto_run": True})
+        app.work_board.move(automatic['id'], 'ready')
+        app.cadence.store.configure({'dispatch_ready': True})
+        wait(lambda: bool(app.work_board.card(automatic['id']).request_id) and not app.requests)
+        card = app.work_board.card(automatic['id'])
+        receipt = app.store.task_by_id(card.request_id)
+        assert receipt['status'] == 'completed' and receipt['work_source'] == 'board-auto'
+        assert receipt['started_at'] <= receipt['finished_at']
+        assert app.store.history(app.session)[-1]['request_id'] == card.request_id
+        # Display seconds are rounded; a deterministic provider can finish in milliseconds.
+        assert app.work_metrics.snapshot()['performance'] > 0
         app.stop()
         assert not app.cadence.store.config()["enabled"]
     finally:

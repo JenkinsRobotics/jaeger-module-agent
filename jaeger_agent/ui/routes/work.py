@@ -6,7 +6,11 @@ def answer(screen, method, path, body):
     if app is None or not path.startswith("/api/work/"):
         return None
     if method == "GET" and path == "/api/work/board":
-        return 200, {"cards": app.work_board.snapshot(), "cadence": app.cadence.snapshot(), "deepthink": app.deepthink.snapshot()}
+        return 200, {"cards": app.work_board.snapshot(), "items": app.work_index.snapshot(),
+                     "cadence": app.cadence.snapshot(), "deepthink": app.deepthink.snapshot(),
+                     "dispatch": app.dispatcher.snapshot(), "reviews": app.work_metrics.reviews()}
+    if path == '/api/work/metrics' and method in {'GET', 'POST'}:
+        return 200, app.work_metrics.snapshot((body or {}).get('hours', 24))
     if method != "POST":
         return None
     if path == "/api/work/cards/save":
@@ -29,6 +33,8 @@ def answer(screen, method, path, body):
         value = app.cadence.enroll(body.get("id"), body.get("enabled"))
     elif path == "/api/work/cadence/step":
         value = app.cadence.step(manual=True)
+    elif path == '/api/work/review':
+        value = app.work_metrics.review(body.get('request_id'), body.get('accepted'))
     else:
         return None
     return 200, value

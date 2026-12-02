@@ -49,14 +49,22 @@ def _card_brief(card: Any) -> dict[str, Any]:
 def board_view(column: str = "", tag: str = "") -> dict[str, Any]:
     """Read the kanban task board. Optionally filter by ``column``
     (backlog / ready / in_progress / blocked / done) or ``tag``.
-    Use this to see what work is queued, in progress, or blocked."""
+    Use this to see what work is queued, in progress, or blocked. In the desktop,
+    shared_work also includes goals, schedules, chat tasks and helper receipts."""
+    from jaeger_agent.core.host_services import service
+    overview = service('work_overview')
+    # Reconcile completed runs before reading cards so both views agree.
+    shared = overview() if overview else None
     board = board_for_layout(_require_layout())
     cards = board.list(column=column or None, tag=tag or None)
-    return {
+    result = {
         "ok": True,
         "summary": board.summary(),
         "cards": [_card_brief(c) for c in cards],
     }
+    if shared is not None:
+        result['shared_work'] = shared
+    return result
 
 
 def board_add(

@@ -20,7 +20,7 @@ def start(self):
     return {"ok": True, "status": "starting"}
 
 
-def submit(self, text, *, kind="turn", session=None, goal_id="", task_session=None):
+def submit(self, text, *, kind="turn", session=None, goal_id="", task_session=None, work_id="", work_source=""):
     if not isinstance(text, str) or not text.strip() or len(text) > 16000:
         raise ValueError("Send 1–16000 characters")
     with self.lock:
@@ -34,7 +34,7 @@ def submit(self, text, *, kind="turn", session=None, goal_id="", task_session=No
             self.store.goal(goal_id)
         rid, cancel = uuid.uuid4().hex, threading.Event()
         self.store.task(rid, "operator", text, "queued", session=task_session or self.session,
-                        goal_id=goal_id, kind="primary" if kind == "turn" else kind)
+                        goal_id=goal_id, kind="primary" if kind == "turn" else kind, work_id=work_id, work_source=work_source)
         self.requests[rid] = cancel
         try:
             self.jobs.put_nowait((kind, rid, text.strip(), cancel))
@@ -58,7 +58,11 @@ def stop(self):
     with self.lock:
         # Stop must not cause idle cadence to immediately queue more work.
         if not self.closed:
-            self.cadence.store.configure({"enabled": False})
+            self.cadence.store.configure({"enabled": False, "dispatch_ready": False})
+            if self.settings.automation.enabled:
+                from . import settings
+                self.settings.automation.enabled = False
+                settings.save(self.settings_path, self.settings)
         self.deepthink.pause()
         for cancel in self.requests.values():
             cancel.set()
@@ -75,15 +79,13 @@ def stop(self):
 
 
 def _work(self):
+    self.work_metrics.start()
     while True:
         try:
             job = self.jobs.get(timeout=1)
         except queue.Empty:
-            from .schedules import tick
             try:
-                tick(self)
-                self.cadence.step()
-                self.deepthink.tick()
+                self.dispatcher.tick()
             except Exception as exc:
                 self.emit("schedule_error", str(exc))
             continue
@@ -115,12 +117,14 @@ def _work(self):
             elif kind == "read":
                 self.status = "working"
                 self.store.task(rid, "operator", text, "running")
+                self.work_metrics.sample()
                 with turn_cancellation(cancel):
                     self.engine.read_aloud(text)
                 self.store.task(rid, "operator", text, "interrupted" if cancel.is_set() else "completed")
             else:
                 self.status = "working"
                 self.store.task(rid, "operator", text, "running")
+                self.work_metrics.sample()
                 self.emit("user", text, {"request_id": rid})
                 with turn_cancellation(cancel):
                     if self.engine:
@@ -168,10 +172,11 @@ def _work(self):
                     self.chat_steers.clear()
                 if kind in {"turn", "scheduled", "scene", "cue", "read", "switch", "delete", "deepthink"} and self.runtime:
                     self.status = "working" if self.requests else "ready"
+                self.current_request = ""
+                self.work_metrics.sample()
             task = self.store.task_by_id(rid) if rid else None
             self.emit("queue" if task and task['status'] == 'steered' else "conversation" if kind in {"switch", "delete"} else "done",
                       data={"request_id": rid, "outcome": task["status"] if task else "completed"})
-            self.current_request = ""
             ACTIVE_REQUEST.reset(token)
             TASK_CONTEXT.reset(task_token)
     self._shutdown_runtime()

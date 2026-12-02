@@ -26,6 +26,7 @@ def _start_runtime(self, *, model_override=None, with_voice=True):
     from .agent_identity import set_name
     self.runtime.host_services = {"integrations": lambda: self.integrations,
                                   "set_name": lambda name: set_name(self, name),
+                                  "work_overview": self.work_index.overview,
                                   "identity_name": lambda: display_name(self.settings)}
     from .permissions import tool_policy
     self.runtime.permission_policy = tool_policy(self.settings.agent, self.approvals)
@@ -59,12 +60,22 @@ def _start_runtime(self, *, model_override=None, with_voice=True):
                     return  # typed requests are already recorded by the queue
                 if not self.current_request:
                     self.current_request = "voice-" + uuid.uuid4().hex
+                self.store.task(self.current_request, 'operator', e.text, 'running', kind='voice', session=self.session)
                 self.status = "working"
+                self.work_metrics.sample()
             elif e.kind == "turn":
                 self.status = "ready"
                 if self.current_request.startswith("voice-"):
+                    latest = self.store.history(self.session, 1)
+                    result = latest[-1] if latest else {}
+                    task = self.store.task_by_id(self.current_request)
+                    if not task or result.get('created', 0) < task['created']:
+                        result = {'outcome': 'interrupted', 'answer': 'No completed voice turn recorded'}
+                    self.store.task(self.current_request, 'operator', '', result.get('outcome', 'interrupted'), result.get('answer', ''))
+                    self.store.link_voice_turn(self.session, self.current_request)
                     self.emit("done")
                     self.current_request = ""
+                self.work_metrics.sample()
             self.emit(e.kind, e.text, e.data)
         mode = v.output_mode if v.speak_replies else "text"
         defaults = MultimodalConfig()
@@ -86,6 +97,7 @@ def _start_runtime(self, *, model_override=None, with_voice=True):
         # Served models don't generate or spend tokens during warmup.
         self.runtime.warmup(session_key=self.session)
     self.status, self.error = "ready", None
+    self.work_metrics.sample()
     self.emit("state", "ready")
 
 
@@ -109,6 +121,7 @@ def _shutdown_runtime(self):
     elif self.runtime:
         self.runtime.close()
     self.engine = self.runtime = None
+    self.work_metrics.sample()
 
 
 def _open_microphone(self, device):
@@ -148,6 +161,7 @@ def close(self):
     if self.closed:
         return
     self.closed = True
+    self.work_metrics.close()
     self.model_manager.close()
     self.dictation.cancel()
     self.stop()

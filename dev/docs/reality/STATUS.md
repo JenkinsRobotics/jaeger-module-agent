@@ -1,3 +1,21 @@
+# Development 1.6 — December 2, 2026
+
+On `dev-1.6`, based on the 1.5.1 release: optional inline chat activity, a unified
+work board with source filters, measured Agent OEE, human result reviews, fair
+idle admission and explicit automatic card pickup. The Activity panel remains
+available. Scheduled work includes a weekly skill-review draft. Runtime, work
+aggregation, admission, metrics and UI detail controls remain separate modules.
+See [behavior, metric definitions and boundaries](../../../docs/agent_work_observability.md).
+
+Package version remains 1.5.1 until a release is requested; this is development
+work, not a new tag or a deployment to JaegerAI. Deterministic runtime, API and
+browser tests cover the new behavior; no new physical robot or microphone
+qualification is claimed.
+
+Verification: 1,030 Python tests, 64 UI unit tests and 19 browser tests passed;
+the final shared-work reconciliation check passed in the 48-test work suite.
+The production UI build, changed-file Ruff and `git diff --check` also passed.
+
 # Release 1.5.1 — December 2, 2026
 
 Adds to 1.5.0: a robot app can run the full desktop from its own folder

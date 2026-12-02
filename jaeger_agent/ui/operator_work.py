@@ -14,7 +14,7 @@ def work_snapshot(self):
         # Active helpers must remain visible even beyond the recent-history cap.
         tasks = sorted({t["id"]: t for t in [*recent, *active]}.values(), key=lambda t: t["created"], reverse=True)
         helper_tasks = [t for t in tasks if t["kind"] == "helper"]
-        return {"state": self.snapshot(), "tasks": tasks, "goals": self.store.goals(),
+        return {"state": self.snapshot(), "tasks": tasks, "goals": self.store.goals(limit=-1),
                 "helper_counts": {status: sum(t["status"] == status for t in helper_tasks)
                                   for status in ("queued", "running", "completed", "failed", "interrupted", "incomplete")},
                 "helpers_enabled": self.settings.agent.helpers_enabled,
@@ -53,7 +53,7 @@ def work_on_goal(self, goal_id, instruction="", session=None):
                 f"Next task: {instruction.strip() or 'Take the next useful step and report the result and remaining work.'}\n"
                 "Save any deliverables under workspace/ using file tools when available. "
                 "Report what you actually completed, output file paths, and any blockers.")
-        result = self.submit(text, session=session, goal_id=goal_id)
+        result = self.submit(text, session=session, goal_id=goal_id, work_id=goal_id, work_source='goal')
         self.store.save_goal(goal_id, goal["title"], goal["description"], "active")
     self.emit("work")
     return result

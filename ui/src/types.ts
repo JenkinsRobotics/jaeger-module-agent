@@ -87,6 +87,7 @@ export type State = {
 export type QueuedMessage = { id: string; text: string; delivery: 'queued' | 'steering' };
 export type Turn = {
   id: number;
+  request_id?: string;
   user: string;
   answer: string;
   outcome: string;
