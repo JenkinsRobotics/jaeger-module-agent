@@ -1280,12 +1280,14 @@ def _lazy_import_audit_log_from_jsonl() -> None:
 def load_identity_string(layout: Any) -> str:
     """Render identity.yaml into the prose blurb the agent sees in its
     system prompt: a few short lines naming the agent and its persona."""
-    from jaeger_ai.core.instance.schemas import load_yaml, Identity
+    from jaeger_agent.core.instance import read_yaml
+    from types import SimpleNamespace
 
     if not layout.identity_path.exists():
         return ""
     try:
-        ident: Identity = load_yaml(layout.identity_path, Identity)
+        data = read_yaml(layout.identity_path)
+        ident = SimpleNamespace(name=str(data.get("name", "")), role=str(data.get("role", "")), personality=str(data.get("personality", "")))
     except Exception:
         return ""
     return (

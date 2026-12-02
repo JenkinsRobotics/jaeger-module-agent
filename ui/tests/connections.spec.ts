@@ -32,9 +32,10 @@ test("integration list and details persist edits without restarting the runtime"
     .getByLabel("Granted tool names (comma-separated)")
     .fill("send_message");
   await card.getByLabel("Enable this connection").check();
-  await page
-    .getByRole("button", { name: "Save connections", exact: true })
-    .click();
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith("/api/integrations/save") && r.request().method() === "POST"),
+    page.getByRole("button", { name: "Save connections", exact: true }).click(),
+  ]);
   await expect(
     page.getByRole("button", { name: "Save connections", exact: true }),
   ).toBeDisabled();

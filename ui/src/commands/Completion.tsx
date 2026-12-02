@@ -5,11 +5,12 @@ import "./commands.css";
 export function useCommandCompletion(
   draft: string,
   change: (text: string) => void,
+  enabled = true,
 ) {
   const id = useId();
   const [index, setIndex] = useState(0),
     [dismissed, setDismissed] = useState<string | null>(null);
-  const matches = dismissed === draft ? [] : suggestions(draft);
+  const matches = !enabled || dismissed === draft ? [] : suggestions(draft);
   const selected = Math.min(index, Math.max(0, matches.length - 1));
   useEffect(() => {
     setIndex(0);

@@ -93,16 +93,19 @@ class Device:
         body, part = open_body(bundle, **options)
         if body is None:
             raise RuntimeError('No animation module is available')
+        reserved = False
         try:
             character = self._character(body)
-            first = {**self.first, 'persona': persona(who or character.get('who') or sheet_who({}, body.name), body.name, body.offers),
-                     'manner': character.get('manner', '')}
             if getattr(body, 'status', ''): raise ValueError(body.status)
-            if character.get('voice'): first['voice'] = character['voice']
             with self.lock:
                 # Body presence controls the worker's audio wiring and tool registration at boot.
                 if self.body is None: raise ValueError('Start with a body before swapping avatars')
-            self.swapping.set()
+                if self.swapping.is_set(): raise RuntimeError('The avatar or conversation is changing; try again in a moment')
+                self.swapping.set()
+                reserved = True
+                first = {**self.first, 'persona': persona(who or character.get('who') or sheet_who({}, body.name), body.name, body.offers),
+                         'manner': character.get('manner', '')}
+                if character.get('voice'): first['voice'] = character['voice']
             self.stop()
             self.host.ask({**first, 'op': 'persona', 'preserve_history': True}, timeout=180)
             with self.lock:
@@ -114,7 +117,7 @@ class Device:
             body.close()
             raise
         finally:
-            self.swapping.clear()
+            if reserved: self.swapping.clear()
         old.close()
         return body
 
@@ -163,6 +166,22 @@ class Device:
         """Typed words: what she was saying stops, as it does when a person talks over her."""
         if self.swapping.is_set(): raise RuntimeError('The avatar is changing; try again in a moment')
         self._stop_playing(); self._send({'op': 'text', 'text': words})
+
+    def new_conversation(self):
+        """Switch the existing primary worker to a clean session; preserve its body."""
+        import uuid
+        with self.lock:
+            if self.swapping.is_set():
+                raise RuntimeError('The avatar or conversation is changing; try again in a moment')
+            self.swapping.set()
+            first = {**self.first, 'session': 'device-' + uuid.uuid4().hex}
+        try:
+            self.stop()
+            self.host.ask({**first, 'op': 'persona', 'preserve_history': False}, timeout=180)
+            with self.lock:
+                self.first = first
+        finally:
+            self.swapping.clear()
 
     def scene(self, script):
         if self.swapping.is_set(): raise RuntimeError('The avatar is changing; try again in a moment')

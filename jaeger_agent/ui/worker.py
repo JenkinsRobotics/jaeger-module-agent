@@ -30,6 +30,8 @@ class DeviceWorker:
             self.device.text(data["text"])
         elif data.get("op") == "interrupt":
             self.device.stop()
+        elif data.get("op") == "new_conversation":
+            self.device.new_conversation()
 
     def listen(self):
         q = queue.Queue(maxsize=256)

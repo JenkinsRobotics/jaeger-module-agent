@@ -19,6 +19,10 @@ def _start_runtime(self):
         factory = self.runtime_factory
     self.runtime = factory(config=self.settings.agent.model_dump())
     self.runtime.extra_tools = self.integrations.tools()
+    from .agent_identity import set_name
+    self.runtime.host_services = {"integrations": lambda: self.integrations,
+                                  "set_name": lambda name: set_name(self, name),
+                                  "identity_name": lambda: self.settings.robot_name}
     from .permissions import tool_policy
     self.runtime.permission_policy = tool_policy(self.settings.agent, self.approvals)
     service = self
@@ -140,6 +144,7 @@ def close(self):
     if self.closed:
         return
     self.closed = True
+    self.model_manager.close()
     self.dictation.cancel()
     self.stop()
     self.jobs.put(None)

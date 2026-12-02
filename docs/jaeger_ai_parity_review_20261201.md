@@ -7,17 +7,62 @@ Reviewed Jaeger Agent `dev` at `42b697f` against published JaegerAI
 The existing local JaegerAI checkout is a different history, so the reference
 was fetched and read in a detached checkout. Neither JaegerAI's working files
 nor the robot's settings were changed. The separate 1.0.6 release branch was
-not the baseline. This is an audit, not a feature import or release approval.
+not the baseline. The original audit is retained below; the completion pass documented next repairs its three priority findings. This is not full release qualification.
 
-The main Agent desktop is operational, but the import and release qualification
-are not complete. Most of the everyday operator surface exists. The largest
-remaining gaps are backend ownership, model/resource lifecycle, channel ingress,
-research/learning workflows and consolidation of the second body-launcher UI.
+The core desktop import pass is complete: Pill-Bot is bundled, the advertised
+model tools work standalone, scoped terminal approvals reach the desktop, and
+body sessions use the shared shell/chat/activity components. This does not mean
+full JaegerAI feature parity or release qualification. Resource lifecycle,
+channel ingress, research/learning and physical-device qualification remain below.
 Registration counts and passing schema checks do not prove a tool can execute.
+
+## Completion pass — December 1, 2026
+
+- **Standalone services:** model tools and Settings share inventory, registered
+  folders, GGUF header checks and atomic/cancellable downloads. The two download
+  presets come from the pinned reference. Header validation is not a full tensor
+  integrity or model-loading test. No multi-gigabyte weights were downloaded in
+  the review; HTTP success, truncation, invalid data and cancellation used fixtures.
+- **Host contracts:** plugin discovery shares the operator's connections/presets
+  and retains installed messaging module and manifest requirements. Presence is
+  not connection readiness. Identity changes use the host's settings callback and
+  refresh the name between turns without deleting conversation history. Diagnostics
+  use the same model-free selfcheck as CLI/Settings. Optional legacy host imports
+  remain in other paths: the boundary budget fell from 31 imports/18 files to
+  19 imports/13 files; zero JaegerAI coupling is not claimed.
+- **Scoped approvals:** only external effects and the explicit software operations
+  `shell.run_shell` / `models.download_model` reach the default desktop provider.
+  Exact arguments are shown first. Explicit host policy, read-only/paused mode,
+  hardline checks and hardware authority remain effective. Harmless terminal
+  execution and rejection were exercised in temporary test workspaces.
+- **One presentation:** the old `RobotApp`, `Chat` and `Home` implementation was
+  removed. A body capability adapter uses the common shell, composer, Markdown,
+  message controls and Activity view while retaining its existing worker, stage,
+  audio and page contracts. Body events receive window-local display correlation;
+  they are not represented as persisted operator task IDs. New chat switches that
+  existing worker's session and clears the view only after acknowledgment. Unsupported
+  body-host controls/history are not advertised as available.
+- **Quality fixes:** stale integration selections recover after reload, saves are
+  verified after their actual response, and concurrent body/avatar session changes
+  preserve the active switch reservation. Shared services, host adapters, routes,
+  download jobs and UI components remain separate modules.
+
+Verification after the fixes: **975 Python tests**, **56 UI unit tests** and
+**27 distinct browser scenarios** passed (29 executions, including two repeated
+import checks). Production build/typecheck, changed-file Ruff and diff checks
+passed. Browser coverage includes commands in main/Quick Ask/TUI, queue/steering,
+Settings containment, integration conflicts/list/detail views, Outputs and body
+conversation switching; desktop and 390px layouts were inspected. The test process
+still prints an upstream `pywhispercpp` destructor exception during interpreter
+teardown after success, plus three MCP deprecation warnings. Hardware behavior,
+live external credentials and real model-download throughput were not tested.
+
+The three original priority findings below are resolved by this completion pass;
+their reproduction details describe the pre-fix state.
 
 ## Priority findings
 
-### P1: advertised model tools still depend on JaegerAI internals
+### Resolved P1: advertised model tools depended on JaegerAI internals
 
 `jaeger_agent/tools/models.py:list_models` imports
 `jaeger_ai.core.models.model_resolver`. In the actual standalone operator Python,
@@ -41,7 +86,7 @@ declare dependencies honestly and test execution in an environment without
 JaegerAI installed. Installing JaegerAI merely to satisfy these imports would
 preserve the wrong ownership boundary.
 
-### P1: terminal approval has no default desktop path
+### Resolved P1: terminal approval had no default desktop path
 
 The live catalog reports `terminal` as available and enabled. Its description
 promises a prompt, and `tools/code.py:_t_terminal` calls `run_shell`, which
@@ -66,7 +111,7 @@ scoped operator approval path where the host permits it. Keep hardline checks,
 read-only helpers and physical hardware authority intact. Do not turn all
 privileged requests into unconditional approvals.
 
-### P2: a second body UI remains
+### Resolved P2: a second body UI remained
 
 `ui/src/main.tsx` still selects `robot/RobotApp.tsx` when `/ui/config` returns
 `runtime: body`; otherwise it uses the main `App`. The body UI has separate
@@ -88,9 +133,9 @@ JaegerAI service has been qualified end to end on this machine.
 | --- | --- | --- | --- |
 | Chat and activity | Saved conversations/tabs, queue/steering, inline model/voice controls, correlated tool receipts and bounded file diffs | Image/camera message input; integrated browser/artifact workspace; project/milestone checkpoints. Current attachments insert bounded text, and command output arrives at completion rather than streaming. | Nexus web UI; `packages/jaeger-gateway/src/jaeger_gateway/checkpoints.py` |
 | Agent space | Workspace files, persistent goals, Kanban/list/time views, task receipts, schedules, bounded helpers, opt-in cadence | Quiet/active hours, resource-aware admission and deeper background research workflows | `packages/jaeger-ui-features/src/pages/GatewaySettingsPages.tsx`; orchestration governor |
-| Models | Local Gemma default, provider/model selection, discovery, sampling and run budgets | Unified install/download/cache health, running-model unload, provider health/usage/cost, comparison and primary/fallback routing. Repair the tool path first. | `packages/jaeger-ui-features/src/pages/ModelsPage.tsx`; `packages/jaeger-models/src/jaeger_models/{cache_health,hybrid_routing,provider_telemetry}.py` |
+| Models | Local Gemma default, shared UI/tool discovery, registered folders, download/cancel, basic GGUF header checks, sampling and run budgets | Full tensor/cache integrity, running-model unload, provider health/usage/cost, comparison and primary/fallback routing. | `packages/jaeger-ui-features/src/pages/ModelsPage.tsx`; `packages/jaeger-models/src/jaeger_models/{cache_health,hybrid_routing,provider_telemetry}.py` |
 | Resources | Host charts/process inventory and basic runtime limits | Shared heavy-model leases, pressure-triggered throttling/unload and coordinated lifecycle controls | `packages/jaeger-orchestration/src/jaeger_orchestration/governor.py` |
-| Permissions | Read-only mode, per-tool admission, MCP grants and one-action external approvals | Working privileged approval path; reusable scoped/expiring grants, folder grants and associated audit/limits | `packages/jaeger-gateway/src/jaeger_gateway/authorized_tasks.py` |
+| Permissions | Read-only mode, per-tool admission, MCP grants and one-action external/scoped software approvals | Reusable scoped/expiring grants, folder grants and associated audit/limits | `packages/jaeger-gateway/src/jaeger_gateway/authorized_tasks.py` |
 | Integrations | Configurable HTTP/stdio MCP, list/card/details views, discovery/grants; Discord/Slack outbound tools | Inbound channel supervision, durable outbox/retry/delivery receipts, additional channel setup. Current desktop has zero configured connections. | `packages/jaeger-channels/src/jaeger_channels/{adapters,relay}.py` |
 | Integration presets | Aether, Discord, Slack, REA, Minecraft, Blender, Resolve and custom MCP | Apple Home/HomeClaw setup and broader channel/device adapters. Minecraft/creative presets require a separate working bridge; a card is not an installed bridge. | `packages/jaeger-ui-features/src/pages/IntegrationsPage.tsx` |
 | Research / production | General web tools, file deliverables and human-scripted Animatronics | Saved research reports with sources; YouTube reference library, captions/intake, scene/pacing analysis and style briefs | `packages/jaeger-orchestration/src/jaeger_orchestration/deep_research.py`; `packages/jaeger-youtube/src/jaeger_youtube/research.py` |
@@ -134,7 +179,7 @@ The virtual-office workforce/rooms and personal life-needs pyramid are optional
 product features, not required robot parity. Shared capabilities should be added
 behind contracts and exposed through the existing organized UI.
 
-## Verification performed for this review
+## Original audit verification (before the completion pass)
 
 - Fetched the current published JaegerAI branch and inspected the pinned source.
 - Read current Agent implementation, prior implementation audits and capability
@@ -149,7 +194,6 @@ behind contracts and exposed through the existing organized UI.
 - No application code or settings changed. Earlier regression and real-Gemma
   results remain recorded in STATUS; the full suite was not rerun for this audit.
 
-Recommended sequence: repair standalone tool/approval contracts; consolidate the
-body UI; add model/resource lifecycle; then prioritize inbound channels,
+Next work: coordinated model/resource lifecycle, inbound channels,
 research/YouTube and memory/learning. Treat continuous voice/vision as
 explicit follow-up work, with device and clean-install acceptance before release.

@@ -2,7 +2,7 @@
 import type { AgentEvent } from './chat.ts';
 
 export type Tab = { name: string; url: string };
-export type Config = { name: string; title: string; stage: string | null; tabs: Tab[]; suggestions: string[]; voice?: boolean };
+export type Config = { name: string; title: string; stage: string | null; tabs: Tab[]; suggestions: string[]; voice?: boolean; new_conversation?: boolean };
 export type Health = { ready?: boolean; brain?: string; voice?: string | null; hearing?: string; ears?: boolean; why?: string };
 
 export const loadConfig = (): Promise<Config> => fetch('ui/config').then(r => r.json());

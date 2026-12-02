@@ -13,6 +13,9 @@ import { AgentIcon } from "./AgentIcon";
 import { Avatar } from "./Avatar";
 import { type ChatMenu } from "./ChatControls";
 import { Composer } from "./chat/Composer";
+import { ChatWelcome } from "./chat/ChatWelcome";
+import { BodySession } from "./robot/BodySession";
+import type { Config as BodyConfig } from "./robot/agent";
 import { LiveWork } from "./chat/LiveWork";
 import { ChatTabs } from "./ChatTabs";
 import { ContextMenu, ContextRing, contextUsed } from "./ContextMenu";
@@ -27,7 +30,6 @@ import { api } from "./api";
 import { AppShell, Row, type ShellMenu } from "./app-shell/AppShell";
 import "./chat.css";
 import { sections as buildSections } from "./navigation";
-import { MARK } from './operator-pages/controls';
 import { operatorPage } from './operator-pages';
 import { TITLES } from './operator-pages/catalog';
 import "./panes.css";
@@ -47,7 +49,11 @@ export type * from './types';
 export { api } from "./api";
 
 
-export function App({ compact = false }: { compact?: boolean }) {
+export function App({ compact = false, body }: { compact?: boolean; body?: BodyConfig }) {
+  return body ? <BodySession config={body} /> : <OperatorApp compact={compact} />;
+}
+
+function OperatorApp({ compact = false }: { compact?: boolean }) {
   const [route, setPage] = useState(() =>
     !compact && location.hash.slice(1) in TITLES ? location.hash.slice(1) : "chat",
   );
@@ -258,11 +264,7 @@ export function App({ compact = false }: { compact?: boolean }) {
           </div>
           <div className="messages" role="log" aria-label="Conversation">
             {!history.length && !pending && (
-              <div className="empty">
-                <div className="hero-mark">{MARK}</div>
-                <h2>What can I help with?</h2>
-                <p>Your robot, ready when you are.</p>
-              </div>
+              <ChatWelcome />
             )}
             {history.filter(t=>t.id>commands.hiddenBefore).map((t) => (
               <div key={t.id} className="exchange">

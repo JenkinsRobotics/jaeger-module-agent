@@ -24,6 +24,7 @@ export function Composer({
   commandBusy,
   busyMode,
   recall,
+  connectedBody = false,
 }: {
   draft: string;
   setDraft: (text: string) => void;
@@ -43,10 +44,11 @@ export function Composer({
   commandBusy: boolean;
   busyMode: "queue" | "steer";
   recall: (direction: -1 | 1, draft: string) => string;
+  connectedBody?: boolean;
 }) {
   const working = state.status === "working";
-  const command = !!parseCommand(draft);
-  const completion = useCommandCompletion(draft, setDraft);
+  const command = !connectedBody && !!parseCommand(draft);
+  const completion = useCommandCompletion(draft, setDraft, !connectedBody);
   // File reads and dictation finish asynchronously while the user can type.
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
@@ -70,10 +72,10 @@ export function Composer({
       <textarea
         {...completion.inputProps}
         rows={2}
-        maxLength={16000}
+        maxLength={connectedBody ? 4000 : 16000}
         aria-label="Message the agent"
         placeholder={
-          working
+          working && !connectedBody
             ? "Add a follow-up, or steer this task…"
             : `Message ${state.robot_name || "Jaeger"}…`
         }
@@ -147,7 +149,7 @@ export function Composer({
         )}
         {draft.trim() && (
           <>
-            {working && !command && (
+            {working && !command && !connectedBody && (
               <button
                 type="button"
                 className="composer-steer"
@@ -163,7 +165,7 @@ export function Composer({
               aria-label={
                 command
                   ? "Run command"
-                  : working
+                  : working && !connectedBody
                     ? busyMode === "steer"
                       ? "Steer message"
                       : "Queue message"
@@ -172,12 +174,15 @@ export function Composer({
               title={
                 command
                   ? "Run command"
-                  : working
+                  : working && !connectedBody
                     ? `${busyMode === "steer" ? "Steer this task" : "Queue as a follow-up"} · /busy changes this`
-                    : "Send message · / for commands"
+                    : connectedBody
+                      ? "Send message"
+                      : "Send message · / for commands"
               }
               disabled={
                 sending ||
+                (connectedBody && working) ||
                 commandBusy ||
                 (!command && !["ready", "working"].includes(state.status))
               }

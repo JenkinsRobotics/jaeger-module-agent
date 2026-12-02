@@ -9,8 +9,8 @@ Who the agent is lives in two files at the instance root:
 Both sit OUTSIDE the skills/ sandbox, so the ordinary write_file tool
 cannot reach them — which is exactly why a small model asked to "update
 your name" once fell back to misusing remember(). These two tools close
-that gap. A change rebuilds the system prompt and drops the cached
-agent, so it is live from the agent's next turn.
+that gap. The runtime refreshes names between turns without dropping history.
+Embedders may provide a refresh callback for persona notes.
 """
 
 from __future__ import annotations
@@ -18,7 +18,8 @@ from __future__ import annotations
 from typing import Any
 
 from jaeger_agent.core.workspace import _require_layout
-from jaeger_os.core.tools.tool_registry import register_tool_from_function
+from jaeger_os.core.safety.permissions import PermissionTier, requires_tier
+from jaeger_agent.util.tool_permissions import register_guarded_tool
 
 
 _ILLEGAL_NAME_CHARS = set('/\\:*?"<>|')
@@ -30,6 +31,7 @@ _SOUL_HEADER = (
 _SOUL_MAX_CHARS = 8000
 
 
+@requires_tier(PermissionTier.WRITE_LOCAL, skill="identity", operation="set_name", summary="change this agent's name")
 def set_name(name: str) -> dict[str, Any]:
     """Change your OWN name — write it into identity.yaml.
 
@@ -50,15 +52,30 @@ def set_name(name: str) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": f"no active instance: {exc}"}
 
-    from jaeger_ai.core.instance.schemas import Identity, dump_yaml, load_yaml
+    from jaeger_agent.core.instance import read_yaml
+    from jaeger_agent.core.host_services import service
+    import yaml
+    import os
+    import tempfile
     try:
-        ident = load_yaml(layout.identity_path, Identity)
+        ident = read_yaml(layout.identity_path)
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": f"couldn't read identity.yaml: {exc}"}
-    old = ident.name
-    ident.name = name
+    old = ident.get("name", "")
+    ident["name"] = name
     try:
-        dump_yaml(layout.identity_path, ident)
+        # An embedding app owns its structured identity and hot-save semantics.
+        update = service("set_name")
+        if update:
+            return update(name)
+        fd, temp = tempfile.mkstemp(dir=layout.root, prefix=".identity-")
+        try:
+            with os.fdopen(fd, "w") as stream:
+                yaml.safe_dump(ident, stream, allow_unicode=True)
+            os.replace(temp, layout.identity_path)
+        finally:
+            from pathlib import Path
+            Path(temp).unlink(missing_ok=True)
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": f"couldn't write identity.yaml: {exc}"}
 
@@ -69,6 +86,7 @@ def set_name(name: str) -> dict[str, Any]:
     }
 
 
+@requires_tier(PermissionTier.WRITE_LOCAL, skill="identity", operation="update_soul", summary="update this agent's persona notes")
 def update_soul(content: str) -> dict[str, Any]:
     """Rewrite your soul.md — the free-form document of WHO YOU ARE:
     your character, values, voice and self-narrative.
@@ -76,8 +94,8 @@ def update_soul(content: str) -> dict[str, Any]:
     Pass the COMPLETE new soul text. Your current soul is already in
     your system prompt — read it, revise it, and pass the full revised
     version (this replaces the whole file). Personality and durable
-    facts about YOURSELF belong here, not in remember(). Live from your
-    next turn."""
+    facts about YOURSELF belong here, not in remember(). The owning host
+    controls when these persona notes are loaded."""
     content = (content or "").strip()
     if not content:
         return {"ok": False, "error": "soul content is empty"}
@@ -96,25 +114,27 @@ def update_soul(content: str) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": f"couldn't write soul.md: {exc}"}
 
-    _apply_identity_change()
+    refreshed = _apply_identity_change()
     return {
         "ok": True, "chars": len(content),
-        "note": "soul.md updated — effective from your next turn.",
+        "note": "soul.md updated." + (" Host persona refreshed." if refreshed else " Reload persona through the owning host to apply it."),
     }
 
 
-def _apply_identity_change() -> None:
-    """Rebuild the system prompt + drop the cached agent so a name/soul
-    change is live on the next turn. Best-effort — a failure here just
-    defers the change to the next reboot."""
+def _apply_identity_change() -> bool:
+    """Request an optional host refresh, without importing application internals."""
     try:
-        from ...main import refresh_identity
-        refresh_identity()
+        from jaeger_agent.core.host_services import service
+        refresh = service("refresh_identity")
+        if refresh:
+            refresh()
+            return True
     except Exception:  # noqa: BLE001
         pass
+    return False
 
 
-@register_tool_from_function(name="set_name")
+@register_guarded_tool(name="set_name", guarded=set_name, side_effect="write")
 def _t_set_name(name: str) -> dict:
     """Change your OWN name. Use when the user renames you ("your
     name is …", "I'll call you …", "rename yourself"). Writes your
@@ -123,7 +143,7 @@ def _t_set_name(name: str) -> dict:
     return set_name(name=name)
 
 
-@register_tool_from_function(name="update_soul")
+@register_guarded_tool(name="update_soul", guarded=update_soul, side_effect="write")
 def _t_update_soul(content: str) -> dict:
     """Rewrite your soul.md — who you are: character, values, voice,
     self-narrative. Your current soul is in your system prompt; read

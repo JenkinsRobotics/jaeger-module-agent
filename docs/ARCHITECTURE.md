@@ -879,3 +879,22 @@ The R&D that produced both — the persona compiler, the A/B/C mode
 comparison, the Mode C build plan — stayed in JaegerAI per §0. Read those
 for *why*; read here for *what shipped* and *what other apps can rely
 on*.
+
+
+## Standalone desktop host services (December 1, 2026)
+
+`core/host_services.py` scopes optional callbacks to a runtime turn and its
+copied tool context. The operator supplies live integration and name services;
+tools retain their permission checks. Embedders can supply equivalent callbacks
+without Agent importing their application. `core/model_catalog.py`,
+`model_download.py` and `plugin_inventory.py` own discovery/data operations;
+`ui/model_manager.py` owns background download progress, and routes only expose
+explicit operator actions. No second primary agent is created.
+
+The common React App selects a capability adapter for an existing body host.
+`robot/BodySession.tsx` composes the common shell/composer/Activity components;
+`useBodySession.ts` handles that host's transport and audio, and `activity.ts`
+adapts sequential body events for display. Body-specific pages are retained.
+The adapter does not promise saved operator conversations, queues or settings
+that its host does not expose. Acknowledged conversation switching calls the
+existing worker's persona/session operation. Packs still cannot grant tools.

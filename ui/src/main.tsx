@@ -1,6 +1,6 @@
 import "./theme-order";
 import "./app.css";
-import { RobotApp } from "./robot/RobotApp";
+import type { Config as BodyConfig } from "./robot/agent";
 import { RichTUI } from "./RichTUI";
 import { createRoot } from "react-dom/client";
 import { Menu } from "./Menu";
@@ -15,7 +15,7 @@ import "./settings/preferences.css";
 if (new URLSearchParams(location.search).get("titlebar") === "inset") document.documentElement.classList.add("nx-inset");
 
 async function boot() {
-const cfg: { runtime?: string } = await fetch('/ui/config').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+const cfg: Partial<BodyConfig> & { runtime?: string } = await fetch('/ui/config').then(r => r.ok ? r.json() : {}).catch(() => ({}));
 createRoot(document.getElementById("root")!).render(
   new URLSearchParams(location.search).get("surface") === "tui" ? (
     <RichTUI />
@@ -25,8 +25,8 @@ createRoot(document.getElementById("root")!).render(
     <DisplayWindow />
   ) : new URLSearchParams(location.search).get("surface") === "quick" ? (
     <App compact />
-  ) : cfg.runtime === "body" ? <RobotApp /> : (
-    <App />
+  ) : (
+    <App body={cfg.runtime === "body" ? cfg as BodyConfig : undefined} />
   ),
 );
 

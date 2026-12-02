@@ -223,6 +223,7 @@ class DefaultAgentRuntime:
         self._events: Any = None
         self._closed = False
         self.extra_tools = []
+        self.host_services = {}
         # Optional host-owned policy. Embedded runtimes inherit their caller by default.
         self.permission_policy = None
         self.last_usage = {}
@@ -350,6 +351,18 @@ class DefaultAgentRuntime:
                 agent.messages = self.store.load(session_key)
             self._sessions[session_key] = agent
         self._configure_tools(session_key, agent)
+        # Host-owned identity can change between turns without dropping history
+        # or replacing the model. Never mutate pack identity or permissions.
+        from .instance import identity_name
+        name = self.host_services.get("identity_name", lambda: identity_name(self.workspace))()
+        if name:
+            previous = getattr(agent, "_host_identity_prefix", "")
+            base = agent.system_prompt
+            if previous and base.startswith(previous):
+                base = base[len(previous):]
+            prefix = f"Your name is {json.dumps(str(name), ensure_ascii=False)}.\n"
+            agent.system_prompt = prefix + base
+            agent._host_identity_prefix = prefix
         return agent
 
     def update_persona(self, session_key, system_prompt):
@@ -401,7 +414,8 @@ class DefaultAgentRuntime:
             timer.start()
             from jaeger_os.core.safety.permissions import use_policy
             policy = use_policy(self.permission_policy) if self.permission_policy is not None else nullcontext()
-            with turn_cancellation(cancel), policy:
+            from .host_services import use_services
+            with turn_cancellation(cancel), policy, use_services(self.host_services):
                 result.text = agent.run_turn(text, content=content)
             if expired.is_set():
                 agent.last_halt_reason = "turn time budget exhausted"

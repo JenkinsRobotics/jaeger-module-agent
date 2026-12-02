@@ -1,3 +1,27 @@
+# Core JaegerAI import completion — December 1, 2026
+
+Pill-Bot remains a separate avatar pack and Jaeger/local Gemma remain defaults.
+The audit's three priority findings are now resolved: model/plugin/identity/
+diagnostic paths use standalone services or host callbacks; terminal and model
+download requests have exact-argument desktop approval; body sessions use the
+standard shell/chat/activity components through existing worker contracts.
+
+Settings and tools share local model discovery, registered folders, basic GGUF
+header checks and cancellable atomic downloads. Plugin inventory retains
+manifest requirements and installed messaging modules, without claiming that
+installed modules are connected. New chat switches the existing body worker to
+a fresh session, retains its avatar, and only clears the UI after success.
+
+Verification: 975 Python tests, 56 UI unit tests, 27 distinct browser scenarios,
+production build/typecheck, Ruff on changed Python files and diff checks passed.
+Desktop/390px screenshots were reviewed. Upstream Whisper teardown and MCP
+API-deprecation warnings remain; no physical robot qualification is claimed.
+
+This closes the core import pass, not the entire parity backlog or deployment/
+physical qualification. The updated `docs/jaeger_ai_parity_review_20261201.md`
+records remaining channel ingress, resource, research/learning, continuous voice
+and device work. Optional host-coupled tools remain explicitly tracked.
+
 # Pill-Bot avatar import — December 1, 2026
 
 Pill-Bot is now a separately selectable bundled avatar pack. It includes the
@@ -11,8 +35,8 @@ The full capsule is the reference's simulated 3D Canvas rendering, not a mesh.
 The screen look appears in the LED filter. Browser verification switched the
 bundled pack in chat, changed to 64×64 Screen, persisted it across reload and
 restored Jaeger. Four live renderer variants, speech controls and Stop passed.
-The broader standalone-tool, approval and body-shell gaps remain tracked in
-`docs/jaeger_ai_parity_review_20261201.md`; this import does not close them.
+The subsequent completion pass above closes the standalone-tool, approval and
+body-shell findings; broader parity gaps remain in `docs/jaeger_ai_parity_review_20261201.md`.
 
 # Shared chat commands — December 1, 2026
 
@@ -41,8 +65,9 @@ command-menu and status checks used no model turn. Native save-dialog interactio
 was not exercised; browser Markdown downloads were verified.
 
 See [chat commands](../../../docs/chat_commands.md) for behavior and remaining
-terminal differences. Undo/retry with context rewind, model downloads and live
-instance switching remain unimplemented. This does not resolve the separate
+terminal differences. Undo/retry with context rewind and live instance switching remain unimplemented.
+Model downloads are now available in Settings and through the guarded tool; no
+new slash-download command was added. This does not resolve the separate
 JaegerAI parity gaps below. Work remains in Jaeger Agent on `dev`.
 
 # JaegerAI parity review — December 1, 2026

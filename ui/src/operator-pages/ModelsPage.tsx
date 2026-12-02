@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { SettingsPage } from '../SettingsPage';
+import { ModelLibrary } from '../models/ModelLibrary';
 import type { Model } from '../types';
 import { HINTS, TITLES } from './catalog';
 import { Card, Field, Toggle } from './controls';
@@ -148,10 +149,11 @@ export function ModelsPage(props: PageProps) {
           />
         </Card>
       </div>
+      <ModelLibrary act={act} setError={setError} />
       <Card title="Available models">
         {models.length ? (
           models.map((m) => (
-            <div className="list-row" key={m.source + m.id}>
+            <div className="list-row" key={m.path || m.source + m.id}>
               <div>
                 <strong>{m.id}</strong>
                 <small>{m.path || m.source}</small>

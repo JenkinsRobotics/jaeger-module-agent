@@ -1,5 +1,5 @@
 /** Integration browser: shared library views and a single configuration inspector. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "../app-shell/AppShell";
 import { ConnectionCard } from "../integrations/ConnectionCard";
 import { IntegrationItems } from "../integrations/IntegrationItems";
@@ -38,6 +38,13 @@ export function IntegrationsPage(props: PageProps) {
   );
   const picked = all.find((r) => r.id === selected),
     c = picked?.index != null ? data.draft[picked.index] : undefined;
+  useEffect(() => {
+    if (details && selected && !picked && all.some(row => row.index != null)) {
+      const next = all.find(row => row.index != null)!.id;
+      setSelected(next);
+      localStorage.setItem("integrations-selected", next);
+    }
+  }, [details, selected, picked, data.draft]);
   const showDetails = (on: boolean) => {
     setDetails(on);
     localStorage.setItem("integrations-details", on ? "1" : "0");

@@ -54,13 +54,15 @@ def answer(app, method, path, body):
         if path == "/agent/events":
             return 200, Stream(events(app.worker), "text/event-stream")
         return None
-    if path not in ("/agent/text", "/agent/interrupt"):
+    if path not in ("/agent/text", "/agent/interrupt", "/agent/new"):
         return None
+    if path == "/agent/new" and not app.config.get("new_conversation"):
+        return 400, {"error": "This body host does not support conversation switching"}
     try:
         app.worker.send(
             {"op": "text", "text": str(body.get("text", ""))[:LONGEST]}
             if path == "/agent/text"
-            else {"op": "interrupt"}
+            else {"op": "new_conversation" if path == "/agent/new" else "interrupt"}
         )
     except RuntimeError as exc:
         return 503, {"error": str(exc)}

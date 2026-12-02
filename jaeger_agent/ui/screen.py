@@ -55,6 +55,7 @@ class Screen:
             "tabs": [],
             "suggestions": [],
             "voice": False,
+            "new_conversation": callable(getattr(getattr(worker, "device", None), "new_conversation", None)),
             "runtime": "operator" if operator else "body",
             **(config or {}),
         }

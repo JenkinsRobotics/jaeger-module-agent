@@ -27,6 +27,8 @@ class Operator:
         self.store = RuntimeStore(self.layout.memory_dir / "runtime.sqlite3")
         self.store.recover_tasks()
         self.integrations = Integrations(self.settings.integrations)
+        from .model_manager import ModelManager
+        self.model_manager = ModelManager(self.root)
         self.runtime_factory = runtime_factory
         self.device_source = devices or (lambda: [])
         self.runtime = self.engine = None

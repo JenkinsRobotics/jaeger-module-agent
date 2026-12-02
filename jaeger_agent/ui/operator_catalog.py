@@ -6,7 +6,6 @@ service or runtime. Calls flow through the existing facade for compatibility.
 from __future__ import annotations
 import importlib.metadata
 import os
-from pathlib import Path
 import shutil
 
 def tools(self):
@@ -53,16 +52,9 @@ def save_skill(self, name, content):
 
 
 def models(self, remote=False):
-    models = []
-    from ..core.policy import LLMS
-    seen = set()
-    for choice in LLMS.values():
-        if choice.present and str(choice.path) not in seen:
-            models.append({"id": choice.path.stem, "path": str(choice.path), "source": "local"})
-            seen.add(str(choice.path))
-    for path in sorted((Path.home() / ".cache/jaeger/models").glob("*.gguf")):
-        if str(path) not in seen:
-            models.append({"id": path.stem, "path": str(path), "source": "local"})
+    from ..core.model_catalog import inventory
+    models = [m for m in inventory(self.root, selected=self.settings.agent.model_path)["models"]
+              if m["health"] == "header_ok"]
     if remote:
         import requests
         from ..core.runtime import _DEFAULT_KEY_ENV
