@@ -20,7 +20,7 @@ def start(self):
     return {"ok": True, "status": "starting"}
 
 
-def submit(self, text, *, kind="turn", session=None, goal_id=""):
+def submit(self, text, *, kind="turn", session=None, goal_id="", task_session=None):
     if not isinstance(text, str) or not text.strip() or len(text) > 16000:
         raise ValueError("Send 1–16000 characters")
     with self.lock:
@@ -33,7 +33,7 @@ def submit(self, text, *, kind="turn", session=None, goal_id=""):
         if goal_id:
             self.store.goal(goal_id)
         rid, cancel = uuid.uuid4().hex, threading.Event()
-        self.store.task(rid, "operator", text, "queued", session=self.session,
+        self.store.task(rid, "operator", text, "queued", session=task_session or self.session,
                         goal_id=goal_id, kind="primary" if kind == "turn" else kind)
         self.requests[rid] = cancel
         try:
@@ -59,10 +59,11 @@ def stop(self):
         # Stop must not cause idle cadence to immediately queue more work.
         if not self.closed:
             self.cadence.store.configure({"enabled": False})
+        self.deepthink.pause()
         for cancel in self.requests.values():
             cancel.set()
         if self.runtime:
-            self.runtime.interrupt(session_key=self.session)
+            self.runtime.interrupt(session_key=self.deepthink.session or self.session)
         if self.engine:
             self.engine.force_listen()
             end_scene = getattr(self.engine, "end_scene", None)
@@ -82,6 +83,7 @@ def _work(self):
             try:
                 tick(self)
                 self.cadence.step()
+                self.deepthink.tick()
             except Exception as exc:
                 self.emit("schedule_error", str(exc))
             continue
@@ -104,6 +106,8 @@ def _work(self):
             elif cancel.is_set():
                 if not task or task['status'] != 'steered':
                     self.store.task(rid, "operator", text, "interrupted", "Cancelled before execution")
+            elif kind == "deepthink":
+                self.deepthink.run(rid, cancel)
             elif kind == "switch":
                 self._switch_conversation(text)
             elif kind == "delete":
@@ -162,7 +166,7 @@ def _work(self):
                 self.requests.pop(rid, None)
                 if kind == 'turn':
                     self.chat_steers.clear()
-                if kind in {"turn", "scheduled", "scene", "cue", "read", "switch", "delete"} and self.runtime:
+                if kind in {"turn", "scheduled", "scene", "cue", "read", "switch", "delete", "deepthink"} and self.runtime:
                     self.status = "working" if self.requests else "ready"
             task = self.store.task_by_id(rid) if rid else None
             self.emit("queue" if task and task['status'] == 'steered' else "conversation" if kind in {"switch", "delete"} else "done",

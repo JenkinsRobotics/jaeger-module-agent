@@ -132,6 +132,8 @@ class WorkBoard:
                 "completed",
             }:
                 raise ValueError("Resume the linked goal before assigning work")
+            if card.source == "deepthink":
+                return self.app.deepthink.enqueue(card.id)
             text = (
                 f"Work on this board card: {card.title}\n{card.description}\n{card.notes}\n"
                 "Save deliverables under workspace/ using available file tools. "

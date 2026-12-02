@@ -95,6 +95,7 @@ def listing(avatars):
                 "card": card(manifest.parent, profile) is not None,
                 "role": (sheet.get("identity") or {}).get("role") or "",
                 "default_representation": data.get("default_representation"),
+                "default_profile": data.get("default_profile"),
                 "traits": trait_summary(sheet),
             }
         )

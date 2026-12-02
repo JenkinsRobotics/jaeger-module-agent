@@ -176,7 +176,7 @@ class RuntimeStore:
                 (goal_id, title.strip(), description, status, now, now))
         return self.goal(goal_id)
 
-    def tasks(self, parent: str | None = None, *, goal_id=None, active=False) -> list[dict[str, Any]]:
+    def tasks(self, parent: str | None = None, *, goal_id=None, active=False, kind=None) -> list[dict[str, Any]]:
         with self._lock:
             sql = "SELECT * FROM tasks"
             params, conditions = [], []
@@ -186,6 +186,9 @@ class RuntimeStore:
             if goal_id is not None:
                 conditions.append("goal_id=?")
                 params.append(goal_id)
+            if kind is not None:
+                conditions.append("kind=?")
+                params.append(kind)
             if active:
                 conditions.append("status IN ('queued','running')")
             if conditions:
@@ -194,12 +197,15 @@ class RuntimeStore:
             sql += " ORDER BY created DESC" + ("" if active else " LIMIT 100")
             return [dict(r) for r in self.db.execute(sql, params)]
 
-    def activity(self, event=None, *, session=None):
+    def activity(self, event=None, *, session=None, request=None):
         with self._lock, self.db:
             if event is not None:
                 self.db.execute("INSERT INTO activity(request,event) VALUES (?,?)", (event.get("request_id", ""), json.dumps(event, default=str)))
                 self.db.execute("DELETE FROM activity WHERE id < (SELECT MAX(id) - 4000 FROM activity)")
                 return
+            if request is not None:
+                rows = self.db.execute("SELECT event FROM activity WHERE request=? ORDER BY id", (request,)).fetchall()
+                return [json.loads(row[0]) for row in rows]
             where = " WHERE COALESCE(json_extract(event, '$.session'), 'robot')=?" if session is not None else ""
             rows = self.db.execute("SELECT event FROM activity" + where + " ORDER BY id DESC LIMIT 500",
                                    (session,) if session is not None else ()).fetchall()

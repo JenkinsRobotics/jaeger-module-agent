@@ -1,7 +1,7 @@
 /** Portrait cards keep identity, authored traits and actions together. */
 import { Icon } from "../../../app-shell/AppShell";
 import { cardUrl, defaultLook, type Shelf } from "../../packs";
-import type { Look } from "../../players";
+import type { ActivateAvatar } from "../../usePackLibrary";
 import "./cards.css";
 
 const SHORT_TRAITS: Record<string, string> = {
@@ -34,7 +34,7 @@ export function PackGallery({
   changing: boolean;
   onChoose: (pack: string) => void;
   onOpen: (pack: string) => void;
-  onActivate: (look: Look) => void;
+  onActivate: ActivateAvatar;
 }) {
   return (
     <div className="pack-gallery">
@@ -97,15 +97,19 @@ export function PackGallery({
               <div className="pack-card-actions">
                 <button
                   className="pack-card-activate"
-                  disabled={changing || active || !look?.body}
+                  disabled={
+                    changing || active || (!look?.body && !p.default_profile)
+                  }
                   title={
                     active
-                      ? "Saved as the active avatar for the next launch"
+                      ? "This avatar is selected"
                       : look?.body
-                        ? "Activate this appearance and save it for the next launch"
+                        ? "Use this character, preferred voice and appearance"
                         : "Open character to inspect available appearances"
                   }
-                  onClick={() => look && onActivate(look)}
+                  onClick={() =>
+                    void onActivate(look || { pack: p.pack, key: "" })
+                  }
                 >
                   {active ? "✓ Active" : "Activate"}
                 </button>

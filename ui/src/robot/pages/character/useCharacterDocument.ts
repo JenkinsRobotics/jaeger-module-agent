@@ -121,7 +121,7 @@ export function useCharacterDocument(pack: string, refresh: () => void) {
       accept(await saveDocument(pack, draft, loaded.revision));
       refresh();
       setMessage(
-        "Character saved. A backup of the previous pack was kept. Apply the persona or reload the appearance to use changes live.",
+        "Character saved. A backup of the previous pack was kept. Activate the avatar to use the saved character and appearance live.",
       );
     });
   return {

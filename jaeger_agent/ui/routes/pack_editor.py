@@ -20,6 +20,9 @@ def answer(app, method, path, body):
                                             app.root / ".jaeger/pack-backups", check_only=found[2] == "check")
                 return 200, {**result, "chat_supported": bool(getattr(app, "operator", None))}
         if found[2] == "activate" and method == "POST":
+            if getattr(app, "operator", None) is not None:
+                from ..avatar_selection import select
+                return 200, select(app, found[1], body)
             data = pack_document.read(folder)["document"]
             look = body.get("look") or data.get("default_representation")
             if look not in data["representations"]:

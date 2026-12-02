@@ -11,10 +11,8 @@ import logging
 import os
 from pathlib import Path
 import signal
-import subprocess
 import sys
 import threading
-import time
 import urllib.request
 
 PAGES = frozenset({"chat", "tasks", "board", "subagents", "cadence", "proposals", "capabilities", "permissions", "embodiment", "device", "voice", "models", "integrations",
@@ -74,22 +72,18 @@ def main(argv=None):
     log_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     logger.addHandler(log_handler)
     client = Client(args.port)
-    child = None
+    service = None
     log = None
     if not client.running(root):
         log = (root / "operator.log").open("a")
         env = os.environ.copy()
         env.pop("PYTHONHOME", None)
         env.pop("__PYVENV_LAUNCHER__", None)
-        child = subprocess.Popen([args.runtime_python, "-m", "jaeger_agent.ui", "--no-open", "--start",
+        from .service_process import ServiceProcess
+        service = ServiceProcess([args.runtime_python, "-m", "jaeger_agent.ui", "--no-open", "--start",
                                   "--port", str(args.port), "--state-dir", str(root)],
-                                 env=env, stdout=log, stderr=log, start_new_session=True)
-        deadline = time.monotonic() + 20
-        while not client.running(root):
-            if child.poll() is not None or time.monotonic() > deadline:
-                child.terminate()
-                raise RuntimeError(f"Operator did not start; see {root / 'operator.log'}")
-            time.sleep(.15)
+                                 env, log, client, root, logger)
+        service.start()
     def inset(path):   # on macOS the page draws under the title bar (titlebar.py)
         from .titlebar import QUERY
         return path if sys.platform != "darwin" else path + ("&" if "?" in path else "?") + QUERY
@@ -247,17 +241,8 @@ def main(argv=None):
     try:
         webview.start()
     finally:
-        if child and child.poll() is None:
-            # Stop only the child we started. An attached service belongs to its host.
-            child.send_signal(signal.SIGINT)
-            try:
-                child.wait(timeout=12)
-            except subprocess.TimeoutExpired:
-                child.terminate()
-                try:
-                    child.wait(timeout=3)
-                except subprocess.TimeoutExpired:
-                    child.kill()
+        if service:
+            service.close()
         if log:
             log.close()
         logger.removeHandler(log_handler)

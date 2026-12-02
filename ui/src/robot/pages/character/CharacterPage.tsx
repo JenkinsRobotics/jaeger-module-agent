@@ -7,8 +7,18 @@ import {
 import { CharacterWorkspace } from "./CharacterWorkspace";
 
 export function CharacterPage() {
-  const { shelf, worn, note, changing, loading, refresh, activate } =
-    usePackLibrary();
+  const {
+    shelf,
+    worn,
+    selectedProfile,
+    defaultAvatar,
+    defaultProfile,
+    note,
+    changing,
+    loading,
+    refresh,
+    activate,
+  } = usePackLibrary();
   const [chosen, setChosen] = useState(rememberedCharacter);
   const pack =
     shelf.find((p) => p.pack === chosen) ??
@@ -29,6 +39,9 @@ export function CharacterPage() {
       key={pack.pack}
       pack={pack}
       worn={worn}
+      selectedProfile={selectedProfile}
+      defaultAvatar={defaultAvatar}
+      defaultProfile={defaultProfile}
       changing={changing}
       activationNote={note}
       activate={activate}

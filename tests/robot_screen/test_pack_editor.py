@@ -119,3 +119,46 @@ def test_disabled_avatar_is_not_reported_as_active(project):
     assert settings.answer(host, 'GET', '/settings', {})[1]['active_avatar'] == ''
     host.operator.settings.avatar.enabled = True
     assert settings.answer(host, 'GET', '/settings', {})[1]['active_avatar'] == 'orbs/mochi'
+
+
+def test_whole_avatar_selection_composes_persona_voice_and_keeps_instance_state(project):
+    import threading
+    from jaeger_agent.ui.service import Operator
+    from jaeger_agent.ui.avatar_selection import select, runtime_settings
+    from jaeger_agent.ui import settings
+    reply = document(project)
+    profile = reply['document']['default_profile']
+    reply['document']['profiles'][profile]['character'].update(name='Character One', identity={'role':'A complete character', 'voice_id':'am_michael'}, traits={'expression':{'warmth':.95}})
+    assert update(project, reply, profiles=reply['document']['profiles'])[0] == 200
+    op = Operator(project/'instance', background=False)
+    op.settings.avatar.library_dir = str(project/'avatars')
+    op.settings.agent.system_prompt = 'Standing operator instructions'
+    op.settings.voice.voice = 'af_heart'
+    op.store.save('kept-chat', [{'role':'user','content':'Keep my conversation'}])
+    baseline = op.settings.agent.model_dump()
+    host = app(project, op)
+    host.lock = threading.RLock()
+    host.settings = {'stream':{}}
+    host.choice = SimpleNamespace(body_request=lambda *_: None)
+    host.sync_avatar = lambda *_: None
+    try:
+        select(host, 'orbs', {'profile':profile})
+        agent, voice = runtime_settings(op.settings)
+        assert 'Standing operator instructions' in agent.system_prompt and 'Character One' in agent.system_prompt
+        assert voice.voice == 'am_michael'
+        assert op.settings.agent.model_dump() == baseline
+        assert op.settings.voice.voice == 'af_heart'
+        assert op.store.load('kept-chat')[0]['content'] == 'Keep my conversation'
+        assert op.status == 'stopped' and op.runtime is None
+        assert op.settings.avatar_default.pack == 'jaeger'
+        select(host, 'orbs', {'profile':profile,'make_default':True})
+        saved = settings.load(op.settings_path)
+        assert saved.avatar_default.pack == 'orbs' and saved.avatar_default.apply_persona
+        with pytest.raises(pack_document.Conflict):
+            select(host,'orbs',{'revision':'stale'})
+    finally:op.close()
+    other = Operator(project/'instance', background=False)
+    try:
+        assert other.settings.avatar.pack == 'orbs'
+        assert runtime_settings(other.settings)[1].voice == 'am_michael'
+    finally:other.close()

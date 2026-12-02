@@ -137,11 +137,11 @@ JaegerAI service has been qualified end to end on this machine.
 | Resources | Host charts/process inventory and basic runtime limits | Shared heavy-model leases, pressure-triggered throttling/unload and coordinated lifecycle controls | `packages/jaeger-orchestration/src/jaeger_orchestration/governor.py` |
 | Permissions | Read-only mode, per-tool admission, MCP grants and one-action external/scoped software approvals | Reusable scoped/expiring grants, folder grants and associated audit/limits | `packages/jaeger-gateway/src/jaeger_gateway/authorized_tasks.py` |
 | Integrations | Configurable HTTP/stdio MCP, list/card/details views, discovery/grants; Discord/Slack outbound tools | Inbound channel supervision, durable outbox/retry/delivery receipts, additional channel setup. Current desktop has zero configured connections. | `packages/jaeger-channels/src/jaeger_channels/{adapters,relay}.py` |
-| Integration presets | Aether, Discord, Slack, REA, Minecraft, Blender, Resolve and custom MCP | Apple Home/HomeClaw setup and broader channel/device adapters. Minecraft/creative presets require a separate working bridge; a card is not an installed bridge. | `packages/jaeger-ui-features/src/pages/IntegrationsPage.tsx` |
+| Integration presets | Aether, Discord, Slack, REA, Minecraft, Blender, Resolve, Home Assistant, fal.ai and custom MCP | Apple Home/HomeClaw setup and broader channel/device adapters. Minecraft/creative presets require a separate working bridge; a card is not an installed bridge. | `packages/jaeger-ui-features/src/pages/IntegrationsPage.tsx` |
 | Research / production | General web tools, file deliverables and human-scripted Animatronics | Saved research reports with sources; YouTube reference library, captions/intake, scene/pacing analysis and style briefs | `packages/jaeger-orchestration/src/jaeger_orchestration/deep_research.py`; `packages/jaeger-youtube/src/jaeger_youtube/research.py` |
 | Memory / learning | Facts editor, retrieval/history tools; manual skill authoring, proposal/benchmark/package building blocks | Learned-memory inspection/provenance/consolidation and connected AutoDream maintenance/proposal review | `packages/jaeger-memory/src/jaeger_memory/learning.py`; `packages/jaeger-cognition/src/jaeger_cognition/autodream.py` |
 | Browser / remote devices | Browser automation tool and host-dependent remote command tools | Embedded supervised browser, browser history/vault and remote-device enrollment/status workflows | UI `BrowserPane` / `BrowserSettings`; gateway remote-device settings |
-| Import / migration | Agent's own configuration import and personal skills | Preview/import instructions and skills from other agent formats, with permissions kept separate | `packages/jaeger-skills/src/jaeger_skills/importer.py` |
+| Import / migration | Configuration import, personal skills and validated instance archive/restore on next launch | Preview/import instructions and skills from other agent formats, with permissions kept separate | `packages/jaeger-skills/src/jaeger_skills/importer.py` |
 | Voice | Dictation, speaking controls and half-duplex microphone mode | Full continuous/interruptible voice experience and camera/vision UX, plus perceptual/device qualification | Nexus voice/camera controls; current Agent `ui/src/VoiceButtons.tsx` explicitly describes half duplex |
 | Avatar stage | Pack library, shared outputs, square Jaeger default; separate Pill-Bot capsule/screen pack with speech, emotions, waveform and clock | Full JaegerAI AffectEngine/objective mapping and host telemetry HUD integration remain separate | `jaeger_ai/interfaces/nexus/avatars/jaeger/avatar.yaml` and Nexus web avatar renderer |
 | Smaller settings | Grouped persistent settings, appearance, shortcuts, basic completion notifications | Follow-up suggestions, wake-lock and finer notification/completion/approval sound controls | `packages/jaeger-ui-features/src/pages/GatewaySettingsPages.tsx` |
@@ -163,7 +163,8 @@ packs are missing. The Pill-Bot renderer gap is now closed by JaegerAnimation 0.
   not that complete autonomous learning lifecycle.
 - Schedules require a running service. OS wake, restart recovery and exactly-once
   execution across crashes need separate qualification.
-- Configuration export is not a complete instance backup/restore. Deployment,
+- Instance ZIP backup/import/restore is now available, with private credentials
+  optional and external models/avatar libraries excluded. Deployment,
   clean-machine installation and an actual update installer remain release work;
   the current update view compares versions/branches.
 - Physical robot outputs, actuators, LED/NeoPixel devices, camera/audio behavior
@@ -197,3 +198,11 @@ behind contracts and exposed through the existing organized UI.
 Next work: coordinated model/resource lifecycle, inbound channels,
 research/YouTube and memory/learning. Treat continuous voice/vision as
 explicit follow-up work, with device and clean-install acceptance before release.
+
+## Desktop follow-up — December 1, 2026
+
+Whole-avatar selection, staged Deep Think execution, instance archives and scoped
+Home Assistant/fal adapters are now wired into Operator. This updates the original
+audit's manual proposal and configuration-only export limitations. See
+[behavior and remaining limits](desktop_avatar_deepthink.md). Deep sleep and a full
+autonomous learning lifecycle remain unimplemented; no absolute parity claim is made.

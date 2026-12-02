@@ -8,6 +8,7 @@ export type Preset = {
   command?: string;
   args?: string[];
   token_env?: string;
+  allowed_targets?: string[];
 };
 export type IntegrationRow = {
   id: string;
@@ -71,5 +72,7 @@ export const transportName = (transport: string) =>
       stdio: "Local MCP",
       discord: "Discord bot",
       slack: "Slack bot",
+      homeassistant: "Home Assistant",
+      fal: "fal.ai",
     }) as Record<string, string>
   )[transport] || transport;

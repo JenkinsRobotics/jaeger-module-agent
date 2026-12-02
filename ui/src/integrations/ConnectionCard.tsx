@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CatalogTool, Connection } from "../types";
+import { transportName } from "./catalog";
 import { api } from "../api";
 import { Badge, Card, Field, Toggle } from "../operator-pages/controls";
 type Props = {
@@ -64,7 +65,7 @@ export function ConnectionCard({
     setNotice("");
   }, [c.name, c.token_env]);
   const transport = c.transport || "streamable_http",
-    native = transport === "discord" || transport === "slack";
+    native = !["streamable_http", "stdio"].includes(transport);
   async function credential() {
     try {
       await api("/api/credentials", { name: c.token_env, value: secret });
@@ -115,14 +116,18 @@ export function ConnectionCard({
             <option value="streamable_http">Streamable HTTP MCP</option>
             <option value="stdio">Local stdio MCP</option>
             {native && (
-              <option value={transport}>
-                {transport === "slack" ? "Slack bot" : "Discord bot"}
-              </option>
+              <option value={transport}>{transportName(transport)}</option>
             )}
           </select>
         </Field>
-        {transport === "streamable_http" && (
-          <Field label="MCP endpoint">
+        {["streamable_http", "homeassistant"].includes(transport) && (
+          <Field
+            label={
+              transport === "homeassistant"
+                ? "Home Assistant URL"
+                : "MCP endpoint"
+            }
+          >
             <input
               placeholder="http://127.0.0.1:8780/mcp"
               value={c.url}
@@ -181,12 +186,37 @@ export function ConnectionCard({
             {notice && <p role="status">{notice}</p>}
           </div>
         )}
-        {native && (
+        {["discord", "slack"].includes(transport) && (
           <CommaList
             label="Allowed channel IDs (comma-separated)"
             values={c.allowed_channels || []}
             change={(allowed_channels) => change({ allowed_channels })}
           />
+        )}
+        {["homeassistant", "fal"].includes(transport) && (
+          <CommaList
+            label={
+              transport === "fal"
+                ? "Allowed model endpoints (comma-separated)"
+                : "Allowed entity IDs (comma-separated)"
+            }
+            values={c.allowed_targets || []}
+            change={(allowed_targets) => change({ allowed_targets })}
+          />
+        )}
+        {transport === "homeassistant" && (
+          <CommaList
+            label="Allowed services (domain.service, comma-separated)"
+            values={c.allowed_services || []}
+            change={(allowed_services) => change({ allowed_services })}
+          />
+        )}
+        {transport === "fal" && (
+          <p className="muted">
+            Submitting a generation uses your fal account balance. Connection
+            tests only request pricing. Results include media URLs; generated
+            media is not downloaded automatically.
+          </p>
         )}
         <Toggle
           label="Enable this connection"

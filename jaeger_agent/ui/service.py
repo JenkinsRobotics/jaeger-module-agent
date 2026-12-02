@@ -19,11 +19,15 @@ from . import operator_jobs, operator_runtime, operator_conversations, operator_
 class Operator:
     def __init__(self, root: Path, *, runtime_factory=None, devices=None, background=True):
         self.root = root.expanduser().resolve()
+        from .instance_backups import restore_on_start
+        restored = restore_on_start(self.root)
         self.layout = DefaultWorkspace(self.root).create()
         self.layout.credentials_dir = self.root / "credentials"
         bind(self.layout)
         self.settings_path = self.root / "operator.json"
         self.settings = config.load(self.settings_path)
+        if self.settings.avatar_default is not None:
+            self.settings.avatar = self.settings.avatar_default.model_copy(deep=True)
         self.store = RuntimeStore(self.layout.memory_dir / "runtime.sqlite3")
         self.store.recover_tasks()
         self.integrations = Integrations(self.settings.integrations)
@@ -52,6 +56,10 @@ class Operator:
         from .work_cadence import GoalCadence
         self.work_board = WorkBoard(self)
         self.cadence = GoalCadence(self)
+        if restored:
+            self.cadence.store.configure({"enabled": False})
+        from .deepthink import DeepThink
+        self.deepthink = DeepThink(self)
         self.events = deque(maxlen=1000)
         self.event_id = 0
         self.listeners = set()
@@ -82,7 +90,8 @@ class Operator:
             if event == "tool" and any(word in str(text).lower() for word in ("credential", "secret", "token")):
                 data = {**{k: v for k, v in (data or {}).items() if k in {"phase", "call_id", "elapsed_s", "ok", "helper_id", "session"}},
                         "detail": "[credential details hidden]"}
-            session = data.get("session", self.session) if isinstance(data, dict) else self.session
+            default_session = self.deepthink.session or self.session
+            session = data.get("session", default_session) if isinstance(data, dict) else default_session
             row = {"id": self.event_id, "event": event, "text": text, "data": data, "at": time.time(), "request_id": rid, "session": session}
             if rid and event in {"user", "assistant", "thinking", "model_step", "tool", "helper", "steer", "error", "done"}:
                 self.store.activity(row)
@@ -116,6 +125,7 @@ class Operator:
 
 
     def snapshot(self):
+        from .avatar_selection import display_name
         with self.lock:
             return {"application": "jaeger-agent", "state_dir": str(self.root), "ready": self.status == "ready", "status": self.status, "error": self.error,
                     "model": self.settings.agent.model or Path(self.settings.agent.model_path).name,
@@ -124,7 +134,7 @@ class Operator:
                     "current_request": self.current_request, "chat_queue": operator_chat.queue_snapshot(self), "phase": self.phase,
                     "scene": getattr(self.engine, "scene_status", {"waiting": False}),
                     "usage": self.runtime.last_usage if self.runtime else {},
-                    "robot_name": self.settings.robot_name, "robot_profile": self.settings.robot_profile}
+                    "robot_name": display_name(self.settings), "robot_profile": self.settings.robot_profile}
 
 
     def _idle(self):
@@ -244,8 +254,8 @@ class Operator:
         return operator_config.credential(self, name, value)
 
 
-    def _start_runtime(self):
-        return operator_runtime._start_runtime(self)
+    def _start_runtime(self, **options):
+        return operator_runtime._start_runtime(self, **options)
 
 
     def _work(self):

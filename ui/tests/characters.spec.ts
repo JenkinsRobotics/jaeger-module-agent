@@ -36,7 +36,7 @@ test('character, traits, defaults and assets edit and persist through the real p
   await page.getByRole('tab', { name: 'Character', exact: true }).click();
   await expect(page.getByLabel('Role', { exact: true })).toHaveValue('A character under review');
   await page.getByLabel('Soul · core narrative').fill('Updated narrative');
-  await expect(page.getByRole('button', { name: 'Use saved persona in chat' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Activate avatar', exact: true })).toBeDisabled();
   await page.getByRole('tab', { name: 'Traits', exact: true }).click();
   await page.getByRole('slider', { name: 'Warmth' }).focus();
   await page.keyboard.press('Home'); await page.keyboard.press('ArrowRight');
@@ -64,8 +64,11 @@ test('activation, interactive preview and narrow layout work without another age
   test.setTimeout(90000);
   await openCharacter(page);
   await page.getByRole('button', { name: 'Activate avatar', exact: true }).click();
-  await expect(page.getByText(/is active and saved for the next launch/)).toBeVisible();
-  expect((await (await request.get('/api/settings')).json()).avatar.enabled).toBe(true);
+  await expect(page.getByText(/is active for this session/)).toBeVisible();
+  const selected = (await (await request.get('/api/settings')).json()).avatar;
+  expect(selected.enabled).toBe(true);
+  expect(selected.apply_persona).toBe(true);
+  expect(selected.profile).toBe('custom');
   await page.getByRole('tab', { name: 'Looks & controls' }).click();
   await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('mascot_led');
   await page.getByRole('tabpanel').getByRole('button', { name: 'Activate avatar', exact: true }).click();
@@ -175,4 +178,24 @@ test('the Character sidebar and picker retain each character draft independently
   await page.getByRole('button', { name: 'Avatar library', exact: true }).click();
   await page.getByRole('button', { name: 'Character', exact: true }).click();
   await expect(picker).toHaveValue('jaeger');
+});
+
+test('startup defaults include the selected profile and remain separate from temporary activation', async ({page, request}) => {
+  const document = await (await request.get('/packs/jaeger/document')).json();
+  document.document.profiles.alternate = {character:{name:'Alternate character',identity:{role:'Temporary profile'}}};
+  expect((await request.post('/packs/jaeger/document',{headers,data:document})).ok()).toBe(true);
+  await openCharacter(page);
+  await page.getByRole('button',{name:'Make default',exact:true}).click();
+  await expect(page.getByRole('button',{name:'★ Startup default',exact:true})).toBeVisible();
+  await page.getByRole('combobox',{name:'Character profile',exact:true}).selectOption('alternate');
+  await expect(page.getByRole('button',{name:'Make default',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Activate avatar',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Reload active avatar',exact:true})).toBeVisible();
+  const settings = await (await request.get('/api/settings')).json();
+  expect(settings.avatar.profile).toBe('alternate');
+  expect(settings.avatar_default.profile).toBe('custom');
+  await expect.poll(async()=>(await(await request.get('/api/state')).json()).robot_name).toBe('Alternate character');
+  await page.getByRole('combobox',{name:'Character profile',exact:true}).selectOption('custom');
+  await expect(page.getByRole('button',{name:'Activate avatar',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'★ Startup default',exact:true})).toBeVisible();
 });

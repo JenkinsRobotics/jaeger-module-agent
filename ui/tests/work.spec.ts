@@ -39,7 +39,7 @@ test('project sources and Deep Think approval are real persisted records',async(
  await expect(page.getByRole('region',{name:'Selected card'})).toContainText('workspace/outline.md');
  await page.getByRole('navigation',{name:'Agent space views'}).getByRole('button',{name:'Proposals',exact:true}).click();
  const idea='Improve research skill '+Date.now();await page.getByLabel('New proposal').fill(idea);await page.getByRole('button',{name:'Add proposal',exact:true}).click();
- const row=page.locator('.proposal-card').filter({hasText:idea});await expect(row).toContainText('Awaiting approval');await row.getByRole('button',{name:'Approve proposal',exact:true}).click();await expect(row.getByRole('button',{name:'Assign approved task',exact:true})).toBeVisible();
+ const row=page.locator('.proposal-card').filter({hasText:idea});await expect(row).toContainText('Awaiting approval');await row.getByRole('button',{name:'Approve proposal',exact:true}).click();await expect(row.getByRole('button',{name:'Run Deep Think',exact:true})).toBeVisible();
  expect(await(await request.get('/api/tasks')).json()).toEqual(beforeTasks);
  await row.getByRole('button',{name:'Reject proposal',exact:true}).click();
  await page.getByLabel('Filter proposals').selectOption('all');await expect(row).toContainText('Rejected');
@@ -61,7 +61,7 @@ test('goal cadence settings and per-goal enrollment persist with independent opt
  const stored=(await(await request.get('/api/work/board')).json()).cadence;expect(stored.config.enabled).toBe(false);expect(stored.goals[goal.id].enabled).toBe(1);expect(stored.actions).toHaveLength(0);
 });
 test('capability map exposes backend access and unfinished integrations',async({page})=>{
- await page.goto('/#capabilities');await page.getByRole('searchbox',{name:'Search capabilities'}).fill('Deep Think');await expect(page.getByText(/Automatic training, benchmark-based promotion/)).toBeVisible();
+ await page.goto('/#capabilities');await page.getByRole('searchbox',{name:'Search capabilities'}).fill('Deep Think');await expect(page.getByText(/Staged plans, execution, receipt checks/)).toBeVisible();
  await page.getByRole('link',{name:'Open controls →',exact:true}).click();await expect(page.getByRole('heading',{name:'Deep Think proposals',exact:true})).toBeVisible();
 });
 for(const width of [1440,1100,700])test(`work views fit the macOS shell at ${width}px`,async({page})=>{

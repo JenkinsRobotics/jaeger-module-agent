@@ -64,6 +64,8 @@ export function useConnections({
         enabled: false,
         allowed_tools: [],
         allowed_channels: [],
+        allowed_targets: p.allowed_targets || [],
+        allowed_services: [],
         timeout_s: 20,
       },
     ]);

@@ -6,7 +6,7 @@ def answer(screen, method, path, body):
     if app is None or not path.startswith("/api/work/"):
         return None
     if method == "GET" and path == "/api/work/board":
-        return 200, {"cards": app.work_board.snapshot(), "cadence": app.cadence.snapshot()}
+        return 200, {"cards": app.work_board.snapshot(), "cadence": app.cadence.snapshot(), "deepthink": app.deepthink.snapshot()}
     if method != "POST":
         return None
     if path == "/api/work/cards/save":

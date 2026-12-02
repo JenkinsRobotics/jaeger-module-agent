@@ -1,6 +1,8 @@
 """Connection setup metadata shared by tools and the desktop."""
 
 PRESETS = [
+    {"id": "homeassistant", "title": "Home Assistant", "description": "Inspect allowed entities and call explicitly granted services on your Home Assistant server.", "transport": "homeassistant", "url": "http://homeassistant.local:8123", "token_env": "HOME_ASSISTANT_TOKEN"},
+    {"id": "fal", "title": "fal.ai media generation", "description": "Generate images, video or audio with allowed fal model endpoints. Submission is paid; testing only checks model pricing.", "transport": "fal", "token_env": "FAL_KEY", "allowed_targets": ["fal-ai/flux/schnell"]},
     {
         "id": "aether",
         "title": "Aether Studio & Aether-CAD",

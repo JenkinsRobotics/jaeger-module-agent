@@ -9,7 +9,7 @@ import threading
 import uuid
 from .operator_state import ACTIVE_REQUEST
 
-def _start_runtime(self):
+def _start_runtime(self, *, model_override=None, with_voice=True):
     self._shutdown_runtime()
     self._credentials()
     if self.runtime_factory is None:
@@ -17,12 +17,16 @@ def _start_runtime(self):
         factory = DefaultAgentRuntime
     else:
         factory = self.runtime_factory
-    self.runtime = factory(config=self.settings.agent.model_dump())
+    from .avatar_selection import runtime_settings, display_name
+    agent_settings, voice_settings = runtime_settings(self.settings)
+    if model_override:
+        agent_settings = agent_settings.model_copy(update=model_override)
+    self.runtime = factory(config=agent_settings.model_dump())
     self.runtime.extra_tools = self.integrations.tools()
     from .agent_identity import set_name
     self.runtime.host_services = {"integrations": lambda: self.integrations,
                                   "set_name": lambda name: set_name(self, name),
-                                  "identity_name": lambda: self.settings.robot_name}
+                                  "identity_name": lambda: display_name(self.settings)}
     from .permissions import tool_policy
     self.runtime.permission_policy = tool_policy(self.settings.agent, self.approvals)
     service = self
@@ -38,13 +42,13 @@ def _start_runtime(self):
     self.runtime.start(events=Events())
     if self.runtime.helpers:
         self.runtime.helpers.emit = lambda kind, data: self.emit(kind, data.get("name", ""), data=data)
-    if self.settings.voice.enabled:
+    if self.settings.voice.enabled and with_voice:
         if threading.current_thread() is not threading.main_thread():
             raise RuntimeError("Voice must run on the owning process's main thread; use python -m jaeger_agent.ui")
         from ..core.engine import GemmaMultimodal
         from ..core.config import MultimodalConfig
         from ..core.audio import Speaker
-        v = self.settings.voice
+        v = voice_settings
         def event(e):
             if e.kind == "audio":
                 return  # audio plays on this robot; never duplicate it in the operator browser

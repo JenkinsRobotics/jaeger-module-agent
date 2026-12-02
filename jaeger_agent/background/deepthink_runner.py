@@ -110,10 +110,17 @@ def _skill_review_check(layout: Any, description: str) -> (
 
 
 def run_one_task(client: Any, queue: Any, layout: Any, task: Any,
-                 run_command_fn: Callable[..., str]) -> str:
+                 run_command_fn: Callable[..., str], *, on_stage=None, check_cancel=None, verify=None) -> str:
     """Drive one Deep Think task through the staged pipeline. Returns the
     settle action ("done" / "retried:<id>" / "failed")."""
+    def stage(name):
+        if check_cancel:
+            check_cancel()
+        if on_stage:
+            on_stage(name)
+
     description = (task.description or "").strip()
+    stage("Planning")
 
     # Stage 1 — PLAN (checkpoint saved before any execution).
     plan = _generate_plan(client, description)
@@ -137,10 +144,12 @@ def run_one_task(client: Any, queue: Any, layout: Any, task: Any,
             "\n\nYOUR EXECUTION PLAN (follow it; adapt only when a step "
             f"fails):\n{plan}"
         )
+    stage("Executing")
     answer = run_command_fn(client, prompt, session_key=f"daemon_{task.id}")
 
     # Stage 3+4 — VERIFY on observable evidence, then SETTLE.
-    return settle_task(queue, layout, task, answer, extra_check=extra)
+    stage("Verifying")
+    return settle_task(queue, layout, task, answer, extra_check=extra, verify=verify)
 
 
 __all__ = ["run_one_task"]

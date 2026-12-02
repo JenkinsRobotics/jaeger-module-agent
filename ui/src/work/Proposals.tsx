@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { ReplyMarkdown } from "../ReplyMarkdown";
+import { DeepThinkControls, PlanCheckpoint } from "./DeepThinkControls";
 import { TaskReceipt } from "./TaskReceipt";
 import { type Work, type BoardData, type Act, running } from "./types";
 export function Proposals({
@@ -26,11 +27,20 @@ export function Proposals({
     });
   return (
     <section className="work-section">
+      {data.deepthink && (
+        <DeepThinkControls
+          state={data.deepthink}
+          busy={busy}
+          act={act}
+          refresh={refresh}
+        />
+      )}
       <h3>Deep Think proposals</h3>
       <p className="workspace-note">
         The existing skill-development queue, including agent-proposed work.
-        Approval makes a task available to assign to the primary agent. It does
-        not start an automatic training run or switch models.
+        Approved work uses the staged planner, execution and receipt checks.
+        Unverified work gets one informed retry; completion still needs your
+        review.
       </p>
       <form
         className="workspace-actions"
@@ -82,19 +92,21 @@ export function Proposals({
               <header>
                 <h3>{card.title}</h3>
                 <span className="work-status">
-                  {card.tags.includes("rejected")
-                    ? "Rejected"
-                    : active
-                      ? "Working"
-                      : card.review_required
-                        ? "Review result"
-                        : card.column === "backlog"
-                          ? "Awaiting approval"
-                          : card.column === "ready"
-                            ? "Approved"
-                            : card.column === "done"
-                              ? "Reviewed"
-                              : card.column}
+                  {card.tags.includes("failed")
+                    ? "Verification failed"
+                    : card.tags.includes("rejected")
+                      ? "Rejected"
+                      : active
+                        ? "Working"
+                        : card.review_required
+                          ? "Review result"
+                          : card.column === "backlog"
+                            ? "Awaiting approval"
+                            : card.column === "ready"
+                              ? "Approved"
+                              : card.column === "done"
+                                ? "Reviewed"
+                                : card.column}
                 </span>
               </header>
               <small>
@@ -129,7 +141,7 @@ export function Proposals({
                       })
                     }
                   >
-                    Assign approved task
+                    Run Deep Think
                   </button>
                 )}
                 {card.review_required && (
@@ -149,6 +161,8 @@ export function Proposals({
                   </button>
                 )}
               </div>
+              {card.attempts > 0 && <PlanCheckpoint id={card.id} />}
+              {card.result && <p className="workspace-note">{card.result}</p>}
               {task ? (
                 <TaskReceipt {...{ task, work, busy, act, refresh }} />
               ) : (
@@ -169,9 +183,9 @@ export function Proposals({
         </div>
       )}
       <p className="workspace-note">
-        Automatic skill training, benchmark promotion and rollback are not
-        connected to the desktop runtime yet. This view exposes the saved queue
-        and manual work without claiming those integrations are finished.
+        Skill-review tasks must record a new revision to pass verification.
+        General tasks require a successful change receipt. These checks do not
+        guarantee every task is correct or automatically train model weights.
       </p>
     </section>
   );

@@ -7,9 +7,8 @@ Unsaved drafts remain separate for each pack when switching characters.
 
 Avatar library retains gallery/list views, filtering, sorting and the quick
 Details pane. Portrait cards show artwork, role, revision, appearance count and
-up to three strongest authored traits. **Activate** saves the default appearance
-for future launches; **Open character** goes to the Character page. Cards without
-a renderable appearance retain the editor action with activation disabled. Trait
+up to three strongest authored traits. **Activate** selects the whole avatar for this session; **Open character** goes
+to the Character page. Persona-only packs can be selected without a renderer. Trait
 numbers are authored preferences, not skill measurements or invented levels.
 
 The Character workspace provides:
@@ -28,13 +27,17 @@ The Character workspace provides:
 - **Pack settings:** metadata, default profile/appearance, new profiles, validated
   advanced profile/appearance JSON, and read-only source provenance.
 
-**Activate avatar** uses the existing body switch and saves the appearance for the
-next launch. **Reload active avatar** reloads saved appearance changes. Activation
-in Operator does not replace its persona, conversation or permissions. **Use saved
-persona in chat** is separate and explicitly replaces standing instructions, with
-an optional preferred voice change through the existing chat configuration path.
-Hosts without Operator keep their existing persona policy; the apply button is
-unavailable there.
+**Activate avatar** selects the saved character profile, traits, preferred voice
+and appearance together. Character instructions compose over the instance's
+standing instructions; they do not overwrite them. **Reload active avatar**
+applies saved edits. **Make default** separately chooses the profile and appearance
+to restore at startup. A temporary selection does not replace that startup choice.
+A stopped runtime stays stopped; an already running runtime is reconfigured through
+its existing lifecycle. The character-facing name follows the selected profile.
+
+Conversations, private memory, credentials, model choice and permissions remain
+owned by the instance. Pack saving alone never changes the live persona. Hosts
+without Operator retain their existing host-owned identity/body-switch contract.
 
 The editor writes only the library's canonical `avatar.yaml`. Draft validation
 uses the animation slot's public pack reader in an isolated directory, without
@@ -46,5 +49,5 @@ through this editor; packs cannot supply runtime credentials or permissions.
 
 Tests use temporary libraries, not the user's canonical packs. They cover real
 save/reload, source preservation, invalid/stale edits, activation, a live preview,
-new profiles, draft recovery and narrow layouts. Applying a persona is checked at
-the shared runtime configuration boundary; voice quality is not qualified here.
+new profiles, draft recovery and narrow layouts. Whole-avatar selection and startup defaults are checked at the shared runtime
+configuration boundary; voice quality is not qualified here.

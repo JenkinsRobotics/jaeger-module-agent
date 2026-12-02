@@ -25,6 +25,9 @@ class Integrations:
         self.health: dict[str, dict] = {}
 
     async def _request(self, cfg, tool=None, arguments=None):
+        if cfg.transport in {"homeassistant", "fal"}:
+            from .creative_home_transport import request
+            return await asyncio.to_thread(request, cfg, tool, arguments)
         if cfg.transport in {"discord", "slack"}:
             from .messaging_transport import request
 
@@ -77,6 +80,9 @@ class Integrations:
             result = self.request(server)
             if result.get("ok"):
                 result["tools"] = [t for t in result["tools"] if t["name"] in cfg.allowed_tools]
+                if cfg.transport in {"homeassistant", "fal"}:
+                    result["allowed_targets"] = list(cfg.allowed_targets)
+                    result["allowed_services"] = list(cfg.allowed_services)
                 if cfg.transport in {"discord", "slack"}:
                     result["allowed_channels"] = list(cfg.allowed_channels)
             return result

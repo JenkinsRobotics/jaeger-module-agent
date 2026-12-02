@@ -78,7 +78,7 @@ def verify_outcome(layout: Any, task_id: str,
 
 
 def settle_task(queue: Any, layout: Any, task: Any, answer: str,
-                extra_check: Any = None) -> str:
+                extra_check: Any = None, verify: Any = None) -> str:
     """Decide a finished Deep Think run's fate from observable evidence.
 
     ``extra_check`` is an optional per-task-type verifier (a callable
@@ -88,7 +88,7 @@ def settle_task(queue: Any, layout: Any, task: Any, answer: str,
     Returns the action taken: ``"done"``, ``"retried"`` (one bounded replan
     cycle — the retry is queued pre-approved with the failure evidence
     appended), or ``"failed"`` (a retry that failed again; never loops)."""
-    ok, evidence = verify_outcome(layout, task.id, answer)
+    ok, evidence = (verify or verify_outcome)(layout, task.id, answer)
     if ok and callable(extra_check):
         extra_ok, extra_reason = extra_check()
         if not extra_ok:

@@ -1,3 +1,40 @@
+# Whole avatars, desktop Deep Think and instance recovery — December 1, 2026
+
+Avatar activation now composes the selected profile, traits, preferred voice and
+appearance together over the host's standing configuration. Temporary selection
+and startup defaults are separate, including the profile within a pack. The
+character-facing name follows that profile; conversations, memory, credentials,
+model selection and permissions remain instance-owned. Persona-only packs work.
+
+Agent space → Proposals now uses the existing staged Deep Think runner through
+the primary worker: saved planning checkpoint, execution, request-specific receipt
+verification, a bounded informed retry, cancellation and optional idle scheduling.
+Model overrides restore the chat model afterwards. This is skill-work automation,
+not neural-weight training or full deep sleep.
+
+Settings → Data controls supports validated instance ZIP backup/import and restore
+on next launch, with a retained recovery copy and paused automation. SQLite
+snapshots are consistent; external model/avatar libraries remain references.
+Credentials are optional. Home Assistant and fal.ai use scoped native adapters in
+the existing integration browser and permission system, disabled initially.
+
+The native desktop now supervises its own backend process. Unexpected exit
+recovers the settings/chat service without restarting inference or replaying work;
+restarts are bounded. Separately owned backends remain under their host's control.
+The reported disconnect was recovered, but its original exit cause was not logged.
+
+Validation: the full Python suite passed 1,013 tests; an additional real-subprocess
+failure/recovery test passed, as did archive checks after final validation changes.
+62 UI unit tests and 25 distinct real-server browser workflows passed across this
+pass (including character profiles, integration configuration, archive lifecycle
+and Deep Think settings). Production build/typecheck, focused Ruff and diff checks
+passed. Desktop/narrow layouts were inspected. No live Home Assistant device,
+paid fal generation or perceptual voice-quality test was performed.
+
+Implementation is split between focused archive, avatar-selection, Deep Think,
+transport and process-supervision modules. See
+[behavior and limits](../../../docs/desktop_avatar_deepthink.md).
+
 # Portrait library and standalone Character page — December 1, 2026
 
 Character is now a first-class Avatar sidebar page alongside Avatar library,

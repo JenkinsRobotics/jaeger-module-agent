@@ -68,7 +68,7 @@ def cancel_task(self, task_id):
             self.requests[task_id].set()
             if task_id == self.current_request:
                 if self.runtime:
-                    self.runtime.interrupt(session_key=self.session)
+                    self.runtime.interrupt(session_key=self.deepthink.session or self.session)
                 if self.engine:
                     self.engine.force_listen()
         if self.runtime and self.runtime.helpers:

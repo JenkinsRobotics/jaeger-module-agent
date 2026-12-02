@@ -26,11 +26,13 @@ export type AgentSettings = {
   disabled_tools: string[];
 };
 export type Connection = {
-  transport?: "streamable_http" | "stdio" | "discord" | "slack";
+  transport?: "streamable_http" | "stdio" | "discord" | "slack" | "homeassistant" | "fal";
   preset?: string;
   command?: string;
   args?: string[];
   allowed_channels?: string[];
+  allowed_targets?: string[];
+  allowed_services?: string[];
   name: string;
   url: string;
   token_env: string;

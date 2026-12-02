@@ -65,7 +65,26 @@ export type Cadence = {
   next_eligible_in_s: number;
   waiting_for: string;
 };
-export type BoardData = { cards: Card[]; cadence: Cadence };
+export type DeepThink = {
+  config: {
+    enabled: boolean;
+    cooldown_s: number;
+    max_actions_per_hour: number;
+    model: string;
+    model_path: string;
+  };
+  stage: string;
+  active: boolean;
+  card_id: string;
+  waiting_for: string;
+  next_eligible_in_s: number;
+  actions_last_hour: number;
+};
+export type BoardData = {
+  cards: Card[];
+  cadence: Cadence;
+  deepthink?: DeepThink;
+};
 export type Act = (fn: () => Promise<void>) => Promise<void>;
 export const running = (t: Task) => ["queued", "running"].includes(t.status);
 export const when = (n: number) =>

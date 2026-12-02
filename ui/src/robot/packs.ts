@@ -2,7 +2,7 @@
 import { call } from './api.ts';
 import type { Look } from './players.ts';
 
-export type Pack = { pack: string; name: string; version: string; description: string; author: string; license: string; card: boolean; role?: string; default_representation?: string | null; traits?: {name: string; value: number}[] };
+export type Pack = { pack: string; name: string; version: string; description: string; author: string; license: string; card: boolean; role?: string; default_representation?: string | null; default_profile?: string | null; traits?: {name: string; value: number}[] };
 export type Shelf = Pack & { looks: Look[] };
 export type Kind = 'all' | '3d' | '2d' | 'led';
 export type Sort = { by: 'name' | 'version' | 'looks'; down: boolean };

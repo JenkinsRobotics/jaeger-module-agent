@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { useCharacterDocument } from "./useCharacterDocument";
 import { cardUrl, fileUrl, type Shelf } from "../../packs";
-import type { Look } from "../../players";
+import type { ActivateAvatar } from "../../usePackLibrary";
 import { PackFiles } from "../demo/PackFiles";
 import { CharacterFields, Traits } from "./CharacterFields";
 import { CharacterLooks } from "./CharacterLooks";
 import { PackParameters } from "./PackParameters";
-import { applyPersona, checkDocument } from "./character";
+import { checkDocument } from "./character";
 import "./character.css";
 
 const TABS = [
@@ -21,6 +21,9 @@ const TABS = [
 export function CharacterWorkspace({
   pack,
   worn,
+  selectedProfile,
+  defaultAvatar,
+  defaultProfile,
   changing,
   activationNote,
   activate,
@@ -29,9 +32,12 @@ export function CharacterWorkspace({
 }: {
   pack: Shelf;
   worn: string;
+  selectedProfile: string;
+  defaultAvatar: string;
+  defaultProfile: string;
   changing: boolean;
   activationNote: string;
-  activate: (l: Look) => void;
+  activate: ActivateAvatar;
   selector: ReactNode;
   refresh: () => void;
 }) {
@@ -44,18 +50,22 @@ export function CharacterWorkspace({
     look,
     setLook,
     message,
-    setMessage,
     error,
     busy,
     dirty,
     reload,
     save,
-    run,
   } = useCharacterDocument(pack.pack, refresh);
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Overview"),
-    [voice, setVoice] = useState(false);
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
   const sheet = draft?.profiles[profile]?.character;
   const selectedLook = pack.looks.find((l) => l.key === look);
+  const canActivate =
+    !dirty && !busy && !changing && !!(sheet || selectedLook?.body);
+  const selectAvatar = (make_default = false) =>
+    activate(
+      { pack: pack.pack, key: look },
+      { profile, revision: loaded?.revision, make_default },
+    );
   return (
     <div className="character-workspace">
       <header>
@@ -107,15 +117,22 @@ export function CharacterWorkspace({
                 {worn.split("/")[0] === pack.pack ? " · Active avatar" : ""}
               </small>
             </div>
-            <button
-              disabled={!selectedLook?.body || changing || busy}
-              onClick={() => selectedLook && activate(selectedLook)}
-            >
-              {worn === `${pack.pack}/${look}`
+            <button disabled={!canActivate} onClick={() => void selectAvatar()}>
+              {worn === `${pack.pack}/${look}` && selectedProfile === profile
                 ? "Reload active avatar"
                 : "Activate avatar"}
             </button>
+            <button
+              disabled={!canActivate}
+              onClick={() => void selectAvatar(true)}
+            >
+              {defaultAvatar === `${pack.pack}/${look}` &&
+              defaultProfile === profile
+                ? "★ Startup default"
+                : "Make default"}
+            </button>
           </div>
+          {dirty && <p>Save changes before activating this avatar.</p>}
           <nav
             className="character-tabs"
             aria-label="Character panels"
@@ -189,45 +206,11 @@ export function CharacterWorkspace({
                       })
                     }
                   />
-                  <section className="character-apply">
-                    <h3>Use this character in chat</h3>
-                    <p>
-                      Applies the saved profile as the agent’s standing
-                      instructions. Existing standing instructions are replaced;
-                      conversation history, tools and permissions are retained.
-                    </p>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={voice}
-                        onChange={(e) => setVoice(e.target.checked)}
-                        disabled={!sheet.identity?.voice_id}
-                      />{" "}
-                      Use preferred voice too
-                    </label>
-                    <button
-                      disabled={!loaded?.chat_supported || dirty || busy}
-                      onClick={() =>
-                        run(async () => {
-                          await applyPersona(
-                            pack.pack,
-                            profile,
-                            loaded!.revision,
-                            voice,
-                          );
-                          setMessage(
-                            "Saved persona applied. The agent is preparing with the same conversation.",
-                          );
-                        })
-                      }
-                    >
-                      Use saved persona in chat
-                    </button>
-                    {!loaded?.chat_supported && (
-                      <p>This host manages the live persona separately.</p>
-                    )}
-                    {dirty && <p>Save your changes before applying.</p>}
-                  </section>
+                  <p className="character-hint">
+                    Activate avatar applies this saved character, traits,
+                    preferred voice and appearance together. Your agent’s memory
+                    and permissions stay with its instance.
+                  </p>
                 </>
               ) : (
                 <p>
@@ -257,8 +240,10 @@ export function CharacterWorkspace({
                 selected={look}
                 choose={setLook}
                 worn={worn}
-                changing={changing}
-                activate={activate}
+                changing={changing || dirty || busy}
+                activate={(appearance) =>
+                  activate(appearance, { profile, revision: loaded?.revision })
+                }
               />
             )}
             {tab === "Assets" && <PackFiles pack={pack.pack} />}

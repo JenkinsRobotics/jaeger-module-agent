@@ -61,12 +61,25 @@ def default_agent():
                        persist_sessions=True, record_history=True, helpers_enabled=True)
 
 
+class DeepThinkSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = False
+    cooldown_s: int = Field(default=900, ge=60, le=86400)
+    max_actions_per_hour: int = Field(default=2, ge=1, le=12)
+    # Empty retains the primary model and provider. Policy always stays with the instance.
+    model: str = Field(default="", max_length=300)
+    model_path: str = Field(default="", max_length=2048)
+
+
 class AvatarSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     enabled: bool = True
     library_dir: str = str(Path(__file__).parent / "avatars")
     pack: str = Field(default="jaeger", pattern=r"^[a-zA-Z0-9_-]{1,80}$")
     representation: str = "mascot_2d"
+    profile: str = ""
+    apply_persona: bool = False
+    use_voice: bool = True
     accent: str = Field(default="#5b8fff", pattern=r"^#[0-9a-fA-F]{6}$")
     width: int = Field(default=512, ge=16, le=2048)
     height: int = Field(default=512, ge=16, le=2048)
@@ -96,9 +109,11 @@ class Settings(BaseModel):
     robot_profile: str = Field(default="generic", pattern=r"^[a-zA-Z0-9_-]{1,40}$")
     agent: AgentConfig = Field(default_factory=default_agent)
     avatar: AvatarSettings = Field(default_factory=AvatarSettings)
+    avatar_default: AvatarSettings | None = None
     appearance: Appearance = Field(default_factory=Appearance)
     voice: VoiceSettings = Field(default_factory=VoiceSettings)
     app: AppSettings = Field(default_factory=AppSettings)
+    deepthink: DeepThinkSettings = Field(default_factory=DeepThinkSettings)
     automation: AutomationSettings = Field(default_factory=AutomationSettings)
     integrations: list[Integration] = Field(default_factory=list, max_length=32)
 
