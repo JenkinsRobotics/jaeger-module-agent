@@ -1,3 +1,18 @@
+# JaegerAI parity review — December 1, 2026
+
+Compared Agent `42b697f` with published JaegerAI v1.0.5 source `822a3437d`.
+The desktop is ready on local Gemma, but import/release completion is not
+claimed. The audit reproduced a standalone `list_models` import failure and
+a terminal permission request denied without reaching desktop approval. It
+also confirmed that the second body UI and optional full Pill-Bot stage remain
+unconsolidated/unimported, respectively. No runtime code or settings changed.
+
+See `docs/jaeger_ai_parity_review_20261201.md` for evidence, backend feature gaps,
+intentional differences and remaining device/deployment qualification. CLI
+selfcheck passed 19 checks; these checks do not catch the reproduced execution
+gaps. External integrations are implemented but none are configured on this
+instance, so they were not live-qualified by this review.
+
 # Agent profile icon — December 1, 2026
 
 The bottom sidebar profile and its menu now represent the agent independently
