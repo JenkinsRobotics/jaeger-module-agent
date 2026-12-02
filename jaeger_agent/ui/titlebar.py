@@ -19,15 +19,34 @@ def draw_under(window):
         bar.setBackgroundColor_(AppKit.NSColor.clearColor())
 
     def drag(x=0, y=0):
-        """The page asks to be dragged (pywebview's drag script). macOS moves the window itself: pywebview's own
-        arithmetic uses the monitor the app started on, and throws the window to an edge when there are two."""
+        """The page asks to be dragged (pywebview's drag script). The window then follows the pointer until the
+        button is up. pywebview's own arithmetic uses the monitor the app started on, and throws the window to an
+        edge when there are two; this uses only the pointer's place, which is the same on every monitor."""
         from PyObjCTools import AppHelper
 
-        def start():
-            event = AppKit.NSApp.currentEvent()
-            if event is not None and AppKit.NSEvent.pressedMouseButtons() & 1:  # the script also calls after the button is up
-                ns.performWindowDragWithEvent_(event)
+        def follow():
+            if not held():
+                grip.clear()
+                return
+            at = AppKit.NSEvent.mouseLocation()
+            ns.setFrameOrigin_((at.x + grip[0], at.y + grip[1]))
+            AppHelper.callLater(1 / 120, follow)
 
-        AppHelper.callAfter(start)
+        def begin():
+            if grip or not held():  # already following, or a late call after the button is up
+                return
+            at, corner = AppKit.NSEvent.mouseLocation(), ns.frame().origin
+            grip.extend((corner.x - at.x, corner.y - at.y))
+            follow()
 
+        AppHelper.callAfter(begin)
+
+    grip = []  # while dragging: where the window's corner is from the pointer
     window.move = drag
+
+
+def held():
+    """Whether the main mouse button is down."""
+    import AppKit
+
+    return bool(AppKit.NSEvent.pressedMouseButtons() & 1)
