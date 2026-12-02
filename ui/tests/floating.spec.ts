@@ -117,8 +117,10 @@ test("floating input creates one chat, preserves failed drafts, and hands off af
   });
   await page.goto("/?surface=floating");
   const input = page.getByRole("combobox", { name: "Floating message" });
-  await expect(page.getByText("Jaeger is ready")).toBeVisible();
   await input.fill("A new conversation from Floating Input");
+  await expect(
+    page.getByRole("button", { name: "Send message", exact: true }),
+  ).toBeEnabled();
   await input.press("Enter");
   await expect(page.getByRole("alert")).toContainText(
     "Temporary delivery failure",
@@ -186,8 +188,18 @@ test("floating commands and inline controls fit small windows and both themes", 
         )
         .toBe(true);
       const row = await page.locator(".floating-input-row").boundingBox();
-      const footer = await page.locator(".floating-footer").boundingBox();
-      expect(footer!.y).toBeGreaterThanOrEqual(row!.y + row!.height);
+      const controls = await page.locator(".floating-controls").boundingBox();
+      expect(controls!.y).toBeGreaterThanOrEqual(row!.y + row!.height);
+      for (const label of ["Commands /", "Open chat", "Shortcuts"]) {
+        await expect(
+          page.getByRole("button", { name: label, exact: true }),
+        ).toHaveCount(0);
+      }
+      if (width === 720) {
+        expect(
+          (await page.locator(".floating-input").boundingBox())!.height,
+        ).toBeLessThanOrEqual(120);
+      }
       await page.screenshot({
         path: `/tmp/jaeger-floating-${theme}-${width}.png`,
       });

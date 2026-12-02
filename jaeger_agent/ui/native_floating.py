@@ -42,7 +42,7 @@ class FloatingInput:
         if native is None:
             return
         area, frame = native.screen().visibleFrame(), native.frame()
-        height = min(max(132, height), 620, area.size.height - 48)
+        height = min(max(112, height), 620, area.size.height - 48)
         if abs(frame.size.height - height) < 2:
             return
         # Expand upward and return to the same bottom offset when controls close.

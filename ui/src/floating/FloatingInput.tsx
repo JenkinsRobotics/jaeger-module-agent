@@ -127,39 +127,17 @@ export function FloatingInput() {
             ×
           </button>
         </div>
-        <div className="floating-footer">
-          <span role="status">
+        {(sending ||
+          working ||
+          ["starting", "switching"].includes(state.status)) && (
+          <p className="floating-hint" role="status">
             {sending
               ? "Sending…"
-              : connectionError
-                ? "Disconnected"
-                : working
-                  ? `${state.phase || "Working"} · ${state.queued} queued`
-                  : state.status === "ready"
-                    ? `${state.robot_name} is ready`
-                    : state.status}
-          </span>
-          <div>
-            <button
-              type="button"
-              onClick={() => {
-                change("/");
-                input.current?.focus();
-              }}
-            >
-              Commands /
-            </button>
-            <button type="button" onClick={() => void openPage("chat")}>
-              Open chat
-            </button>
-            <button
-              type="button"
-              onClick={() => void openPage("desktop-settings")}
-            >
-              Shortcuts
-            </button>
-          </div>
-        </div>
+              : working
+                ? `${state.phase || "Working"} · ${state.queued} queued`
+                : state.status}
+          </p>
+        )}
         {working && target === "new" && !command && (
           <p className="floating-hint">
             Choose Current chat to {commands.busyMode} a follow-up while the

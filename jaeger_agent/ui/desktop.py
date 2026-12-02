@@ -145,7 +145,7 @@ def main(argv=None):
     rich = webview.create_window("Jaeger Agent — Rich TUI", client.url + "/?surface=tui", width=760, height=660, min_size=(400, 320), background_color="#0b0e14", hidden=not args.rich_tui, js_api=ChatNavigation())
     quick = webview.create_window("Jaeger Agent — Chat", client.url + inset("/?surface=quick"), width=840, height=760, min_size=(390, 420), background_color="#111722", hidden=True, js_api=ChatNavigation())
     floating = webview.create_window("Jaeger Agent — Floating Input", client.url + "/?surface=floating",
-                                    width=720, height=150, min_size=(360, 132), hidden=True, frameless=True,
+                                    width=720, height=112, min_size=(360, 112), hidden=True, frameless=True,
                                     easy_drag=False, resizable=False, on_top=True, transparent=True, js_api=ChatNavigation())
     native = []
     native_error = [""]

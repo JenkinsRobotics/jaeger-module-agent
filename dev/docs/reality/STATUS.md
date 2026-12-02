@@ -1,3 +1,12 @@
+# Floating Input simplification — December 1, 2026
+
+Removed the Commands, Open chat and Shortcuts row from Floating Input, along
+with its idle status caption. The resting popup is now about 116px tall and
+contains the message/target row and shared chat controls. Active work and errors
+remain visible when relevant; typed slash commands still work. Four focused
+browser scenarios, three native/settings tests, build/typecheck and diff checks
+passed. Desktop and narrow light/dark layouts were inspected.
+
 # Compact menu and Floating Input — December 1, 2026
 
 The macOS menu has a third, additive **Lilith compact** layout: agent portrait,

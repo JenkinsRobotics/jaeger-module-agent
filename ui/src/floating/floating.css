@@ -6,7 +6,7 @@ body:has(.floating-input) {
 .floating-input {
   box-sizing: border-box;
   width: 100%;
-  min-height: 132px;
+  min-height: 112px;
   max-height: 620px;
   overflow: auto;
   padding: 0 16px 12px;
@@ -94,37 +94,6 @@ body:has(.floating-input) {
   color: var(--dim);
   font-size: 20px;
 }
-.floating-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-  padding-top: 9px;
-  border-top: 1px solid var(--line);
-  font-size: 11px;
-  color: var(--dim);
-}
-.floating-footer > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-transform: capitalize;
-}
-.floating-footer > div {
-  display: flex;
-  gap: 5px;
-  flex-shrink: 0;
-}
-.floating-footer button {
-  border: 0;
-  border-radius: 7px;
-  background: var(--aether-color-bg-control, var(--panel2));
-  color: var(--ink);
-  padding: 5px 8px;
-  font-size: 11px;
-  box-shadow: none;
-}
 .floating-input .command-completion {
   position: static;
   max-height: 260px;
@@ -200,11 +169,5 @@ body:has(.floating-input) {
   .floating-input-row select {
     margin-left: 31px;
     margin-right: auto;
-  }
-  .floating-footer {
-    flex-wrap: wrap;
-  }
-  .floating-footer > div {
-    margin-left: auto;
   }
 }
