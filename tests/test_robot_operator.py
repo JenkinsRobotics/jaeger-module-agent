@@ -274,6 +274,41 @@ def test_conversation_api_keeps_history_and_origin_guard(operator):
         server.server_close()
 
 
+def test_chat_export_keeps_all_turns_and_refuses_other_sessions_and_origins(operator):
+    for i in range(601):
+        operator.store.record('robot', f'Question {i}', f'Answer {i}', 'completed')
+    operator.store.add_conversation('other')
+    operator.store.record('other', 'Other question', 'Other private answer', 'completed')
+    operator.store.record('helper-private', 'Helper task', 'Helper private answer', 'completed')
+    server = create_server(operator, 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{server.server_address[1]}'
+    try:
+        with urlopen(base + '/api/conversation') as response:
+            assert len(json.load(response)['history']) == 100
+        with urlopen(base + '/api/conversation/export?session=robot') as response:
+            value = json.load(response)
+            assert len(value['history']) == 601
+            assert value['history'][0]['answer'] == 'Answer 0'
+            assert value['history'][-1]['answer'] == 'Answer 600'
+            assert 'private answer' not in json.dumps(value)
+        assert len(operator.store.export_conversations()) == 2
+        assert len(operator.store.export_conversations('robot')) == 1
+        for session in ('other', 'helper-private', ''):
+            with pytest.raises(HTTPError) as exc:
+                urlopen(base + '/api/conversation/export?session=' + session)
+            assert exc.value.code == 422
+        with pytest.raises(HTTPError) as exc:
+            urlopen(Request(base + '/api/conversation/export?session=robot',
+                            headers={'Origin': 'https://hostile.example'}))
+        assert exc.value.code == 403
+        assert operator.session == 'robot'
+        assert operator.store.history('robot')[-1]['answer'] == 'Answer 600'
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_slow_sse_consumer_gets_resync_instead_of_unbounded_queue(operator):
     listener=operator.listen()
     for i in range(300):

@@ -119,7 +119,7 @@ def main(argv=None):
     displays.api = ChatNavigation()
     window = webview.create_window("Jaeger Agent", client.url + inset("/") + "#" + args.page, width=1440, height=960,
                                    min_size=(680, 500), background_color="#111722", hidden=args.rich_tui, js_api=ChatNavigation())
-    rich = webview.create_window("Jaeger Agent — Rich TUI", client.url + "/?surface=tui", width=760, height=660, min_size=(400, 320), background_color="#0b0e14", hidden=not args.rich_tui)
+    rich = webview.create_window("Jaeger Agent — Rich TUI", client.url + "/?surface=tui", width=760, height=660, min_size=(400, 320), background_color="#0b0e14", hidden=not args.rich_tui, js_api=ChatNavigation())
     quick = webview.create_window("Jaeger Agent — Chat", client.url + inset("/?surface=quick"), width=840, height=760, min_size=(390, 420), background_color="#111722", hidden=True, js_api=ChatNavigation())
     native = []
     native_error = [""]

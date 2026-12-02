@@ -133,6 +133,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, self.app.activity())
                 if path == "/api/conversation":
                     return self.reply(200, self.app.conversation())
+                if path == "/api/conversation/export":
+                    from .operator_conversations import export_conversation
+                    session = dict(parse_qsl(urlsplit(self.path).query)).get("session")
+                    return self.reply(200, export_conversation(self.app, session))
                 if path == "/api/history":
                     return self.reply(200, self.app.store.history(self.app.session))
                 if path == "/api/tasks":

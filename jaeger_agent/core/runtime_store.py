@@ -71,12 +71,13 @@ class RuntimeStore:
             rows = self.db.execute("SELECT * FROM turns WHERE session=? ORDER BY id DESC LIMIT ?", (session, max(1, min(limit, 500)))).fetchall()
             return [dict(r) for r in reversed(rows)]
 
-    def export_conversations(self):
+    def export_conversations(self, session: str | None = None):
         """Export all operator turns, without the UI's 500-row paging limit."""
         with self._lock:
             return [{**dict(row), "turns": [dict(turn) for turn in self.db.execute(
                 "SELECT * FROM turns WHERE session=? ORDER BY id", (row["id"],)).fetchall()]}
-                for row in self.db.execute("SELECT * FROM conversations ORDER BY created").fetchall()]
+                for row in self.db.execute("SELECT * FROM conversations WHERE (? IS NULL OR id=?) ORDER BY created",
+                                           (session, session)).fetchall()]
 
     def add_conversation(self, session: str):
         with self._lock, self.db:

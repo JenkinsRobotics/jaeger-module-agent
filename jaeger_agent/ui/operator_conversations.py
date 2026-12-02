@@ -26,6 +26,18 @@ def conversation(self):
                 "activity": self.activity(), "conversations": self.store.conversations()}
 
 
+def export_conversation(self, session):
+    """Export every saved exchange from the selected chat, never helper sessions."""
+    with self.lock:
+        if not session or session != self.session:
+            raise ValueError("The conversation changed in another window. Review it before exporting.")
+        records = self.store.export_conversations(session)
+        if not records:
+            raise ValueError("Conversation not found")
+        return {"state": self.snapshot(), "history": records[0]["turns"],
+                "activity": [], "conversations": self.store.conversations()}
+
+
 def update_conversation(self, values):
     """Rename, pin or group a chat."""
     self.store.update_conversation(values.get("id"), name=values.get("name"), pinned=values.get("pinned"), folder=values.get("folder"))

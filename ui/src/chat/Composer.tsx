@@ -2,6 +2,8 @@ import { useRef } from "react";
 import { ChatControls, type ChatMenu } from "../ChatControls";
 import { VoiceButtons } from "../VoiceButtons";
 import type { Settings, State } from "../types";
+import { parseCommand } from "../commands/catalog";
+import { useCommandCompletion } from "../commands/Completion";
 
 export function Composer({
   draft,
@@ -19,6 +21,9 @@ export function Composer({
   onSaved,
   onPage,
   onError,
+  commandBusy,
+  busyMode,
+  recall,
 }: {
   draft: string;
   setDraft: (text: string) => void;
@@ -35,8 +40,13 @@ export function Composer({
   onSaved: (settings: Settings, state: State) => void;
   onPage: (id: string) => void;
   onError: (error: string) => void;
+  commandBusy: boolean;
+  busyMode: "queue" | "steer";
+  recall: (direction: -1 | 1, draft: string) => string;
 }) {
   const working = state.status === "working";
+  const command = !!parseCommand(draft);
+  const completion = useCommandCompletion(draft, setDraft);
   // File reads and dictation finish asynchronously while the user can type.
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
@@ -48,6 +58,7 @@ export function Composer({
         send();
       }}
     >
+      {completion.menu}
       {editing && (
         <div className="chat-edit-note">
           Editing a previous message · sends as a new turn
@@ -57,6 +68,7 @@ export function Composer({
         </div>
       )}
       <textarea
+        {...completion.inputProps}
         rows={2}
         maxLength={16000}
         aria-label="Message the agent"
@@ -69,6 +81,16 @@ export function Composer({
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (
+            e.altKey &&
+            ["ArrowUp", "ArrowDown"].includes(e.key) &&
+            !e.nativeEvent.isComposing
+          ) {
+            e.preventDefault();
+            setDraft(recall(e.key === "ArrowUp" ? -1 : 1, draft));
+            return;
+          }
+          if (completion.key(e)) return;
+          if (
             e.key === "Enter" &&
             !e.shiftKey &&
             !e.nativeEvent.isComposing &&
@@ -79,6 +101,11 @@ export function Composer({
           }
         }}
       />
+      {command && (
+        <div className="composer-command-hint">
+          Commands run locally · /help lists commands · // sends a literal slash
+        </div>
+      )}
       <div className="composer-footer">
         {settings && (
           <ChatControls
@@ -109,14 +136,18 @@ export function Composer({
             busy={busy}
             onError={onError}
             onText={(text) =>
-              setDraft(latestDraft.current ? `${latestDraft.current.trimEnd()} ${text}` : text)
+              setDraft(
+                latestDraft.current
+                  ? `${latestDraft.current.trimEnd()} ${text}`
+                  : text,
+              )
             }
             onSaved={onSaved}
           />
         )}
         {draft.trim() && (
           <>
-            {working && (
+            {working && !command && (
               <button
                 type="button"
                 className="composer-steer"
@@ -129,11 +160,29 @@ export function Composer({
             )}
             <button
               className="composer-send"
-              aria-label={working ? "Queue message" : "Send message"}
-              title={working ? "Queue as a follow-up" : "Send message"}
-              disabled={sending || !["ready", "working"].includes(state.status)}
+              aria-label={
+                command
+                  ? "Run command"
+                  : working
+                    ? busyMode === "steer"
+                      ? "Steer message"
+                      : "Queue message"
+                    : "Send message"
+              }
+              title={
+                command
+                  ? "Run command"
+                  : working
+                    ? `${busyMode === "steer" ? "Steer this task" : "Queue as a follow-up"} · /busy changes this`
+                    : "Send message · / for commands"
+              }
+              disabled={
+                sending ||
+                commandBusy ||
+                (!command && !["ready", "working"].includes(state.status))
+              }
             >
-              {working ? "+" : "↑"}
+              {command ? "↵" : working ? "+" : "↑"}
             </button>
           </>
         )}

@@ -56,6 +56,10 @@ The existing windowed **Rich TUI** appearance is available from the menu or
 It uses the same service. The older Lilith AI implementation is a separate,
 deferred review; this update does not modify that repository.
 
+Main chat, Quick Ask and Rich TUI share [slash commands](chat_commands.md), with
+keyboard completion, input recall, local reports, transcript export and inline
+model/voice/tool controls. Type `/help` in any of those windows.
+
 ## Configuration and local models
 
 The operator stores settings at `~/.jaeger/agent/operator.json`, facts and

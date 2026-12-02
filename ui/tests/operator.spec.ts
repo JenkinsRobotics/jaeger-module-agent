@@ -187,16 +187,16 @@ test("Rich TUI keeps its banner and commands and shares the primary session", as
   await page
     .getByLabel("Rich TUI message", { exact: true })
     .fill("/help");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "/new — new conversation",
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByLabel("Command result", {exact:true})).toContainText(
+    "/new — Start a new conversation",
   );
   const state = await (await request.get("/api/state")).json();
   expect(state.session).toBe("robot");
   await page
     .getByLabel("Rich TUI message", { exact: true })
     .fill("/clear");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.locator(".rich-banner")).toBeVisible();
   await page.screenshot({
     path: "/tmp/jaeger-agent-rich-tui.png",
@@ -241,7 +241,7 @@ test('tray Quick Ask opens the same conversation in a compact window', async ({p
   const popupPromise=page.waitForEvent('popup');
   await page.getByRole('button',{name:'Ask Jaeger anything…'}).click();
   const popup=await popupPromise;
-  await expect(popup.getByRole('textbox',{name:'Message the agent',exact:true})).toBeVisible();
+  await expect(popup.getByRole('combobox',{name:'Message the agent',exact:true})).toBeVisible();
   await expect(popup.locator('.app-sidebar')).toHaveCount(0);
   await popup.getByRole('button',{name:'Chat voice controls',exact:true}).click();
   await expect(popup.getByRole('dialog',{name:'Chat voice',exact:true})).toBeVisible();

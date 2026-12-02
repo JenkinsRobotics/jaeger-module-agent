@@ -39,6 +39,9 @@ import { SETTINGS_ALIASES, isSettingsRoute, settingsTarget } from "./settings/ca
 import { usePreferences } from "./settings/preferences";
 import type { Conversation, Settings, State, Turn } from './types';
 import { useChatTabs } from "./useChatTabs";
+import { useCommands } from './commands/useCommands';
+import { parseCommand, messageText } from './commands/catalog';
+import { CommandResult } from './commands/CommandResult';
 export type * from './types';
 
 export { api } from "./api";
@@ -111,9 +114,10 @@ export function App({ compact = false }: { compact?: boolean }) {
     if (sequence !== readSequence.current) return;
     const session = value.state.session || "robot";
     if (session !== sessionRef.current) {
+      const initialDraft = sessionRef.current ? '' : draftRef.current;
       if (sessionRef.current) drafts.current.set(sessionRef.current, draftRef.current);
       sessionRef.current = session;
-      setDraft(drafts.current.get(session) || "");
+      setDraft(drafts.current.get(session) ?? initialDraft);
       setPending(null); setEditing(false); setChatMenu(""); setError(""); setNotice("");
     }
     setState(value.state); setHistory(value.history);
@@ -194,15 +198,18 @@ export function App({ compact = false }: { compact?: boolean }) {
     bottom.current?.scrollIntoView?.({ block: "end" });
   }, [history, pending]);
 
-  const send = (steer = false) => {
+  const send = (steer?: boolean) => {
+    if(parseCommand(draft)){void commands.run(draft);return;}
     if (sendingRef.current || !draft.trim() || !["ready", "working"].includes(state.status)) return;
     sendingRef.current = true; setSending(true);
     const text = draft;
     void act(async () => {
-      const result = await api<{ delivery?: string }>(steer ? '/api/chat/steer' : '/api/chat', { text, session: state.session });
+      const steering = steer ?? (state.status==='working' && commands.busyMode==='steer');
+      const result = await api<{ delivery?: string }>(steering ? '/api/chat/steer' : '/api/chat', { text:messageText(text), session: state.session });
+      commands.remember(text);
       if (draftRef.current === text) setDraft("");
       setEditing(false);
-      if (steer && result.delivery === 'queued') setNotice('The active turn ended; your message is queued as a follow-up.');
+      if (steering && result.delivery === 'queued') setNotice('The active turn ended; your message is queued as a follow-up.');
       await refresh();
     }).finally(() => { sendingRef.current = false; setSending(false); });
   };
@@ -233,6 +240,12 @@ export function App({ compact = false }: { compact?: boolean }) {
     else window.open(`/#${page}`, "jaeger-agent");
   };
   const { tabs, closeTab } = useChatTabs(conversations, state.session, chatBusy, id => void changeChat(id));
+  const commands = useCommands({session:state.session,refresh,
+    consume:text=>{if(draftRef.current===text)setDraft('');},
+    controls:(menu,next)=>{setSettings(next);setChatMenu(menu);},
+    navigate:id=>{if(compact)openMain(id);else{location.hash=id;setPage(id);}},
+    saved:(next,current)=>{setSettings(next);setState(current);},
+  });
   let content: ReactNode = null;
   if (page === "chat")
     content = (() => {
@@ -251,7 +264,7 @@ export function App({ compact = false }: { compact?: boolean }) {
                 <p>Your robot, ready when you are.</p>
               </div>
             )}
-            {history.map((t) => (
+            {history.filter(t=>t.id>commands.hiddenBefore).map((t) => (
               <div key={t.id} className="exchange">
                 <div className="msg user">{t.user}</div>
                 <div className="user-actions"><MessageActions text={t.user} onEdit={() => { setDraft(t.user); setEditing(true); document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus(); }} /></div>
@@ -272,9 +285,11 @@ export function App({ compact = false }: { compact?: boolean }) {
             )}
             <div ref={bottom} />
           </div>
+          <CommandResult result={commands.result} busy={commands.busy} onAction={commands.action} onClose={commands.dismiss}/>
           <LiveWork state={state} events={feed} onQueue={updateQueue} onDetails={() => { setActivityVisible(true); localStorage.setItem('agent-activity-visible', '1'); }} />
           <Composer draft={draft} setDraft={setDraft} editing={editing} cancelEdit={() => { setEditing(false); setDraft(''); }}
             state={state} settings={settings} menu={chatMenu} setMenu={setChatMenu} busy={chatBusy} sending={sending} send={send}
+            commandBusy={commands.busy} busyMode={commands.busyMode} recall={commands.recall}
             stop={() => void act(() => api('/api/stop', {}))} onSaved={(next, current) => { setSettings(next); setState(current); }}
             onPage={id => { if (compact) openMain(id); else { location.hash = id; setPage(id); } }} onError={setError} />
         </section>

@@ -1,3 +1,34 @@
+# Shared chat commands — December 1, 2026
+
+Main chat, Quick Ask and Rich TUI now share 26 slash commands, keyboard
+completion, input recall and local command results. Commands use the existing
+primary runtime APIs; unknown commands never silently become prompts. Inline
+model/voice/tool/permission controls, queue/steer preferences, saved conversation
+selection, status/usage reports and Markdown export are available in all three
+windows. Settings lists the same command catalogue. The initial conversation
+load also preserves a draft typed while connecting.
+
+Clear only hides transcript rows in the current window; New creates a separate
+saved conversation. Export includes every saved exchange in the selected chat,
+with explicit session/origin checks and no helper transcript access. The normal
+100-row chat response stays bounded. Storage, export routing, command execution,
+completion, reports and presentation remain separate modules.
+
+Verification: 59 targeted Python tests, 55 UI unit tests, production build and
+30 browser regressions passed. After the full-history export and native navigation
+refinements, all ten command browser scenarios passed. Checks include 601 saved exchanges,
+unknown commands, IME input, stale sessions, preserving drafts, cross-window
+preferences, inline controls and desktop/390px layouts. The native app was
+restarted; settings, selected conversation, conversation list and saved history
+were unchanged, and its native menu initialized with a visible icon. Live
+command-menu and status checks used no model turn. Native save-dialog interaction
+was not exercised; browser Markdown downloads were verified.
+
+See [chat commands](../../../docs/chat_commands.md) for behavior and remaining
+terminal differences. Undo/retry with context rewind, model downloads and live
+instance switching remain unimplemented. This does not resolve the separate
+JaegerAI parity gaps below. Work remains in Jaeger Agent on `dev`.
+
 # JaegerAI parity review — December 1, 2026
 
 Compared Agent `42b697f` with published JaegerAI v1.0.5 source `822a3437d`.
