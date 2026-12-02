@@ -62,7 +62,8 @@ def main(argv=None):
     ap.add_argument("--rich-tui", action="store_true", help="Open the original Rich TUI surface")
     ap.add_argument("--page", choices=sorted(PAGES), default="chat")
     ap.add_argument("--project", type=Path, default=None, help="A robot project's folder: its packs, assets and avatar.toml (project.py)")
-    ap.add_argument("--name", default=None, help="The robot's name: the windows' title, and its name in a new state folder")
+    ap.add_argument("--name", default=None, help="The robot's name in a new state folder, and the windows' title unless --title is given")
+    ap.add_argument("--title", default=None, help="The windows' title, for an app whose name is not its robot's")
     args = ap.parse_args(argv)
     import webview  # optional desktop extra; never imported by embedded runtime
     webview.settings["ALLOW_DOWNLOADS"] = True  # Workspace exports use the native save dialog.
@@ -138,7 +139,7 @@ def main(argv=None):
                 from PyObjCTools import AppHelper
                 AppHelper.callAfter(native[0].floating.resize, height)
     displays.api = ChatNavigation()
-    title = args.name or "Jaeger Agent"
+    title = args.title or args.name or "Jaeger Agent"
     window = webview.create_window(title, client.url + inset("/") + "#" + args.page, width=1440, height=960,
                                    min_size=(680, 500), background_color="#111722", hidden=args.rich_tui, js_api=ChatNavigation())
     rich = webview.create_window(title + " — Rich TUI", client.url + "/?surface=tui", width=760, height=660, min_size=(400, 320), background_color="#0b0e14", hidden=not args.rich_tui, js_api=ChatNavigation())

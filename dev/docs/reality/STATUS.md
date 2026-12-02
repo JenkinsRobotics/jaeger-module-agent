@@ -1,3 +1,14 @@
+# Release 1.5.1 — December 2, 2026
+
+Adds to 1.5.0: a robot app can run the full desktop from its own folder
+(`python -m jaeger_agent.ui.desktop --project DIR`, with `--name` for the robot
+and `--title` for the windows; `jaeger_agent/ui/project.py`, `docs/robot_operator.md`).
+Mochi and Jaeger Avatar start this way in place of the body launcher. The
+JaegerOS pin and companion releases are those of 1.5.0. The project option was
+run on Mochi and Jaeger Avatar: both opened, loaded the model wearing their own
+pack, and Mochi answered a typed line. Voice, the hardware panel page and
+display windows were not exercised through a project.
+
 # Release 1.5.0 — December 2, 2026
 
 Release CI follow-up: use the supported macOS 15 runner; GitHub cancelled

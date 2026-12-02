@@ -48,7 +48,7 @@ python -m jaeger_agent.ui.desktop --project . --state-dir .mochi/agent --port 87
 
 `--project` makes the robot pages show that folder's `avatars/`, `assets/`, `scenes/` and `avatar.toml` panel
 settings. A new state folder starts with the project's packs, the avatar its `avatar.toml` names and `--name`;
-after that first run Settings owns them (`jaeger_agent/ui/project.py`). Each app needs its own port and state folder.
+after that first run Settings owns them (`jaeger_agent/ui/project.py`). `--title` names the windows alone, for an app whose name is not its robot's. Each app needs its own port and state folder.
 
 The installer creates a development bundle linked to this checkout and Python
 environment. It requires a framework Python build and Xcode Command Line Tools.

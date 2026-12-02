@@ -3,6 +3,8 @@ and avatar.toml.
 
     python -m jaeger_agent.ui.desktop --project . --state-dir .mochi/agent --port 8795 --name Mochi
 
+--title names the windows alone, for an app (Jaeger Avatar) whose own name is not its robot's.
+
 The robot pages then show the project's own packs, assets, scenes and panel settings. A new state folder starts
 with the project's name and avatar; after that first run Settings owns them and nothing here is read again.
 """
