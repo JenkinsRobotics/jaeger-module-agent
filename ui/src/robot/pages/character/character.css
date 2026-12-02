@@ -222,3 +222,29 @@
     flex-wrap: wrap;
   }
 }
+
+.robot-ui .character-picker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  min-width: 0;
+  max-width: 420px;
+}
+.robot-ui .character-picker select {
+  flex: 1;
+  min-width: 0;
+  width: 240px;
+  max-width: 100%;
+}
+.robot-ui .character-profile {
+  white-space: nowrap;
+}
+.robot-ui .character-profile select {
+  min-width: 0;
+  max-width: 400px;
+}
+.robot-ui .character-empty {
+  padding: 28px;
+  color: var(--aether-color-text-dim);
+}

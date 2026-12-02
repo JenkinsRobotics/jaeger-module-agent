@@ -2,7 +2,7 @@
 import { call } from './api.ts';
 import type { Look } from './players.ts';
 
-export type Pack = { pack: string; name: string; version: string; description: string; author: string; license: string; card: boolean };
+export type Pack = { pack: string; name: string; version: string; description: string; author: string; license: string; card: boolean; role?: string; default_representation?: string | null; traits?: {name: string; value: number}[] };
 export type Shelf = Pack & { looks: Look[] };
 export type Kind = 'all' | '3d' | '2d' | 'led';
 export type Sort = { by: 'name' | 'version' | 'looks'; down: boolean };
@@ -14,6 +14,7 @@ export const fileUrl = (pack: string, path: string) => `packs/${pack}/file?path=
 /** The look the Pack demo page opens next: set by a Play button on another page. */
 export const DEMO_LOOK = 'demo-look';
 export const cardUrl = (p: Pack) => (p.card ? `packs/${p.pack}/card` : '');
+export const defaultLook = (p: Shelf) => p.looks.find(l => l.key === p.default_representation) ?? p.looks.find(l => l.body);
 
 // A shared rig adapter can expose 2D, 3D and display looks. Include the look's
 // identity until the renderer contract provides an explicit representation.

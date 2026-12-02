@@ -1,3 +1,21 @@
+# Portrait library and standalone Character page — December 1, 2026
+
+Character is now a first-class Avatar sidebar page alongside Avatar library,
+Pack demo and Assets. The picker, library cards/list rows and reloads share the
+selected character. Existing editors and per-pack drafts remain intact. Character
+editing modules now live in their own page folder; catalog and activation state
+are shared through a focused hook.
+
+The grid uses portrait cards with authored role/traits, revision, appearance count,
+active state, Activate and Open character. Activation uses the existing saved
+avatar path. List view, filters, sorting and Details remain available. Cards keep
+the shared Mac surfaces and blue accent; no canonical pack data was changed.
+
+Validation: 19 pack/authoring Python checks, 62 UI unit tests, six real-server
+character browser workflows, production build/typecheck, Ruff and diff checks.
+Desktop/narrow and dark/light card layouts were inspected against the 58-pack
+library. Browser tests edit temporary packs only.
+
 # Avatar character workspace — December 1, 2026
 
 The Avatar library now exposes **Open character** from cards and list rows, with

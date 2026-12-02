@@ -25,6 +25,8 @@ test.afterEach(async ({ request }) => {
 async function openCharacter(page: import('@playwright/test').Page) {
   await page.goto('/#avatars');
   await page.locator('.pack-card-open').click();
+  await expect(page).toHaveURL(/#character$/);
+  await expect(page.getByRole('combobox', { name: 'Choose character' })).toHaveValue('jaeger');
   await expect(page.getByRole('tab', { name: 'Character', exact: true })).toBeVisible();
 }
 
@@ -47,7 +49,8 @@ test('character, traits, defaults and assets edit and persist through the real p
   await page.getByRole('combobox', { name: 'Default appearance', exact: true }).selectOption('mascot_led');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeDisabled();
-  await page.reload(); await page.locator('.pack-card-open').click();
+  await page.reload();
+  await expect(page).toHaveURL(/#character$/);
   await expect(page.getByText('mascot_led', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Character', exact: true }).click();
   await expect(page.getByLabel('Soul · core narrative')).toHaveValue('Updated narrative');
@@ -111,8 +114,7 @@ test('new profiles and unsaved character edits survive section navigation', asyn
   await page.getByLabel('Role', { exact: true }).fill('A new character draft');
   await page.getByRole('button', { name: 'Chat section', exact: true }).click();
   await page.getByRole('button', { name: 'Avatar section', exact: true }).click();
-  await page.getByRole('button', { name: 'Avatar library', exact: true }).click();
-  await page.locator('.pack-card-open').click();
+  await page.getByRole('button', { name: 'Character', exact: true }).click();
   await page.getByRole('tab', { name: 'Character', exact: true }).click();
   await page.getByRole('combobox', { name: 'Character profile', exact: true }).selectOption('alternate');
   await expect(page.getByLabel('Role', { exact: true })).toHaveValue('A new character draft');
@@ -122,4 +124,55 @@ test('new profiles and unsaved character edits survive section navigation', asyn
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByText(/Character saved\./)).toBeVisible();
   await page.screenshot({ path: '/tmp/jaeger-character-wide.png' });
+});
+
+
+test('portrait cards show authored data, activate and open the standalone Character page', async ({ page, request }) => {
+  await page.goto('/#avatars');
+  const card = page.getByRole('article', { name: 'Jaeger', exact: true });
+  await expect(card).toContainText('A character under review');
+  await expect(card.locator('.pack-card-traits')).toContainText('warmth');
+  await expect(card.locator('.pack-card-traits')).toContainText('55');
+  await card.getByRole('button', { name: 'Activate', exact: true }).click();
+  await expect(card.getByRole('button', { name: '✓ Active', exact: true })).toBeDisabled();
+  expect((await (await request.get('/api/settings')).json()).avatar.enabled).toBe(true);
+  await card.getByRole('button', { name: 'Show details for Jaeger' }).click();
+  await expect(page.getByRole('complementary', { name: 'Details' })).toContainText('Jaeger');
+  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  await page.setViewportSize({ width: 700, height: 900 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: '/tmp/jaeger-cards-narrow.png' });
+  await card.getByRole('button', { name: 'Open character', exact: true }).click();
+  await expect(page).toHaveURL(/#character$/);
+  await expect(page.getByRole('combobox', { name: 'Choose character' })).toHaveValue('jaeger');
+  await page.getByRole('button', { name: 'Avatar section', exact: true }).click();
+  await page.getByRole('button', { name: 'Avatar library', exact: true }).click();
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: /List view/ }).click();
+  await expect(page.locator('.pack-list')).toContainText('Jaeger');
+  await page.locator('.pack-list').getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(page).toHaveURL(/#character$/);
+});
+
+
+test('the Character sidebar and picker retain each character draft independently', async ({ page, request }) => {
+  cpSync(join(library, 'jaeger'), join(library, 'companion'), { recursive: true });
+  const companion = await (await request.get('/packs/companion/document')).json();
+  companion.document.name = 'Companion';
+  expect((await request.post('/packs/companion/document', { headers, data: companion })).ok()).toBe(true);
+  await page.goto('/#character');
+  const picker = page.getByRole('combobox', { name: 'Choose character' });
+  await picker.selectOption('jaeger');
+  await page.getByRole('tab', { name: 'Character', exact: true }).click();
+  await page.getByLabel('Role', { exact: true }).fill('Draft for Jaeger');
+  await picker.selectOption('companion');
+  await expect(page.getByRole('heading', { name: 'Companion', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Character', exact: true }).click();
+  await expect(page.getByLabel('Role', { exact: true })).toHaveValue('A character under review');
+  await picker.selectOption('jaeger');
+  await page.getByRole('tab', { name: 'Character', exact: true }).click();
+  await expect(page.getByLabel('Role', { exact: true })).toHaveValue('Draft for Jaeger');
+  await page.getByRole('button', { name: 'Avatar library', exact: true }).click();
+  await page.getByRole('button', { name: 'Character', exact: true }).click();
+  await expect(picker).toHaveValue('jaeger');
 });

@@ -24,18 +24,6 @@
 .robot-ui .bar-pop .nx-icon { width: 15px; height: 15px; }
 @media (max-width: 900px) { .robot-ui .library-count { display: none; } .robot-ui .library-bar { grid-template-columns: auto minmax(80px, 1fr) auto; } }
 
-/* Gallery */
-.robot-ui .pack-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
-.robot-ui .pack-card { display: grid; gap: 2px; padding: 6px 6px 8px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: var(--aether-radius-panel); min-width: 0; }
-.robot-ui .pack-card:hover { background: var(--aether-color-bg-hover); }
-.robot-ui .pack-card[aria-pressed=true] { border-color: var(--aether-color-accent); background: var(--aether-color-bg-hover); }
-.robot-ui .pack-art { position: relative; display: grid; place-items: center; aspect-ratio: 1; margin-bottom: 6px; overflow: hidden; border-radius: calc(var(--aether-radius-panel) - 2px); background: var(--aether-color-bg-panel); font-size: 40px; color: var(--aether-color-text-dim); text-transform: uppercase; }
-.robot-ui .pack-art img { width: 100%; height: 100%; object-fit: cover; }
-.robot-ui .pack-art em { position: absolute; left: 6px; top: 6px; padding: 2px 8px; font: 600 11px/1.5 inherit; font-style: normal; color: #fff; background: var(--aether-color-accent); border-radius: 999px; }
-.robot-ui .pack-card b, .robot-ui .pack-card small { padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.robot-ui .pack-card b { font-weight: 600; font-size: 13px; }
-.robot-ui .pack-card small { font-size: 12px; }
-
 /* List */
 .robot-ui .pack-list { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; background: var(--aether-color-bg-panel); border: 1px solid var(--aether-color-border-subtle); border-radius: var(--aether-radius-panel); overflow: hidden; }
 .robot-ui .pack-list { table-layout: fixed; }
@@ -74,9 +62,6 @@
 .robot-ui .pack-details .do .ghost { padding: 3px 10px; font-size: 12px; }
 .robot-ui .pack-details .do .ghost:disabled { color: var(--aether-color-accent); border-color: var(--aether-color-accent); cursor: default; }
 @media (max-width: 760px) { .robot-ui .library-body { position: relative; } .robot-ui .pack-details { position: absolute; inset: 0 0 0 auto; width: min(290px, 100%); z-index: 2; } }
-.robot-ui .pack-card-select { display:grid; gap:2px; width:100%; background:none; border:0; padding:0; text-align:left; min-width:0; }
-.robot-ui .pack-card-open { margin:8px 4px 2px; font-size:12px; }
-.robot-ui .pack-card[data-selected=true] { border-color:var(--aether-color-accent); }
 .robot-ui .pack-list th:last-child { width:90px; }
 @media(max-width:760px) {
  .robot-ui .library-bar { display:flex; flex-wrap:wrap; }

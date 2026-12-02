@@ -1,7 +1,18 @@
 # Avatar character workspace
 
-Avatar → Avatar library retains gallery/list views and the quick Details pane.
-Each card and row has an **Open character** action. The workspace provides:
+Avatar → **Character** is a standalone sidebar page beside Avatar library,
+Pack demo and Assets. Its avatar picker switches packs directly. Opening a
+character from the library selects it here, and the selection survives reloads.
+Unsaved drafts remain separate for each pack when switching characters.
+
+Avatar library retains gallery/list views, filtering, sorting and the quick
+Details pane. Portrait cards show artwork, role, revision, appearance count and
+up to three strongest authored traits. **Activate** saves the default appearance
+for future launches; **Open character** goes to the Character page. Cards without
+a renderable appearance retain the editor action with activation disabled. Trait
+numbers are authored preferences, not skill measurements or invented levels.
+
+The Character workspace provides:
 
 - **Overview:** the selected profile, identity/voice summary, author/license and
   its actual trait values. Values are character preferences, not measured skills.

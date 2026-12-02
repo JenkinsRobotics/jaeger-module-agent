@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useCharacterDocument } from "./useCharacterDocument";
 import { cardUrl, fileUrl, type Shelf } from "../../packs";
 import type { Look } from "../../players";
@@ -24,7 +24,7 @@ export function CharacterWorkspace({
   changing,
   activationNote,
   activate,
-  close,
+  selector,
   refresh,
 }: {
   pack: Shelf;
@@ -32,7 +32,7 @@ export function CharacterWorkspace({
   changing: boolean;
   activationNote: string;
   activate: (l: Look) => void;
-  close: () => void;
+  selector: ReactNode;
   refresh: () => void;
 }) {
   const {
@@ -51,7 +51,6 @@ export function CharacterWorkspace({
     reload,
     save,
     run,
-    discard,
   } = useCharacterDocument(pack.pack, refresh);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Overview"),
     [voice, setVoice] = useState(false);
@@ -60,19 +59,7 @@ export function CharacterWorkspace({
   return (
     <div className="character-workspace">
       <header>
-        <button
-          onClick={() => {
-            if (
-              !dirty ||
-              window.confirm("Discard unsaved character changes?")
-            ) {
-              discard();
-              close();
-            }
-          }}
-        >
-          ‹ Avatar library
-        </button>
+        {selector}
         <span />
         {dirty && <small>Unsaved changes</small>}
         <button

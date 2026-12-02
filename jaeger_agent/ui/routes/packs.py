@@ -8,6 +8,7 @@
 A pack's looks are routes/players.py (GET /looks). A pack that cannot be read is left out here and named there.
 """
 
+import math
 import re
 from pathlib import Path
 
@@ -92,9 +93,27 @@ def listing(avatars):
                 "author": sheet.get("author") or "",
                 "license": sheet.get("license") or "",
                 "card": card(manifest.parent, profile) is not None,
+                "role": (sheet.get("identity") or {}).get("role") or "",
+                "default_representation": data.get("default_representation"),
+                "traits": trait_summary(sheet),
             }
         )
     return rows
+
+
+def trait_summary(sheet):
+    """A card shows at most three strongest authored traits, never invented levels."""
+    traits = sheet.get("traits", {})
+    if not isinstance(traits, dict):
+        return []
+    values = [
+        {"name": name, "value": round(value * 100)}
+        for group in traits.values() if isinstance(group, dict)
+        for name, value in group.items()
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+        and math.isfinite(value) and 0 <= value <= 1
+    ]
+    return sorted(values, key=lambda item: -item["value"])[:3]
 
 
 def answer(app, method, path, body):

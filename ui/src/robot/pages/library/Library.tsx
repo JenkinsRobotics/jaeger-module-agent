@@ -1,21 +1,15 @@
 // Avatar library: every shipped pack as a gallery or a list. The Details panel beside it shows the chosen pack, where
 // a look can be opened in a virtual player or worn as the avatar.
-import { call } from "../../api";
-import { useEffect, useState } from "react";
-import { settings as loadSettings } from "../../avatar.ts";
-import { looks as loadLooks, type Look } from "../../players.ts";
+import { useState } from "react";
+import type { Look } from "../../players.ts";
 import {
-  arrange,
-  DEMO_LOOK,
-  packs as loadPacks,
-  shelve,
-  type Kind,
-  type Pack,
-  type Sort,
-} from "../../packs.ts";
+  rememberCharacter,
+  rememberedCharacter,
+  usePackLibrary,
+} from "../../usePackLibrary";
+import { arrange, DEMO_LOOK, type Kind, type Sort } from "../../packs.ts";
 import { Icon } from "../../../app-shell/AppShell";
 import { BarMenu } from "./BarMenu.tsx";
-import { CharacterWorkspace } from "./CharacterWorkspace";
 import { PackDetails } from "./PackDetails.tsx";
 import { PackGallery } from "./PackGallery.tsx";
 import { PackList } from "./PackList.tsx";
@@ -34,11 +28,21 @@ const SORTS: [Sort["by"], string][] = [
 ];
 type View = "gallery" | "list";
 
-export function Library({ onOpened }: { onOpened: () => void }) {
-  const [looks, setLooks] = useState<Look[]>([]),
-    [rows, setRows] = useState<Pack[]>([]),
-    [note, setNote] = useState(""),
-    [worn, setWorn] = useState("");
+export function Library({
+  onOpened,
+  onCharacter,
+}: {
+  onOpened: () => void;
+  onCharacter: () => void;
+}) {
+  const {
+    shelf,
+    worn,
+    note,
+    changing,
+    loading,
+    activate: wear,
+  } = usePackLibrary();
   const [find, setFind] = useState(""),
     [kind, setKind] = useState<Kind>("all"),
     [sort, setSort] = useState<Sort>({ by: "name", down: false });
@@ -48,29 +52,18 @@ export function Library({ onOpened }: { onOpened: () => void }) {
   const [details, setDetails] = useState(
     () => localStorage.getItem("library-details") !== "0",
   );
-  const [workspace, setWorkspace] = useState("");
-  const [chosen, setChosen] = useState(""),
-    [changing, setChanging] = useState(false);
-  useEffect(() => {
-    loadLooks().then(setLooks, (e) => setNote(String(e.message)));
-    loadPacks().then(setRows, () => undefined); // without it the packs still list, by folder name
-    loadSettings().then(
-      (r) => setWorn(r.active_avatar ?? r.settings.player.avatar ?? ""),
-      () => undefined,
-    );
-  }, []);
-  const shelf = shelve(rows, looks),
-    shown = arrange(shelf, find, kind, sort),
+  const [chosen, setChosen] = useState(rememberedCharacter);
+  const shown = arrange(shelf, find, kind, sort),
     open = shelf.find((p) => p.pack === chosen);
-  const refresh = () => {
-    void loadPacks().then(setRows, (e) => setNote(e.message));
-    void loadLooks().then(setLooks, (e) => setNote(e.message));
+  const openCharacter = (pack: string) => {
+    rememberCharacter(pack);
+    onCharacter();
   };
   const choose = (pack: string) => {
     setChosen(pack);
+    rememberCharacter(pack);
     setDetails(true);
   };
-  const activePack = shelf.find((p) => p.pack === workspace);
   const show = (v: View) => {
     setView(v);
     localStorage.setItem("library-view", v);
@@ -79,36 +72,6 @@ export function Library({ onOpened }: { onOpened: () => void }) {
     sessionStorage.setItem(DEMO_LOOK, `${l.pack}/${l.key}`);
     onOpened();
   };
-  const wear = async (l: Look) => {
-    setChanging(true);
-    setNote("Activating avatar…");
-    try {
-      const name = `${l.pack}/${l.key}`,
-        reply = await call<{ error?: string }>(`packs/${l.pack}/activate`, {
-          look: l.key,
-        });
-      if (reply.error) return setNote(reply.error);
-      setWorn(name);
-      setNote(`${name} is active and saved for the next launch.`);
-    } catch (e) {
-      setNote(e instanceof Error ? e.message : String(e));
-    } finally {
-      setChanging(false);
-    }
-  };
-  if (activePack)
-    return (
-      <CharacterWorkspace
-        key={workspace}
-        pack={activePack}
-        worn={worn}
-        changing={changing}
-        activationNote={note}
-        activate={wear}
-        close={() => setWorkspace("")}
-        refresh={refresh}
-      />
-    );
   return (
     <div className="library">
       <div className="library-bar">
@@ -177,8 +140,10 @@ export function Library({ onOpened }: { onOpened: () => void }) {
               packs={shown}
               chosen={chosen}
               worn={worn}
+              changing={changing}
+              onActivate={wear}
               onChoose={choose}
-              onOpen={setWorkspace}
+              onOpen={openCharacter}
             />
           ) : (
             <PackList
@@ -188,30 +153,25 @@ export function Library({ onOpened }: { onOpened: () => void }) {
               sort={sort}
               onSort={setSort}
               onChoose={choose}
-              onOpen={setWorkspace}
+              onOpen={openCharacter}
             />
           )}
-          {looks.length && !shown.length ? (
-            <p className="library-none">No pack matches.</p>
+          {!shown.length ? (
+            <p className="library-none">
+              {loading ? "Loading avatar packs…" : "No pack matches."}
+            </p>
           ) : null}
         </div>
-        {details ? (
+        {details && open ? (
           <aside className="pack-details" aria-label="Details">
-            {open ? (
-              <PackDetails
-                pack={open}
-                worn={worn}
-                changing={changing}
-                onPlay={play}
-                onWear={wear}
-                onOpen={() => setWorkspace(open.pack)}
-              />
-            ) : (
-              <p className="pack-nothing">
-                <Icon name="character" />
-                Select a pack to see its details.
-              </p>
-            )}
+            <PackDetails
+              pack={open}
+              worn={worn}
+              changing={changing}
+              onPlay={play}
+              onWear={wear}
+              onOpen={() => openCharacter(open.pack)}
+            />
           </aside>
         ) : null}
       </div>

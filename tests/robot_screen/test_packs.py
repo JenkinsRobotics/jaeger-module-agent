@@ -61,3 +61,21 @@ def test_pack_file_preview_refuses_hidden_paths_and_symlinks(project):
     (folder / "alias.json").symlink_to(folder / ".private.json")
     for name in (".private.json", "alias.json"):
         assert packs.answer(app(), "GET", "/packs/orbs/file", {"?":{"path":name}})[0]==404
+
+
+def test_card_summary_uses_authored_traits_and_default_appearance(project, monkeypatch):
+    original = packs.describe
+    def authored(folder):
+        data, profile = original(folder)
+        return {**data, "default_representation": "face"}, {**profile, "character": {
+            "identity": {"role": "A precise companion"},
+            "traits": {"expression": {"warmth": .55, "formality": .9, "humor": .8},
+                       "special": {"perception": .95, "invalid": float("nan"), "flag": True,
+                                   "overflow": 2, "string": "high"}}}}
+    monkeypatch.setattr(packs, "describe", authored)
+    row = packs.listing(project / "avatars")[0]
+    assert row["role"] == "A precise companion"
+    assert row["default_representation"] == "face"
+    assert row["traits"] == [{"name": "perception", "value": 95},
+                             {"name": "formality", "value": 90}, {"name": "humor", "value": 80}]
+    assert packs.trait_summary({}) == []
