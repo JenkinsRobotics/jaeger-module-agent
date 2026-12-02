@@ -48,3 +48,21 @@ test('the speaker switch sends the reply preference and shows the saved response
   await expect(speaker).toBeChecked();
   expect(patch).toEqual({ voice: { speak_replies: true } });
 });
+
+test('display window failures are shown and New display reveals hidden details', async ({page}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('outputs-details', '0');
+    (window as unknown as {pywebview: unknown}).pywebview = {api: {
+      open_display: async () => {throw new Error('Display could not open');},
+      open_displays: async () => [],
+      startup_displays: async () => [],
+    }};
+  });
+  await page.goto('/#outputs');
+  await page.getByRole('button', {name:'New display',exact:true}).click();
+  const details=page.getByRole('complementary',{name:'Details'});
+  await expect(details.getByLabel('Name')).toBeVisible();
+  await details.getByRole('switch',{name:'Open in a window',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('Display could not open');
+  await expect(details.getByRole('switch',{name:'Open in a window',exact:true})).not.toBeChecked();
+});

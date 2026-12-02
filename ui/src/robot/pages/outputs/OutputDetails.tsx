@@ -22,10 +22,10 @@ export function OutputDetails({ output, viewer, panel, display, startup, canStar
       {output.on !== null ? <label className="output-field"><span>{output.type === 'virtual' ? 'Open in a window' : input ? 'Listen on this microphone' : 'Speak replies'}</span>
         <input type="checkbox" role="switch" className="output-switch" checked={output.on} disabled={busy} onChange={e => onSwitch(output, e.target.checked)} /></label> : null}
       {display ? <>
-        <label className="output-field"><span>Name</span><input value={display.name} maxLength={40} onChange={e => onDisplay({ ...display, name: e.target.value })} /></label>
-        <label className="output-field"><span>Size</span><select value={display.size} onChange={e => onDisplay({ ...display, size: +e.target.value })}>{SIZES.map(s => <option key={s} value={s}>{s} × {s}</option>)}</select></label>
-        {canStartUp ? <label className="output-field"><span>Open at startup, where I leave it</span><input type="checkbox" role="switch" className="output-switch" checked={startup} onChange={e => onStartup(display, e.target.checked)} /></label> : null}
-        <button className="ghost" onClick={() => onRemove(display)}>Remove display</button>
+        <label className="output-field"><span>Name</span><input disabled={busy} value={display.name} maxLength={40} onChange={e => onDisplay({ ...display, name: e.target.value })} /></label>
+        <label className="output-field"><span>Size</span><select disabled={busy} value={display.size} onChange={e => onDisplay({ ...display, size: +e.target.value })}>{SIZES.map(s => <option key={s} value={s}>{s} × {s}</option>)}</select></label>
+        {canStartUp ? <label className="output-field"><span>Open at startup, where I leave it</span><input type="checkbox" role="switch" className="output-switch" disabled={busy} checked={startup} onChange={e => onStartup(display, e.target.checked)} /></label> : null}
+        <button className="ghost" disabled={busy} onClick={() => onRemove(display)}>Remove display</button>
       </> : null}
       {sound && voice ? <>
         <label className="output-field"><span>Device</span>

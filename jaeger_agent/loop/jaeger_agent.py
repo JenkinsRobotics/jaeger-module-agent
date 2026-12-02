@@ -216,7 +216,7 @@ class JaegerAgent:
         # lands without killing the in-flight work. Survives across
         # turns: a steer that misses the last model step of one turn
         # delivers at the top of the next.
-        self._steer_queue: list[str] = []
+        self._steer_queue: list[str | tuple[str, Callable[[], None]]] = []
         self._steer_lock = threading.Lock()
         self._turn_active = False
 
@@ -354,7 +354,7 @@ class JaegerAgent:
         self.callbacks.on_interrupt()
 
 
-    def steer(self, text: str) -> bool:
+    def steer(self, text: str, *, on_applied=None) -> bool:
         """Inject user guidance into the RUNNING turn without killing
         it. The text lands as a real user message before the next model
         step — "actually use metric units", "skip the third file" —
@@ -368,10 +368,12 @@ class JaegerAgent:
         cleaned = (text or "").strip()
         if not cleaned:
             return False
-        if not self._turn_active:
-            return False
         with self._steer_lock:
-            self._steer_queue.append(cleaned)
+            if not self._turn_active:
+                return False
+            # Receipt-bearing hosts already hold a queued follow-up. Only its
+            # actual insertion into this turn should consume that fallback.
+            self._steer_queue.append((cleaned, on_applied) if on_applied else cleaned)
         self.touch_activity("steer queued")
         return True
 
@@ -385,8 +387,11 @@ class JaegerAgent:
                 return
             items = list(self._steer_queue)
             self._steer_queue.clear()
-        for text in items:
+        for item in items:
+            text, receipt = item if isinstance(item, tuple) else (item, None)
             self._append_message({"role": "user", "content": text})
+            if receipt:
+                receipt()
             self.callbacks.on_thinking(
                 f"[mid-turn steer injected: {text[:80]}]"
             )

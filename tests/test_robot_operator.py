@@ -483,7 +483,8 @@ def test_activity_records_tool_arguments_results_and_turn_correlation(tmp_path):
         assert {e["request_id"] for e in events} == {rid}
         tool = [e for e in events if e["event"] == "tool"]
         assert any(e["data"]["phase"] == "start" for e in tool)
-        assert any("noon" in e["data"].get("detail","") for e in tool)
+        assert any(e["data"].get("result") == {"time": "noon"} for e in tool)
+        assert len({e["data"]["call_id"] for e in tool}) == 1
         assert events[-1]["event"] == "done"
         app.emit("tool","get_credential",{"request_id":rid,"detail":"secret-value","phase":"result"})
         assert "secret-value" not in json.dumps(app.store.activity())

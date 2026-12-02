@@ -1,136 +1,104 @@
-export type ActivityEvent = {
-  id?: number;
-  request_id?: string;
-  event?: string;
-  text?: string;
-  data?: unknown;
-  at?: number;
-};
-type Step = { key: string; label: string; events: ActivityEvent[] };
-const data = (event: ActivityEvent) =>
-  (event.data || {}) as Record<string, unknown>;
-function detail(event: ActivityEvent) {
-  const value = data(event).detail;
-  if (typeof value !== "string") return data(event);
-  try {
-    return JSON.parse(value);
-  } catch {
-    return { detail: value };
-  }
-}
-function Tree({ events }: { events: ActivityEvent[] }) {
-  const steps: Step[] = [];
-  const pending = new Map<string, Step>();
-  for (const [i, event] of events.entries()) {
-    if (event.event === "tool") {
-      let step = pending.get(event.text || "");
-      if (data(event).phase === "start" || !step) {
-        step = { key: `tool-${i}`, label: `Tool · ${event.text}`, events: [] };
-        steps.push(step);
-        pending.set(event.text || "", step);
-      }
-      step.events.push(event);
-      if (data(event).phase === "result") pending.delete(event.text || "");
-    } else if (
-      event.event === "thinking" ||
-      event.event === "model_step" ||
-      event.event === "helper" ||
-      event.event === "error"
-    ) {
-      steps.push({
-        key: `event-${i}`,
-        label:
-          event.event === "thinking"
-            ? "Reasoning"
-            : event.event === "helper"
-              ? "Helper"
-              : event.event === "error"
-                ? "Error"
-                : event.text || "Model round",
-        events: [event],
-      });
-    }
-  }
-  return (
-    <div className="activity-steps">
-      {steps.map((step) => {
-        const last = step.events[step.events.length - 1];
-        const result = step.events.find((e) => data(e).phase === "result");
-        return (
-          <details key={step.key} className="activity-step">
-            <summary>
-              <span>{step.label}</span>
-              {step.label.startsWith("Tool") && (
-                <small>
-                  {result
-                    ? detail(result).ok
-                      ? "completed"
-                      : "failed"
-                    : data(last).phase === "done"
-                      ? "completed"
-                      : "running"}
-                </small>
-              )}
-            </summary>
-            {step.events
-              .filter((e) => data(e).phase !== "done")
-              .map((e, i) => (
-                <div key={i}>
-                  {e.event === "tool" ? (
-                    <>
-                      <b>
-                        {data(e).phase === "start" ? "Arguments" : "Result"}
-                      </b>
-                      <pre>{JSON.stringify(detail(e), null, 2)}</pre>
-                    </>
-                  ) : e.event === "helper" ? (
-                    <pre>{JSON.stringify(e.data, null, 2)}</pre>
-                  ) : (
-                    <pre>{e.text}</pre>
-                  )}
-                </div>
-              ))}
-          </details>
-        );
-      })}
-      {!steps.length && (
-        <p className="dim">{events.some(e => e.event === "done") ? "Completed without model or tool steps." : "Waiting for the model’s first step…"}</p>
-      )}
-    </div>
-  );
-}
+import { useMemo, useState } from "react";
+import { ToolRow } from "./activity/ToolRow";
+import { Code } from "./activity/Details";
+import {
+  matches,
+  turns,
+  type ActivityEvent,
+  type Filter,
+  type ToolStep,
+} from "./activity/model";
+export type { ActivityEvent } from "./activity/model";
+
 export function Activity({ events }: { events: ActivityEvent[] }) {
-  const groups = new Map<string, ActivityEvent[]>();
-  for (const event of events) {
-    if (!event.request_id) continue;
-    const list = groups.get(event.request_id) || [];
-    list.push(event);
-    groups.set(event.request_id, list);
-  }
-  const turns = Array.from(groups.entries()).reverse();
+  const [filter, setFilter] = useState<Filter>("All"),
+    [query, setQuery] = useState("");
+  const groups = useMemo(() => turns(events), [events]);
+  const filtered = filter !== "All" || Boolean(query.trim());
+  const visible = groups
+    .map((turn) => ({
+      ...turn,
+      visible: turn.steps.filter((step) => matches(step, filter, query.trim())),
+    }))
+    .filter((turn) => !filtered || turn.visible.length > 0);
   return (
     <section className="card activity">
       <h2>Activity</h2>
-      <p className="dim">Model progress, tool calls and helper tasks</p>
+      <p className="dim">Tools, commands, file changes and helper work</p>
+      <div className="activity-filters">
+        <input
+          type="search"
+          aria-label="Search activity"
+          placeholder="Search activity…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          aria-label="Activity filter"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value as Filter)}
+        >
+          {["All", "Tools", "Files", "Commands", "Errors"].map((value) => (
+            <option key={value}>{value}</option>
+          ))}
+        </select>
+      </div>
       <div className="activity-tree" aria-label="Agent activity">
-        {!turns.length && (
-          <p className="dim">Activity appears when the agent starts a task.</p>
+        {!visible.length && (
+          <p className="dim">
+            {groups.length
+              ? "No activity matches these filters."
+              : "Activity appears when the agent starts a task."}
+          </p>
         )}
-        {turns.map(([id, items], i) => (
-          <details className="activity-turn" key={id} open={i === 0}>
-            <summary>
-              <span>
-                {items.find((e) => e.event === "user")?.text || "Agent task"}
-              </span>
-              <small>
-                {items.some((e) => e.event === "done")
-                  ? "Finished"
-                  : "In progress"}
-              </small>
-            </summary>
-            <Tree events={items} />
-          </details>
-        ))}
+        {visible.map((turn, index) => {
+          const tools = turn.steps.filter(
+            (step): step is ToolStep => step.kind === "tool",
+          );
+          const files = new Set(
+            tools.flatMap((step) => step.files.map((file) => file.path)),
+          ).size;
+          return (
+            <details
+              className="activity-turn"
+              key={turn.id}
+              open={index === 0 || filtered}
+            >
+              <summary>
+                <span>{turn.title}</span>
+                <small>
+                  {turn.status}
+                  {tools.length
+                    ? ` · ${tools.length} tool ${tools.length === 1 ? "call" : "calls"}`
+                    : ""}
+                  {files ? ` · ${files} ${files === 1 ? "file" : "files"}` : ""}
+                </small>
+              </summary>
+              <div className="activity-steps">
+                {turn.visible.map((step) =>
+                  step.kind === "tool" ? (
+                    <ToolRow key={step.id} step={step} />
+                  ) : (
+                    <details
+                      className="activity-step activity-note"
+                      key={step.id}
+                    >
+                      <summary>{step.label}</summary>
+                      <Code label={step.label} value={step.text} />
+                    </details>
+                  ),
+                )}
+                {!turn.steps.length && (
+                  <p className="dim">
+                    {turn.status === "In progress"
+                      ? "Waiting for the first recorded step…"
+                      : "No detailed steps were recorded for this turn."}
+                  </p>
+                )}
+              </div>
+            </details>
+          );
+        })}
       </div>
     </section>
   );

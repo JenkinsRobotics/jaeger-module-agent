@@ -144,6 +144,12 @@ class RuntimeStore:
             row = self.db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
             return dict(row) if row else None
 
+    def edit_queued_task(self, task_id, session, text):
+        with self._lock, self.db:
+            return self.db.execute(
+                "UPDATE tasks SET task=?,updated=? WHERE id=? AND session=? AND status='queued'",
+                (text, time.time(), task_id, session)).rowcount == 1
+
     def goals(self, *, limit=500):
         with self._lock:
             return [dict(row) for row in self.db.execute("SELECT * FROM goals ORDER BY updated DESC LIMIT ?", (limit,))]
@@ -187,13 +193,15 @@ class RuntimeStore:
             sql += " ORDER BY created DESC" + ("" if active else " LIMIT 100")
             return [dict(r) for r in self.db.execute(sql, params)]
 
-    def activity(self, event=None):
+    def activity(self, event=None, *, session=None):
         with self._lock, self.db:
             if event is not None:
                 self.db.execute("INSERT INTO activity(request,event) VALUES (?,?)", (event.get("request_id", ""), json.dumps(event, default=str)))
                 self.db.execute("DELETE FROM activity WHERE id < (SELECT MAX(id) - 4000 FROM activity)")
                 return
-            rows = self.db.execute("SELECT event FROM activity ORDER BY id DESC LIMIT 500").fetchall()
+            where = " WHERE COALESCE(json_extract(event, '$.session'), 'robot')=?" if session is not None else ""
+            rows = self.db.execute("SELECT event FROM activity" + where + " ORDER BY id DESC LIMIT 500",
+                                   (session,) if session is not None else ()).fetchall()
             return [json.loads(row[0]) for row in reversed(rows)]
 
     def close(self):

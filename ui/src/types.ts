@@ -63,6 +63,9 @@ export type Settings = {
   integrations: Connection[];
 };
 export type State = {
+  current_request?: string;
+  phase?: string;
+  chat_queue?: QueuedMessage[];
   session?: string;
   ready: boolean;
   status: string;
@@ -78,6 +81,7 @@ export type State = {
     model_rounds?: number;
   };
 };
+export type QueuedMessage = { id: string; text: string; delivery: 'queued' | 'steering' };
 export type Turn = {
   id: number;
   user: string;

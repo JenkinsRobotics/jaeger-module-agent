@@ -13,23 +13,37 @@ export function load(): VirtualDisplay[] {
 export function save(rows: VirtualDisplay[]): VirtualDisplay[] { localStorage.setItem(KEY, JSON.stringify(rows)); return rows; }
 export const added = (rows: VirtualDisplay[], size: number): VirtualDisplay[] => {
   const number = Math.max(0, ...rows.map(r => +(r.name.match(/^Display (\d+)$/)?.[1] ?? 0))) + 1;
-  return [...rows, { id: `d${Date.now().toString(36)}`, name: `Display ${number}`, size }];
+  return [...rows, { id: `d${crypto.randomUUID().replaceAll('-', '').slice(0, 23)}`, name: `Display ${number}`, size }];
 };
 
 // The desktop app opens display windows itself (ui/display_windows.py); in a browser they are browser windows.
 type Desk = { open_display: (id: string, name: string, size: number) => Promise<boolean>; close_display: (id: string) => Promise<boolean>; open_displays: () => Promise<string[]>;
   display_startup: (id: string, on: boolean, name: string, size: number) => Promise<string[]>; startup_displays: () => Promise<string[]> };
 const desk = () => (window as unknown as { pywebview?: { api?: Partial<Desk> } }).pywebview?.api;
+const browserWindows = new Map<string, Window>();
 
 /** The display in a window of its own: it shows the avatar and stays when the main window is closed. */
 export async function popOut(d: VirtualDisplay): Promise<void> {
   const api = desk();
-  if (api?.open_display) await api.open_display(d.id, d.name, d.size);
-  else window.open(`/?surface=display&id=${d.id}`, `jaeger-display-${d.id}`, `popup,width=${Math.min(d.size, 900)},height=${Math.min(d.size, 900)}`);
+  if (api?.open_display) {
+    if (!await api.open_display(d.id, d.name, d.size)) throw new Error('The display window could not be opened.');
+  } else {
+    const popup = window.open(`/?surface=display&id=${encodeURIComponent(d.id)}`, `jaeger-display-${d.id}`, `popup,width=${Math.min(d.size, 900)},height=${Math.min(d.size, 900)}`);
+    if (!popup) throw new Error('Allow pop-up windows to open this display.');
+    browserWindows.set(d.id, popup);
+  }
 }
-export const closeWindow = (id: string): Promise<unknown> => desk()?.close_display?.(id) ?? Promise.resolve();
-/** The displays open as windows now. Only the desktop app can say; a browser answers none. */
-export const openWindows = (): Promise<string[]> => desk()?.open_displays?.().catch(() => []) ?? Promise.resolve([]);
+export async function closeWindow(id: string): Promise<void> {
+  const api = desk();
+  if (api?.close_display) {
+    await api.close_display(id); // False means it was already closed.
+  } else {
+    browserWindows.get(id)?.close();
+    browserWindows.delete(id);
+  }
+}
+/** Native windows, or browser windows opened from this page's lifetime. */
+export const openWindows = (): Promise<string[]> => desk()?.open_displays?.() ?? Promise.resolve([...browserWindows].filter(([, w]) => !w.closed).map(([id]) => id));
 
 /** Whether this is the desktop app, which can open displays itself at startup. */
 export const canStartUp = () => Boolean(desk()?.display_startup);

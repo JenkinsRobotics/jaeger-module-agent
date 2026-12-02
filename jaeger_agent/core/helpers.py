@@ -92,6 +92,10 @@ class BoundedHelpers:
                 turn_limits=TurnLimits(tool_calls=12, elapsed_s=self.timeout_s),
                 context_guard=ContextGuard(ContextBudget(ctx_window=budget.ctx_window,
                     reserve_for_completion=budget.reserve_for_completion, artifact_dir=budget.artifact_dir)))
+            from ..loop.callbacks import AgentCallbacks
+            from .tool_activity import ToolActivity
+            child.callbacks = AgentCallbacks(tool_event=ToolActivity(lambda name, record:
+                self.emit("tool", {**record, "name": name, "helper_id": item.id, "session": parent_id})))
             context = copy_context()
             item.future = self.pool.submit(context.run, self._run, item, child)
         if not wait:
@@ -109,7 +113,7 @@ class BoundedHelpers:
         timer.start()
         try:
             self.store.task(item.id, item.parent, item.task, "running")
-            self.emit("helper", {"id": item.id, "status": "running"})
+            self.emit("helper", {"id": item.id, "status": "running", "task": item.task, "session": item.parent})
             from jaeger_os.core.safety.permissions import PermissionPolicy, PolicyMode, use_policy
             with turn_cancellation(item.cancel), use_policy(PermissionPolicy(mode=PolicyMode.READ_ONLY)):
                 answer = child.run_turn(item.task)
@@ -119,7 +123,7 @@ class BoundedHelpers:
         finally:
             timer.cancel()
         self.store.task(item.id, item.parent, item.task, status, answer)
-        self.emit("helper", {"id": item.id, "status": status})
+        self.emit("helper", {"id": item.id, "status": status, "task": item.task, "session": item.parent})
         with self.lock:
             self.active.pop(item.id, None)
         return {"id": item.id, "status": status, "result": answer}

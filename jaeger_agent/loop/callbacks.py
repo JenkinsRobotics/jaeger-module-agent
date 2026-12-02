@@ -91,6 +91,18 @@ class AgentCallbacks:
     # inactivity timers paused during long generations.
     heartbeat: Callable[[float], None] | None = None
 
+    # Structured passive observer: unique execution id, arguments at start,
+    # original result at finish (before context-budget rewrites). Legacy hooks
+    # remain unchanged. Observers cannot change execution or grant permissions.
+    tool_event: Callable[[str, str, dict[str, Any]], None] | None = None
+
+    def on_tool_event(self, name: str, phase: str, data: dict[str, Any]) -> None:
+        if self.tool_event is not None:
+            try:
+                self.tool_event(name, phase, data)
+            except Exception:  # telemetry must never break execution
+                pass
+
     # ── safe-invocation helpers ──────────────────────────────────────
     # Always call these from the agent loop rather than reaching for the
     # field directly: they no-op on missing callbacks and swallow handler

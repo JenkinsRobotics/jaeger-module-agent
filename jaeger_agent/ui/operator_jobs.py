@@ -90,12 +90,20 @@ def _work(self):
         kind, rid, text, cancel = job
         token = ACTIVE_REQUEST.set(rid)
         task_token = TASK_CONTEXT.set(self.store.task_by_id(rid))
-        self.current_request = rid
+        with self.lock:
+            self.current_request = rid
+            self.chat_steers.discard(rid)
+            task = self.store.task_by_id(rid)
+            if kind == 'turn' and task:
+                text = task['task']
+                if not cancel.is_set():
+                    self.store.task(rid, 'operator', text, 'running')
         try:
             if kind == "start":
                 self._start_runtime()
             elif cancel.is_set():
-                self.store.task(rid, "operator", text, "interrupted", "Cancelled before execution")
+                if not task or task['status'] != 'steered':
+                    self.store.task(rid, "operator", text, "interrupted", "Cancelled before execution")
             elif kind == "switch":
                 self._switch_conversation(text)
             elif kind == "delete":
@@ -152,9 +160,13 @@ def _work(self):
         finally:
             with self.lock:
                 self.requests.pop(rid, None)
+                if kind == 'turn':
+                    self.chat_steers.clear()
                 if kind in {"turn", "scheduled", "scene", "cue", "read", "switch", "delete"} and self.runtime:
                     self.status = "working" if self.requests else "ready"
-            self.emit("conversation" if kind in {"switch", "delete"} else "done", data={"request_id": rid})
+            task = self.store.task_by_id(rid) if rid else None
+            self.emit("queue" if task and task['status'] == 'steered' else "conversation" if kind in {"switch", "delete"} else "done",
+                      data={"request_id": rid, "outcome": task["status"] if task else "completed"})
             self.current_request = ""
             ACTIVE_REQUEST.reset(token)
             TASK_CONTEXT.reset(task_token)

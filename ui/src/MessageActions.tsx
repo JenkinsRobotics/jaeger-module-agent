@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {Icon} from "./app-shell/AppShell";
 
-async function copyText(text: string) {
+export async function copyText(text: string) {
   if (navigator.clipboard?.writeText) {
     try { await navigator.clipboard.writeText(text); return; } catch { /* WKWebView fallback */ }
   }

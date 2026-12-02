@@ -227,6 +227,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(404, {'error': 'No such route'})
             if path in {"/say", "/api/chat"}:
                 value = self.app.submit(data.get("text"), session=data.get("session"))
+            elif path == "/api/chat/steer":
+                value = self.app.steer_chat(data)
+            elif path == "/api/chat/queue":
+                value = self.app.update_chat_queue(data)
             elif path in {"/interrupt", "/api/stop"}:
                 value = self.app.stop()
             elif path == "/api/start":

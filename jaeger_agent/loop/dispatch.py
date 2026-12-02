@@ -6,6 +6,7 @@ agent or second runtime owns the turn. Public entry points remain on JaegerAgent
 from __future__ import annotations
 from contextvars import copy_context
 import time
+import uuid
 from typing import Any
 from jaeger_agent.loop.loop_backstop import (
     call_signature,
@@ -127,6 +128,10 @@ def _dispatch_parallel(self, tool_calls: list[ToolCall]) -> None:
         if owner == i:
             self._finish_dispatch(prep, contents[owner])
         else:
+            duplicate = {"ok": True, "duplicate_of": preps[owner]["activity_id"],
+                         "note": "Identical call reused the first result; not executed again."}
+            self.callbacks.on_tool_event(prep["name"], "result", {
+                "call_id": prep["activity_id"], "result": duplicate, "elapsed_s": 0})
             self._append_message({
                 "role": "tool",
                 "tool_call_id": prep["call_id"],
@@ -199,6 +204,8 @@ def _prepare_dispatch(self, tc: ToolCall) -> dict[str, Any]:
     if budget_error:
         self.last_halt_reason = budget_error
     started = time.perf_counter()
+    activity_id = uuid.uuid4().hex
+    self.callbacks.on_tool_event(name, "start", {"call_id": activity_id, "arguments": args})
     self.callbacks.on_tool_progress(name, "start", args)
     # Pre-dispatch hook — guardrail returns optional guidance text.
     guidance = self.callbacks.on_before_tool_call(name, args)
@@ -211,6 +218,7 @@ def _prepare_dispatch(self, tc: ToolCall) -> dict[str, Any]:
         "is_read": is_read_tool,
         "guidance": guidance,
         "started": started,
+        "activity_id": activity_id,
         "budget_error": budget_error,
     }
 
@@ -286,6 +294,10 @@ def _finish_dispatch(self, prep: dict[str, Any], content: Any) -> None:
     is_read_tool = prep["is_read"]
     guidance = prep["guidance"]
     started = prep["started"]
+
+    self.callbacks.on_tool_event(name, "result", {
+        "call_id": prep["activity_id"], "result": content,
+        "elapsed_s": round(time.perf_counter() - started, 6)})
 
     # Per-tool-result oversize guard. A single ``run_shell`` dump
     # or screenshot can dominate the next turn's context; cap it

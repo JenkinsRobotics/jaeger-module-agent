@@ -23,6 +23,8 @@ def _start_runtime(self):
     self.runtime.permission_policy = tool_policy(self.settings.agent, self.approvals)
     service = self
     class Events:
+        def tool_record(self, name, record):
+            service.emit("tool", name, record)
         def activity(self, kind, text, **_):
             service.emit(kind, text)
         def tool(self, name, phase, **kwargs):
@@ -31,7 +33,7 @@ def _start_runtime(self):
             service.emit("tool", name, {"phase": "result", **kwargs})
     self.runtime.start(events=Events())
     if self.runtime.helpers:
-        self.runtime.helpers.emit = lambda kind, data: self.emit(kind, data=data)
+        self.runtime.helpers.emit = lambda kind, data: self.emit(kind, data.get("name", ""), data=data)
     if self.settings.voice.enabled:
         if threading.current_thread() is not threading.main_thread():
             raise RuntimeError("Voice must run on the owning process's main thread; use python -m jaeger_agent.ui")

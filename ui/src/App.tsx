@@ -10,7 +10,9 @@ import {
 import { Activity, type ActivityEvent } from "./Activity";
 import { AgentMenu } from "./AgentMenu";
 import { Avatar } from "./Avatar";
-import { ChatControls, type ChatMenu } from "./ChatControls";
+import { type ChatMenu } from "./ChatControls";
+import { Composer } from "./chat/Composer";
+import { LiveWork } from "./chat/LiveWork";
 import { ChatTabs } from "./ChatTabs";
 import { ContextMenu, ContextRing, contextUsed } from "./ContextMenu";
 import { ConversationHistory, type ConversationSummary } from "./ConversationHistory";
@@ -18,7 +20,6 @@ import { MessageActions } from "./MessageActions";
 import { Panes } from "./Panes";
 import { ReplyMarkdown } from "./ReplyMarkdown";
 import { Scheduled } from "./Scheduled";
-import { VoiceButtons } from "./VoiceButtons";
 import { Workspace } from "./Workspace";
 import { WorkCenter } from "./work/WorkCenter";
 import { api } from "./api";
@@ -87,6 +88,8 @@ export function App({ compact = false }: { compact?: boolean }) {
   const setDraft = (value: string) => { draftRef.current = value; updateDraft(value); };
   const [chatMenu, setChatMenu] = useState<ChatMenu>("");
   const [editing, setEditing] = useState(false);
+  const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -114,6 +117,8 @@ export function App({ compact = false }: { compact?: boolean }) {
     }
     setState(value.state); setHistory(value.history);
     setFeed(value.activity); setConversations(value.conversations);
+    const activeUser = value.activity.find(e => e.request_id === value.state.current_request && e.event === 'user');
+    if (activeUser && value.state.status === 'working') setPending(p => p?.id === activeUser.request_id ? p : { id: activeUser.request_id!, user: activeUser.text || '', answer: '' });
   }, []);
   useEffect(() => {
     let active = true;
@@ -150,6 +155,7 @@ export function App({ compact = false }: { compact?: boolean }) {
       if (e.event === "assistant")
         setPending((p) => (p ? { ...p, answer: e.text } : p));
       if (e.event === "error") setError(e.text);
+      if (e.event === "queue" || e.event === "user" || e.event === "state") void api<State>('/api/state').then(setState).catch(() => {});
       if (e.event === "settings" || e.event === "appearance") void api<Settings>("/api/settings").then(setSettings).catch(() => { });
       if (e.event === "done") {
         void refresh()
@@ -169,6 +175,7 @@ export function App({ compact = false }: { compact?: boolean }) {
           "model_step",
           "tool",
           "helper",
+          "steer",
           "error",
           "done",
         ].includes(e.event)
@@ -186,14 +193,22 @@ export function App({ compact = false }: { compact?: boolean }) {
     bottom.current?.scrollIntoView?.({ block: "end" });
   }, [history, pending]);
 
-  const send = () =>
-    act(async () => {
-      if (!draft.trim() || !["ready", "working"].includes(state.status)) return;
-      await api("/api/chat", { text: draft, session: state.session });
-      setDraft("");
+  const send = (steer = false) => {
+    if (sendingRef.current || !draft.trim() || !["ready", "working"].includes(state.status)) return;
+    sendingRef.current = true; setSending(true);
+    const text = draft;
+    void act(async () => {
+      const result = await api<{ delivery?: string }>(steer ? '/api/chat/steer' : '/api/chat', { text, session: state.session });
+      if (draftRef.current === text) setDraft("");
       setEditing(false);
+      if (steer && result.delivery === 'queued') setNotice('The active turn ended; your message is queued as a follow-up.');
       await refresh();
-    });
+    }).finally(() => { sendingRef.current = false; setSending(false); });
+  };
+  const updateQueue = async (id: string, action: string, text?: string) => {
+    await api('/api/chat/queue', { id, action, text, session: state.session });
+    await refresh();
+  };
   const chatBusy = changingChat || state.queued > 0 || ["working", "starting", "switching", "connecting", "offline"].includes(state.status);
   const changeChat = (session?: string) => act(async () => {
     setChangingChat(true);
@@ -250,54 +265,17 @@ export function App({ compact = false }: { compact?: boolean }) {
               <div className="exchange">
                 <div className="msg user">{pending.user}</div>
                 <div className="msg assistant">
-                  <ReplyMarkdown text={pending.answer || "Thinking…"} streaming />
+                  {pending.answer && <ReplyMarkdown text={pending.answer} streaming />}
                 </div>
               </div>
             )}
             <div ref={bottom} />
           </div>
-          <form
-            className="composer"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void send();
-            }}
-          >
-            {editing && <div className="chat-edit-note">Editing a previous message · sends as a new turn<button type="button" onClick={() => { setEditing(false); setDraft(""); }}>Cancel</button></div>}
-            <textarea
-              rows={2}
-              aria-label="Message the agent"
-              placeholder={`Message ${state.robot_name || "Jaeger"}…`}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (settings?.app?.send_with_enter !== false || e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  void send();
-                }
-              }}
-            />
-            <div className="composer-footer">
-              {settings && <ChatControls settings={settings} state={state} menu={chatMenu} onMenu={setChatMenu}
-                onSaved={(next, current) => { setSettings(next); setState(current); }}
-                attachmentBudget={16000 - draft.length} onAttach={text => setDraft(draft + text)} onPage={id => { if (compact) openMain(id); else { location.hash = id; setPage(id); } }} />}
-              {state.status === "working" && (
-                <button
-                  type="button"
-                  className="composer-icon"
-                  aria-label="Stop agent"
-                  title="Stop agent"
-                  onClick={() => act(() => api("/api/stop", {}))}
-                >
-                  ■
-                </button>
-              )}
-              {settings && <VoiceButtons settings={settings} busy={chatBusy} onError={setError}
-                onText={text => setDraft(draftRef.current ? `${draftRef.current.trimEnd()} ${text}` : text)}
-                onSaved={(next, current) => { setSettings(next); setState(current); }} />}
-              {draft.trim() ? <button className="composer-send" aria-label="Send message" disabled={!["ready", "working"].includes(state.status)}>↑</button> : null}
-            </div>
-          </form>
+          <LiveWork state={state} events={feed} onQueue={updateQueue} onDetails={() => { setActivityVisible(true); localStorage.setItem('agent-activity-visible', '1'); }} />
+          <Composer draft={draft} setDraft={setDraft} editing={editing} cancelEdit={() => { setEditing(false); setDraft(''); }}
+            state={state} settings={settings} menu={chatMenu} setMenu={setChatMenu} busy={chatBusy} sending={sending} send={send}
+            stop={() => void act(() => api('/api/stop', {}))} onSaved={(next, current) => { setSettings(next); setState(current); }}
+            onPage={id => { if (compact) openMain(id); else { location.hash = id; setPage(id); } }} onError={setError} />
         </section>
       </>);
       // The page's views, side by side. The conversation is always there; the others are opened from the header's +.
@@ -308,7 +286,7 @@ export function App({ compact = false }: { compact?: boolean }) {
             <Avatar settings={settings.avatar} onSettings={(avatar) => setSettings({ ...settings, avatar })} onClose={toggleAvatar} />
         }] : []),
         ...(!compact && workspaceVisible ? [{ id: "workspace", title: "Workspace", content: <Workspace tick={`${state.status}${state.queued}`} /> }] : []),
-        ...(!compact && activityVisible ? [{ id: "activity", title: "Activity", content: <Activity events={feed} /> }] : []),
+        ...(activityVisible ? [{ id: "activity", title: "Activity", content: <Activity events={feed} /> }] : []),
       ]} />;
     })();
   if (page === "workspace") content = <Panes id="workspace" panes={[{ id: "workspace", title: "Workspace", content: <Workspace tick={`${state.status}${state.queued}`} /> }]} />;

@@ -254,6 +254,14 @@ class DefaultAgentRuntime:
         if events is None:
             return AgentCallbacks()
 
+        # Hosts opting into structured evidence get original results and stable
+        # execution IDs. Older bus/TUI hosts keep their established callbacks.
+        if callable(getattr(events, "tool_record", None)):
+            from .tool_activity import ToolActivity
+            return AgentCallbacks(tool_event=ToolActivity(events.tool_record),
+                thinking=lambda text: events.activity("thinking", str(text)[:8000]),
+                step=lambda index, message: events.activity("model_step", f"Model round {index}"))
+
         started: dict[str, float] = {}
 
         def tool_progress(name: str, phase: str, data: Any) -> None:
@@ -510,6 +518,11 @@ class DefaultAgentRuntime:
     def steer(self, text: str) -> bool:
         """Mid-turn redirect. Only a session actually running can take one."""
         return any(agent.steer(text) for agent in self._sessions.values())
+
+    def steer_with_receipt(self, text: str, *, session_key: str, on_applied) -> bool:
+        """Redirect only this conversation, acknowledging at a model boundary."""
+        agent = self._sessions.get(session_key)
+        return bool(agent and agent.steer(text, on_applied=on_applied))
 
     def interrupt(self, *, session_key: str) -> None:
         """Cancel only the selected session; do not construct an idle agent."""

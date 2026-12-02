@@ -27,3 +27,5 @@ import "./settings/about.css";
 import "./integrations/connections.css";
 import "./tools/tools.css";
 import "./device/device.css";
+import "./activity/activity.css";
+import "./chat/work.css";

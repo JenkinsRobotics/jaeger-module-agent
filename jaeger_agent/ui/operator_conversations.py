@@ -17,7 +17,7 @@ def reset(self):
 
 
 def activity(self):
-    return [e for e in self.store.activity() if e.get("session", "robot") == self.session]
+    return self.store.activity(session=self.session)
 
 
 def conversation(self):

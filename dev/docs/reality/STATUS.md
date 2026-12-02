@@ -1,3 +1,44 @@
+# Activity, chat steering and integration browser — December 1, 2026
+
+Plugins & integrations now defaults to a compact list, with a saved card-view
+option, search, configured/available filters and a details inspector. Connection
+status, enabled state and granted tools are separate. Configuration, credentials,
+discovery and explicit grants stay in the current Customize or Settings section;
+existing save-conflict protection remains. Narrow windows retain readable names
+and open configuration through the selected row.
+
+Activity records stable execution IDs, arguments, original bounded results,
+duration, command output/exit codes and safe before/after diffs for built-in file
+tools. The UI groups work by turn, supports filters and copy controls, and keeps
+helper events associated with their original conversation. This is passive
+observation of the existing loop. Older events have no retroactive file diffs;
+arbitrary shell file changes are not inferred, and command output appears when
+the tool returns. Large, binary, restricted or redacted previews are identified.
+
+Chat shows the current tool or model/voice phase, file-change summaries and an
+editable follow-up queue. Steering enters the current turn at a model boundary;
+if that boundary has passed, the message remains a normal queued follow-up. A
+receipt consumes the queued copy exactly once. Stop cancels pending work and
+steering. This preserves the TUI's plain steering behavior. Composer, work status,
+activity rendering and queue operations live in focused modules; App composes them.
+
+The concurrent Outputs and chat-tab edits were reviewed together. Display windows
+now report browser open/closed state during the page's lifetime, surface window
+errors, use distinct native-compatible IDs, and reveal details on creation. Panel
+configuration no longer claims a live physical driver. Dictation and file uploads
+append to the latest draft even when the user types while they are loading.
+
+Verification: the final 955-test Python suite and 36 UI unit tests passed. The full
+browser regression passed 53 scenarios, followed by 12 focused scenarios covering
+the final narrow layouts, Outputs failures and dictation preservation. Production
+build, Ruff checks for the new backend modules and git diff checks passed. Desktop
+and 390px layouts were visually reviewed. The native app relaunched and the local
+Gemma run produced correlated get_time evidence, completed a queued follow-up
+once, applied steering to the current turn and emptied its queue. The temporary
+verification conversation was removed; the selected conversation, history,
+conversation list and settings were preserved. The earlier live attempt stopped
+before submission because the other developer had opened a new tab.
+
 # Menu previews and host monitoring — December 1, 2026
 
 Menu bar settings now preview the selected icon and Classic/control-center layout

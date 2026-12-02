@@ -1,7 +1,7 @@
 // Outputs: where this robot shows and sounds, as one list. Displays are the hardware panel and virtual displays,
 // all showing the avatar the agent wears; sound is the speaker and the microphone. Choosing an output shows its
 // details, where it is switched, opened, changed or removed. Trying out a pack is the Pack demo page.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../api';
 import { Icon } from '../../../app-shell/AppShell';
 import type { Device, Settings } from '../../../types';
@@ -27,6 +27,7 @@ export function Outputs({ go }: { go: (id: string) => void }) {
   const [view, setView] = useState<View>(() => (localStorage.getItem('outputs-view') === 'grid' ? 'grid' : 'list'));
   const [details, setDetails] = useState(() => localStorage.getItem('outputs-details') !== '0');
   const [note, setNote] = useState(''), [busy, setBusy] = useState(false);
+  const pending = useRef(false);
 
   useEffect(() => {
     const slow = () => {
@@ -45,20 +46,24 @@ export function Outputs({ go }: { go: (id: string) => void }) {
   const all = listOutputs(panel, displays, open, startup, voice, devices), rows = filter(all, kind, find), picked = all.find(o => o.id === chosen);
   const keep = (next: VirtualDisplay[]) => setDisplays(save(next));
   const show = (v: View) => { setView(v); localStorage.setItem('outputs-view', v); };
-  const saveVoice = async (patch: Partial<Voice>) => {
-    setBusy(true); setNote('');
-    try { setVoice((await api<{ settings: Settings }>('/api/chat/settings', { voice: patch })).settings.voice); }
+  const run = async (action: () => Promise<void>) => {
+    if (pending.current) return;
+    pending.current = true; setBusy(true); setNote('');
+    try { await action(); }
     catch (e) { setNote(e instanceof Error ? e.message : String(e)); }
-    finally { setBusy(false); }
+    finally { pending.current = false; setBusy(false); }
   };
+  const saveVoice = (patch: Partial<Voice>) => run(async () => {
+    setVoice((await api<{ settings: Settings }>('/api/chat/settings', { voice: patch })).settings.voice);
+  });
   const flip = (o: Output, on: boolean) => {
     const display = displays.find(d => d.id === o.id);
-    if (display) void (on ? popOut(display) : closeWindow(display.id)).then(() => openWindows().then(setOpen));
+    if (display) void run(async () => { await (on ? popOut(display) : closeWindow(display.id)); setOpen(await openWindows()); });
     else if (o.type === 'speaker') void saveVoice({ speak_replies: on });
     else if (o.type === 'microphone') void saveVoice(on ? { enabled: true, microphone_enabled: true } : { microphone_enabled: false });
   };
-  const create = () => { const next = added(displays, 512); keep(next); setChosen(next[next.length - 1].id); setKind(k => (k === 'sound' ? 'all' : k)); };
-  const remove = (d: VirtualDisplay) => { void setStartup(d, false); void closeWindow(d.id); keep(displays.filter(r => r.id !== d.id)); setChosen(''); };
+  const create = () => { const next = added(displays, 512); keep(next); setChosen(next[next.length - 1].id); setDetails(true); localStorage.setItem('outputs-details', '1'); setFind(''); setKind(k => (k === 'sound' ? 'all' : k)); };
+  const remove = (d: VirtualDisplay) => { void run(async () => { setStartupIds(await setStartup(d, false)); await closeWindow(d.id); keep(displays.filter(r => r.id !== d.id)); setChosen(''); }); };
   const viewer = avatar?.renderer_url || avatar?.url || '';   // the avatar's own page: it draws without another window open
 
   return (
@@ -67,7 +72,7 @@ export function Outputs({ go }: { go: (id: string) => void }) {
         <div className="chips" role="group" aria-label="Kind of output">{KINDS.map(([k, label]) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{label}</button>)}</div>
         <input type="search" placeholder="Filter outputs" value={find} onChange={e => setFind(e.target.value)} aria-label="Filter outputs" />
         <span className="library-tools">
-          <button className="bar-button" onClick={create}><Icon name="plus" /><span>New display</span></button>
+          <button className="bar-button" disabled={busy} onClick={create}><Icon name="plus" /><span>New display</span></button>
           <BarMenu label="View" icon={view === 'list' ? 'list' : 'dashboard'} value={view} onChoose={show}
             options={[{ id: 'list', label: 'List view', icon: 'list' }, { id: 'grid', label: 'Grid view', icon: 'dashboard' }]} />
           <button className="bar-button" aria-pressed={details} onClick={() => { setDetails(!details); localStorage.setItem('outputs-details', details ? '0' : '1'); }}><Icon name="sidebar-right" /><span>Details</span></button>
@@ -76,15 +81,15 @@ export function Outputs({ go }: { go: (id: string) => void }) {
       {note ? <p className="note" role="alert">{note}</p> : null}
       <div className="library-body">
         <div className="library-main">
-          {view === 'list' ? <OutputList outputs={rows} chosen={chosen} onChoose={setChosen} onSwitch={flip} />
-            : <OutputGrid outputs={rows} chosen={chosen} viewer={viewer} order={panel?.order ?? 'RGB'} onChoose={setChosen} onSwitch={flip} />}
+          {view === 'list' ? <OutputList outputs={rows} chosen={chosen} busy={busy} onChoose={setChosen} onSwitch={flip} />
+            : <OutputGrid outputs={rows} chosen={chosen} busy={busy} viewer={viewer} order={panel?.order ?? 'RGB'} onChoose={setChosen} onSwitch={flip} />}
           {all.length && !rows.length ? <p className="library-none">No output matches.</p> : null}
         </div>
         {details ? <aside className="pack-details output-details" aria-label="Details">
           {picked ? <OutputDetails output={picked} viewer={viewer} panel={panel} display={displays.find(d => d.id === picked.id)} startup={startup.includes(picked.id)} canStartUp={canStartUp()}
               voice={voice} devices={devices} busy={busy} onSwitch={flip} onVoice={p => void saveVoice(p)} go={go} onRemove={remove}
               onDisplay={d => keep(displays.map(r => (r.id === d.id ? d : r)))}
-              onStartup={(d, on) => void (on && !open.includes(d.id) ? popOut(d) : Promise.resolve()).then(() => setStartup(d, on)).then(setStartupIds, () => undefined)} />
+              onStartup={(d, on) => void run(async () => { if (on && !open.includes(d.id)) await popOut(d); setStartupIds(await setStartup(d, on)); setOpen(await openWindows()); })} />
             : <p className="pack-nothing"><Icon name="display" />Select an output to see its details.</p>}
         </aside> : null}
       </div>

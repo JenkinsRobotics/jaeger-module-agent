@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 const headers = { "X-Jaeger-Request": "1" };
-test("integration cards persist edits without restarting the runtime", async ({
+test("integration list and details persist edits without restarting the runtime", async ({
   page,
   request,
 }) => {
@@ -14,14 +14,14 @@ test("integration cards persist edits without restarting the runtime", async ({
     "REA",
   ])
     await expect(
-      page.getByRole("heading", { name, exact: true }),
+      page
+        .getByRole("table", { name: "Integrations", exact: true })
+        .getByText(name, { exact: true }),
     ).toBeVisible();
   await page.getByRole("button", { name: "Add Discord", exact: true }).click();
-  const card = page
-    .locator("section.card")
-    .filter({
-      has: page.getByRole("heading", { name: "discord", exact: true }),
-    });
+  const card = page.locator("section.card").filter({
+    has: page.getByRole("heading", { name: "discord", exact: true }),
+  });
   await expect(
     card.getByRole("button", { name: "Test & discover" }),
   ).toBeDisabled();
@@ -152,12 +152,61 @@ for (const width of [1440, 880, 390])
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/#config-integrations");
     await expect(
-      page.getByRole("heading", { name: "Discord", exact: true }),
+      page
+        .getByRole("table", { name: "Integrations", exact: true })
+        .getByText("Discord", { exact: true }),
     ).toBeVisible();
+    if (width === 390) {
+      await page.getByRole('button', {name: 'Discord', exact:true}).click();
+      const details=page.getByRole('complementary',{name:'Integration details'});
+      await expect(details.getByRole('heading',{name:'Discord',exact:true})).toBeVisible();
+      await expect(details.getByRole('button',{name:'Add connection',exact:true})).toBeVisible();
+      await page.getByRole('button',{name:'Close integration details'}).click();
+    }
     const size = await page.evaluate(() => ({
       width: innerWidth,
       scroll: document.documentElement.scrollWidth,
     }));
     expect(size.scroll).toBeLessThanOrEqual(size.width + 1);
-    await page.screenshot({ path: `/tmp/jaeger-integrations-${width}.png` });
+    await page.screenshot({ animations: "disabled", path: `/tmp/jaeger-integrations-${width}.png` });
   });
+
+test("integrations switch between list and cards, retain details, and filter configured entries", async ({
+  page,
+}) => {
+  await page.goto("/#config-integrations");
+  await expect(
+    page.getByRole("table", { name: "Integrations", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Add Slack", exact: true }).click();
+  await expect(
+    page
+      .getByRole("complementary", { name: "Integration details" })
+      .getByLabel("Connection name"),
+  ).toHaveValue("slack");
+  await page.getByRole("button", { name: "Close integration details" }).click();
+  await page.getByRole("button", { name: "Integration view" }).click();
+  await page.getByRole("menuitemradio", { name: "Card view" }).click();
+  await expect(page.locator(".integration-grid")).toBeVisible();
+  await page
+    .getByRole("group", { name: "Integration scope" })
+    .getByRole("button", { name: "Configured", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Add Slack", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Configure slack", exact: true })
+    .click();
+  await expect(page.getByLabel("Connection name")).toHaveValue("slack");
+  await page.screenshot({ animations: "disabled", path: "/tmp/jaeger-integration-cards.png" });
+  await page.getByRole("button", { name: "Discard & reload" }).click();
+  await page.getByRole("button", { name: "Integration view" }).click();
+  await page.getByRole("menuitemradio", { name: "List view" }).click();
+  await page.getByRole("button", { name: "Close integration details" }).click();
+  await page
+    .getByRole("group", { name: "Integration scope" })
+    .getByRole("button", { name: "All", exact: true })
+    .click();
+  await page.screenshot({ animations: "disabled", path: "/tmp/jaeger-integration-list.png" });
+});

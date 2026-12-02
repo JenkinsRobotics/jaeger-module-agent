@@ -143,7 +143,11 @@ def run_turn(self, user_message: str, *, content: Any = None) -> str:
         self._append_message({"role": "assistant", "content": note[:500]})
         raise
     finally:
-        self._turn_active = False
+        with self._steer_lock:
+            self._turn_active = False
+            # A receipt-bearing host owns a normal queued fallback for guidance
+            # that missed the final model step. Do not replay it a second time.
+            self._steer_queue = [item for item in self._steer_queue if isinstance(item, str)]
 
 
 def _run_turn_inner(self, user_message: str) -> str:

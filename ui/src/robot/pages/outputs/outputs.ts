@@ -22,7 +22,7 @@ export const deviceName = (devices: AudioDevice[], chosen: string | number | nul
 
 export function listOutputs(panel: Panel | null, displays: VirtualDisplay[], open: string[], startup: string[], voice: Voice | null, devices: AudioDevice[]): Output[] {
   const rows: Output[] = [];
-  if (panel) rows.push({ id: 'panel', kind: 'display', type: 'panel', name: 'Hardware panel', what: 'Physical panel', detail: `${panel.width} × ${panel.height} · ${panel.order}`, on: null, status: 'Streaming to the driver' });
+  if (panel) rows.push({ id: 'panel', kind: 'display', type: 'panel', name: 'Hardware panel', what: 'Physical panel', detail: `${panel.width} × ${panel.height} · ${panel.order}`, on: null, status: 'Panel configured' });
   for (const d of displays) {
     const shown = open.includes(d.id);
     rows.push({ id: d.id, kind: 'display', type: 'virtual', name: d.name, what: 'Virtual display', detail: `${d.size} × ${d.size}`, on: shown,

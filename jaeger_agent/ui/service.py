@@ -14,7 +14,7 @@ from ..core.runtime_store import RuntimeStore
 from ..core.workspace import DefaultWorkspace, bind
 from . import settings as config
 from .operator_state import ACTIVE_REQUEST as ACTIVE_REQUEST, BusyError as BusyError
-from . import operator_jobs, operator_runtime, operator_conversations, operator_config, operator_catalog, operator_work
+from . import operator_jobs, operator_runtime, operator_conversations, operator_config, operator_catalog, operator_work, operator_chat
 
 class Operator:
     def __init__(self, root: Path, *, runtime_factory=None, devices=None, background=True):
@@ -39,6 +39,7 @@ class Operator:
         self.dictation = Dictation()
         self.audio_thread = None
         self.status, self.error = "stopped", None
+        self.phase = ""
         if not self.store.conversations():
             self.store.add_conversation("robot")
         self.session = self.store.active_conversation()
@@ -54,6 +55,7 @@ class Operator:
         self.listeners = set()
         self.jobs = queue.Queue(maxsize=16)
         self.requests: dict[str, threading.Event] = {}
+        self.chat_steers: set[str] = set()
         self.closed = False
         from .approvals import Approvals
         self.approvals = Approvals(self)
@@ -65,14 +67,22 @@ class Operator:
 
     def emit(self, event, text="", data=None):
         with self.lock:
+            if event == 'state' and text in {'thinking', 'speaking', 'listening'}:
+                self.phase = text
+            elif event == 'user':
+                self.phase = 'thinking'
+            elif event == 'done':
+                self.phase = ''
             self.event_id += 1
             rid = (data or {}).get("request_id", "") if isinstance(data, dict) else ""
             rid = rid or ACTIVE_REQUEST.get() or self.current_request
             # Credential tools can return secrets. The activity view stores no credential payloads.
             if event == "tool" and any(word in str(text).lower() for word in ("credential", "secret", "token")):
-                data = {"phase": (data or {}).get("phase"), "detail": "[credential details hidden]"}
-            row = {"id": self.event_id, "event": event, "text": text, "data": data, "at": time.time(), "request_id": rid, "session": self.session}
-            if rid and event in {"user", "assistant", "thinking", "model_step", "tool", "helper", "error", "done"}:
+                data = {**{k: v for k, v in (data or {}).items() if k in {"phase", "call_id", "elapsed_s", "ok", "helper_id", "session"}},
+                        "detail": "[credential details hidden]"}
+            session = data.get("session", self.session) if isinstance(data, dict) else self.session
+            row = {"id": self.event_id, "event": event, "text": text, "data": data, "at": time.time(), "request_id": rid, "session": session}
+            if rid and event in {"user", "assistant", "thinking", "model_step", "tool", "helper", "steer", "error", "done"}:
                 self.store.activity(row)
             self.avatar.event(event, text)
             self.events.append(row)
@@ -109,6 +119,7 @@ class Operator:
                     "model": self.settings.agent.model or Path(self.settings.agent.model_path).name,
                     "provider": self.settings.agent.provider, "queued": len(self.requests),
                     "voice": self.engine is not None, "session": self.session,
+                    "current_request": self.current_request, "chat_queue": operator_chat.queue_snapshot(self), "phase": self.phase,
                     "scene": getattr(self.engine, "scene_status", {"waiting": False}),
                     "usage": self.runtime.last_usage if self.runtime else {},
                     "robot_name": self.settings.robot_name, "robot_profile": self.settings.robot_profile}
@@ -149,6 +160,12 @@ class Operator:
 
     def submit(self, text, *, kind='turn', session=None, goal_id=''):
         return operator_jobs.submit(self, text, kind=kind, session=session, goal_id=goal_id)
+
+    def steer_chat(self, values):
+        return operator_chat.steer(self, values)
+
+    def update_chat_queue(self, values):
+        return operator_chat.update(self, values)
 
 
     def work_snapshot(self):
