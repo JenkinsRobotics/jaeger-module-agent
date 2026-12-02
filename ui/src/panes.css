@@ -63,9 +63,11 @@
 .operator-page .chat-tab[data-current] > [role=tab] { font-weight: 500; }
 .operator-page .chat-tab > [role=tab]:not(:last-child) { padding-right: 6px; }
 .operator-page .chat-tab-new { margin-left: 4px; }
-/* The tabs' tops are rounded and stand a little below the strip's top; only the open one has an outline. */
-.chat-tabs { align-items: flex-end; padding: 6px 8px 0; }
-.chat-tab { height: 30px; border: 1px solid transparent; border-bottom-color: transparent; border-radius: 8px 8px 0 0; }
+/* As an editor's tabs: they fill the strip from its left edge, each as wide as its name needs; the open one has
+   softly rounded top corners and a thin outline, and always shows its close button. */
+.chat-tabs { align-items: stretch; padding: 0; min-height: 34px; }
+.chat-tab { height: auto; min-width: 96px; border: 1px solid transparent; border-top: 0; border-radius: 6px 6px 0 0; }
 .chat-tab[data-current] { border-color: var(--aether-color-border-subtle); border-bottom-color: var(--nx-surface, #131416); }
-.operator-page .chat-tab > [role=tab] { height: 28px; }
-.operator-page .chat-tab-new { align-self: center; margin-bottom: 3px; }
+.operator-page .chat-tab > [role=tab] { flex: 1; height: 33px; text-align: left; }
+.operator-page .chat-tab-new { align-self: center; margin: 0 6px; }
+.operator-page .chat-tab-new:disabled { opacity: .4; cursor: default; }
