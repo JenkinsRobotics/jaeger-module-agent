@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -51,7 +52,7 @@ def _versions_of(root: Path, skill: str) -> list[tuple[int, Path]]:
     out = []
     for child in root.iterdir():
         m = _VN.match(child.name)
-        if child.is_dir() and m and m.group("name") == skill:
+        if child.is_dir() and not child.is_symlink() and m and m.group("name") == skill:
             out.append((int(m.group("v")), child))
     out.sort()                            # ascending; newest last
     return out
@@ -59,12 +60,14 @@ def _versions_of(root: Path, skill: str) -> list[tuple[int, Path]]:
 
 def _move_to_archive(root: Path, d: Path) -> str:
     archive = root / ARCHIVE_DIR
+    if archive.is_symlink():
+        raise ValueError("Skill archive cannot be a link")
     archive.mkdir(parents=True, exist_ok=True)
     dest = archive / d.name
-    if dest.exists():
-        shutil.rmtree(dest)
+    if dest.exists() or dest.is_symlink():
+        dest = archive / f"{d.name}-{uuid.uuid4().hex}"
     shutil.move(str(d), str(dest))
-    return d.name
+    return dest.name
 
 
 def archive_superseded_versions(layout: Any, skill: str, *, keep: int = 2) -> list[str]:

@@ -16,12 +16,9 @@ manages instances, memory, personas, and in-process weights) point
 satisfy the same :class:`~jaeger_agent.core.contracts.AgentRuntime` protocol,
 so :class:`~jaeger_agent.core.node.MindNode` never knows which it got.
 
-SCOPE. This runtime builds adapters that can be described by config: the
-Anthropic surface and every OpenAI-compatible one (OpenAI, Ollama,
-LM Studio, Gemini). In-process GGUF/MLX weights cannot come from a
-config string — they need a loaded model object — so an application
-wanting those injects a pre-built adapter via ``adapter=`` or supplies
-its own runtime. That is a real boundary, not a missing feature.
+SCOPE. Configuration selects a cloud/OpenAI-compatible provider or local GGUF/
+MLX weights. Local model loading is lazy. Applications that already own a model
+may inject an adapter or supply their own runtime through the public contract.
 
 Tools are whatever is in the process-wide registry at turn time — the
 host app, its skills, and any connected module register into it. This
@@ -31,6 +28,7 @@ runtime deliberately registers none of its own.
 from __future__ import annotations
 
 import json
+from contextlib import nullcontext
 import os
 import pathlib
 import time
@@ -225,6 +223,8 @@ class DefaultAgentRuntime:
         self._events: Any = None
         self._closed = False
         self.extra_tools = []
+        # Optional host-owned policy. Embedded runtimes inherit their caller by default.
+        self.permission_policy = None
         self.last_usage = {}
         self.store = None
         self.helpers = None
@@ -361,13 +361,15 @@ class DefaultAgentRuntime:
         if not self.config.tools_enabled:
             agent._all_tools, agent._dispatch_by_name = [], {}
             agent._tools_filter_locked = True
-        elif self.config.disabled_tools or self.helpers or self.extra_tools:
+        elif self.config.read_only_tools or self.config.disabled_tools or self.helpers or self.extra_tools:
             from jaeger_os.core.tools.tool_registry import get_tools
             from ..loop.jaeger_agent import _exclude_beta
             tools = _exclude_beta(get_tools()) + list(self.extra_tools)
             if self.helpers:
                 tools += self.helpers.tools(session_key, agent)
-            agent._all_tools = [t for t in tools if t.name not in self.config.disabled_tools]
+            tools = list({t.name: t for t in tools}.values())
+            agent._all_tools = [t for t in tools if t.name not in self.config.disabled_tools
+                                and (not self.config.read_only_tools or t.side_effect == "read")]
             agent._dispatch_by_name = {t.name: t for t in agent._all_tools}
             agent._tools_filter_locked = True
 
@@ -389,7 +391,9 @@ class DefaultAgentRuntime:
             timer = threading.Timer(self.config.turn_timeout_s, deadline)
             timer.daemon = True
             timer.start()
-            with turn_cancellation(cancel):
+            from jaeger_os.core.safety.permissions import use_policy
+            policy = use_policy(self.permission_policy) if self.permission_policy is not None else nullcontext()
+            with turn_cancellation(cancel), policy:
                 result.text = agent.run_turn(text, content=content)
             if expired.is_set():
                 agent.last_halt_reason = "turn time budget exhausted"

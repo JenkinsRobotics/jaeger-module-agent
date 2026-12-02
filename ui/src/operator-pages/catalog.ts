@@ -1,0 +1,31 @@
+import { PAGES } from '../robot/pages/registry';
+import { SETTINGS_ITEMS } from '../settings/catalog';
+export const TITLES: Record<string, string> = {
+  ...Object.fromEntries(SETTINGS_ITEMS.map(p => [p.id, p.label])),
+  "settings-home": "Settings", goals: "Goals", scheduled: "Scheduled tasks", scenes: "Scenes & interactions", sequences: "Motion sequences", bitmaps: "Bitmap editor",
+  ...Object.fromEntries(PAGES.map(p => [p.id, p.label])),
+  chat: "Conversation",
+  tasks: "Tasks & helpers",
+  device: "This robot",
+  models: "Models",
+  memory: "Memory",
+  tools: "Tools",
+  skills: "Skills",
+  integrations: "Integrations",
+  workspace: "Workspace",
+  voice: "Voice",
+  appearance: "App icon",
+  menubar: "Menu bar",
+  settings: "Identity",
+  instructions: "Instructions",
+  helpers: "Helpers",
+};
+export const HINTS: Record<string, string> = {
+  instructions: "What the agent is told at the start of every conversation.",
+  helpers: "Temporary helpers the agent may hand read-only work to.",
+  menubar: "The icon in the macOS menu bar and what it opens.",
+  models: "Choose where the robot thinks and how much work each turn can do.",
+  voice: "Configure the robot’s speech and hearing.",
+  appearance: "The icon in the Dock and in the app.",
+  settings: "The robot’s name and the kind of robot it is.",
+};

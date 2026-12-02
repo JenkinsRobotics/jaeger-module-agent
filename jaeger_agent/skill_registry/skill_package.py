@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import time
@@ -93,16 +94,18 @@ def find_skill_dir(layout: Any, skill_name: str) -> Path | None:
 
     Accepts an exact folder name (``weather_report_v2``) or a bare name
     (``weather_report``) — in the bare case the highest ``_vN`` wins."""
-    skills_root = layout.skills_dir
-    if not skills_root.is_dir():
+    if not isinstance(skill_name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}", skill_name):
+        return None
+    skills_root = Path(layout.skills_dir)
+    if not skills_root.is_dir() or skills_root.is_symlink():
         return None
     exact = skills_root / skill_name
-    if exact.is_dir():
+    if exact.is_dir() and not exact.is_symlink():
         return exact
     # Bare name → find <name>_v<N>, highest N.
     matches: list[tuple[int, Path]] = []
     for child in skills_root.iterdir():
-        if not child.is_dir():
+        if not child.is_dir() or child.is_symlink():
             continue
         nm = child.name
         if nm == skill_name:
@@ -131,6 +134,8 @@ def package_skill(layout: Any, skill_name: str) -> dict[str, Any]:
                       f"{layout.skills_dir} — check /deepthink or list_skill_dir"),
         }
 
+    if any(p.is_symlink() for p in skill_dir.rglob("*")):
+        return {"ok": False, "error": "Linked files are not supported in skill packages"}
     frontmatter = _read_skill_frontmatter(skill_dir)
     folder = skill_dir.name
     # Derive name + version from "<name>_v<N>" when possible, else the
@@ -138,29 +143,18 @@ def package_skill(layout: Any, skill_name: str) -> dict[str, Any]:
     name = frontmatter.get("name") or folder
     version = frontmatter.get("version")
     if version is None and "_v" in folder and folder.rsplit("_v", 1)[1].isdigit():
-        name = folder.rsplit("_v", 1)[0]
+        name = frontmatter.get("name") or folder.rsplit("_v", 1)[0]
         version = int(folder.rsplit("_v", 1)[1])
     if version is None:
         version = 1
 
     smoke = _run_smoke_test(skill_dir)
 
-    # Author from the instance identity, best-effort.
-    author = "unknown"
-    try:
-        from jaeger_ai.core.instance.schemas import Identity, load_yaml
-        identity = load_yaml(layout.identity_path, Identity)
-        author = identity.name
-    except Exception:  # noqa: BLE001
-        pass
-
-    # Core version for the install-time compat check.
+    # Package provenance belongs to this instance, never another app's schema.
+    author = str(frontmatter.get("author") or "unknown")
     schema_version = ""
-    try:
-        from jaeger_ai.core.instance.schemas import SCHEMA_VERSION
-        schema_version = str(SCHEMA_VERSION)
-    except Exception:  # noqa: BLE001
-        pass
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}", str(name)) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", str(version)):
+        return {"ok": False, "error": "Invalid package name or version"}
 
     # Collect the skill's files (relative paths, sorted, skip pycache).
     files: list[Path] = sorted(
@@ -186,8 +180,13 @@ def package_skill(layout: Any, skill_name: str) -> dict[str, Any]:
 
     # Write the bundle: <instance>/packaged_skills/<name>-v<version>.zip
     out_dir = layout.root / "packaged_skills"
+    if out_dir.is_symlink():
+        return {"ok": False, "error": "Package directory cannot be a link"}
     out_dir.mkdir(parents=True, exist_ok=True)
     pkg_path = out_dir / f"{name}-v{version}.zip"
+
+    if pkg_path.is_symlink():
+        return {"ok": False, "error": "Package output cannot be a link"}
 
     with zipfile.ZipFile(pkg_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for src in files:

@@ -1,0 +1,152 @@
+"""Runtime operations for the one Operator.
+
+The service owns shared state and locks; these routines do not start a second
+service or runtime. Calls flow through the existing facade for compatibility.
+"""
+from __future__ import annotations
+import queue
+import threading
+import uuid
+from .operator_state import ACTIVE_REQUEST
+
+def _start_runtime(self):
+    self._shutdown_runtime()
+    self._credentials()
+    if self.runtime_factory is None:
+        from ..core.runtime import DefaultAgentRuntime
+        factory = DefaultAgentRuntime
+    else:
+        factory = self.runtime_factory
+    self.runtime = factory(config=self.settings.agent.model_dump())
+    self.runtime.extra_tools = self.integrations.tools()
+    from .permissions import tool_policy
+    self.runtime.permission_policy = tool_policy(self.settings.agent)
+    service = self
+    class Events:
+        def activity(self, kind, text, **_):
+            service.emit(kind, text)
+        def tool(self, name, phase, **kwargs):
+            service.emit("tool", name, {"phase": phase, **kwargs})
+        def tool_result(self, name, **kwargs):
+            service.emit("tool", name, {"phase": "result", **kwargs})
+    self.runtime.start(events=Events())
+    if self.runtime.helpers:
+        self.runtime.helpers.emit = lambda kind, data: self.emit(kind, data=data)
+    if self.settings.voice.enabled:
+        if threading.current_thread() is not threading.main_thread():
+            raise RuntimeError("Voice must run on the owning process's main thread; use python -m jaeger_agent.ui")
+        from ..core.engine import GemmaMultimodal
+        from ..core.config import MultimodalConfig
+        from ..core.audio import Speaker
+        v = self.settings.voice
+        def event(e):
+            if e.kind == "audio":
+                return  # audio plays on this robot; never duplicate it in the operator browser
+            if e.kind in {"mic", "voiced"}:
+                return
+            if e.kind == "user":
+                if ACTIVE_REQUEST.get():
+                    return  # typed requests are already recorded by the queue
+                if not self.current_request:
+                    self.current_request = "voice-" + uuid.uuid4().hex
+                self.status = "working"
+            elif e.kind == "turn":
+                self.status = "ready"
+                if self.current_request.startswith("voice-"):
+                    self.emit("done")
+                    self.current_request = ""
+            self.emit(e.kind, e.text, e.data)
+        mode = v.output_mode if v.speak_replies else "text"
+        defaults = MultimodalConfig()
+        from ..core import context
+        context.STRUCTURED_CONTEXT = v.structured_context
+        self.engine = GemmaMultimodal(runtime=self.runtime, on_event=event, want_vision=v.vision_enabled,
+            config=MultimodalConfig(output_mode=mode, wake_required=v.wake_required,
+                audio_mode=v.audio_mode, kokoro_language=v.kokoro_language,
+                silero_model_path=v.silero_model_path or defaults.silero_model_path,
+                vision_mmproj_path=v.vision_mmproj_path or defaults.vision_mmproj_path,
+                session_key=self.session, stt_model=v.hearing, kokoro_voice=v.voice,
+                input_device=v.input_device, output_device=v.output_device),
+            output_mode=mode, outputs=[Speaker(v.output_device), self.avatar])
+        self.engine.load()
+        self.engine.set_barge_mode(v.barge_mode)
+        if v.microphone_enabled:
+            self._open_microphone(v.input_device)
+    else:
+        # Served models don't generate or spend tokens during warmup.
+        self.runtime.warmup(session_key=self.session)
+    self.status, self.error = "ready", None
+    self.emit("state", "ready")
+
+
+def _close_microphone(self):
+    self.audio_stop.set()
+    if self.microphone:
+        self.microphone.stop()
+        self.microphone.close()
+        self.microphone = None
+    if self.engine:
+        self.engine.force_listen()
+    if self.audio_thread:
+        self.audio_thread.join(timeout=3)
+        self.audio_thread = None
+
+
+def _shutdown_runtime(self):
+    self._close_microphone()
+    if self.engine:
+        self.engine.close()
+    elif self.runtime:
+        self.runtime.close()
+    self.engine = self.runtime = None
+
+
+def _open_microphone(self, device):
+    import sounddevice
+    frames = queue.Queue(maxsize=32)
+    self.audio_stop.clear()
+    engine = self.engine
+    def capture(audio, *_):
+        if engine.half_duplex and engine.speaking.is_set():
+            return
+        try:
+            frames.put_nowait(audio[:, 0].copy())
+        except queue.Full:
+            pass
+    def listen():
+        while not self.audio_stop.is_set():
+            try:
+                frame = frames.get(timeout=.1)
+            except queue.Empty:
+                continue
+            engine.push_audio(frame)
+    self.microphone = sounddevice.InputStream(samplerate=16000, channels=1,
+        blocksize=engine.FRAME, device=device, callback=capture)
+    self.microphone.start()
+    self.audio_thread = threading.Thread(target=listen, daemon=True, name="jaeger-microphone")
+    self.audio_thread.start()
+
+
+def run(self):
+    """Own the main thread so platform speech engines load and close safely."""
+    if self.worker:
+        raise RuntimeError("Operator already has a worker")
+    self._work()
+
+
+def close(self):
+    if self.closed:
+        return
+    self.closed = True
+    self.dictation.cancel()
+    self.stop()
+    self.jobs.put(None)
+    if self.worker:
+        self.worker.join(timeout=10)
+    else:
+        self._shutdown_runtime()
+    if getattr(self, "robot_screen", None):
+        self.robot_screen.players.close_all()
+    self.avatar.close()
+    if not self.worker or not self.worker.is_alive():
+        self.store.close()

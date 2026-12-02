@@ -110,7 +110,8 @@ class BoundedHelpers:
         try:
             self.store.task(item.id, item.parent, item.task, "running")
             self.emit("helper", {"id": item.id, "status": "running"})
-            with turn_cancellation(item.cancel):
+            from jaeger_os.core.safety.permissions import PermissionPolicy, PolicyMode, use_policy
+            with turn_cancellation(item.cancel), use_policy(PermissionPolicy(mode=PolicyMode.READ_ONLY)):
                 answer = child.run_turn(item.task)
             status = "interrupted" if item.cancel.is_set() else "incomplete" if child.last_halt_reason else "completed"
         except Exception as exc:

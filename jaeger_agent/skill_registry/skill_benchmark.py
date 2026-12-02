@@ -29,6 +29,7 @@ whether a revision actually improved the skill.
 from __future__ import annotations
 
 import json
+import math
 import subprocess
 import sys
 import time
@@ -77,6 +78,9 @@ def benchmark_skill(layout: Any, skill_name: str) -> dict[str, Any]:
     if skill_dir is None:
         return {"ok": False, "skill": skill_name,
                 "error": f"no skill folder {skill_name!r} under {layout.skills_dir}"}
+
+    if any(p.is_symlink() for p in skill_dir.rglob("*")):
+        return {"ok": False, "error": "Linked files are not supported in skill benchmarks"}
 
     bench_path = skill_dir / "tests" / "benchmark.py"
     if not bench_path.is_file():
@@ -130,9 +134,14 @@ def benchmark_skill(layout: Any, skill_name: str) -> dict[str, Any]:
             "stdout": (proc.stdout or "")[-2000:],
         }
 
-    score = float(parsed.get("score", 0.0) or 0.0)
-    passed = int(parsed.get("passed", 0) or 0)
-    total = int(parsed.get("total", 0) or 0)
+    try:
+        score = float(parsed["score"])
+        passed = int(parsed.get("passed", 0))
+        total = int(parsed.get("total", 0))
+        if not math.isfinite(score) or not 0 <= score <= 1 or not 0 <= passed <= total:
+            raise ValueError("Score/counts outside their supported range")
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        return {"ok": False, "error": f"Invalid benchmark result: {exc}"}
 
     history_path = skill_dir / "tests" / "benchmark_history.jsonl"
     previous = _previous_score(history_path)

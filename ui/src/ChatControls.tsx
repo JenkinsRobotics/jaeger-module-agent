@@ -10,7 +10,7 @@ export type ChatMenu = "" | "add" | "models" | "voice" | "tools" | "permissions"
 const ACCESS: [Access, string, string][] = [
   ["chat", "Chat only", "No tools: it can only talk"],
   ["read", "Read only", "Tools that look things up; none that change or send anything"],
-  ["full", "Full access", "Every tool it has, without asking"],
+  ["full", "Full access", "Enable available tools under the robot’s permission policy"],
 ];
 const ACCESS_NAME: Record<Access, string> = { chat: "Chat only", read: "Read only", full: "Full access", custom: "Custom access" };
 
@@ -108,10 +108,10 @@ export function ChatControls({ settings, state, menu, onMenu, onSaved, onAttach,
           </details>
         </>}
         {menu === "permissions" && <>
-          <small>How much the agent may do on its own. It does not stop to ask: a tool is either on or off.</small>
+          <small>Choose which tools can run. Enabled tools may write locally; external and hardware actions still require their permissions.</small>
           <div className="chat-options chat-access">
             {ACCESS.map(([level, title, hint]) => <button type="button" key={level} disabled={blocked} aria-pressed={access === level} data-level={level}
-              onClick={() => save({agent: level === "chat" ? {tools_enabled: false} : {tools_enabled: true, disabled_tools: level === "read" ? notRead : []}})}>
+              onClick={() => save({agent: level === "chat" ? {tools_enabled: false, read_only_tools:false} : {tools_enabled: true, read_only_tools:level === "read", disabled_tools: level === "read" ? notRead : []}})}>
               <span><b>{title}</b><small>{hint}</small></span><span>{access === level ? "✓" : ""}</span></button>)}
           </div>
           {access === "custom" ? <small>Custom: {draft.agent.disabled_tools.length} tools are off. Choose them under + → Tools.</small> : null}
@@ -126,8 +126,8 @@ export function ChatControls({ settings, state, menu, onMenu, onSaved, onAttach,
         {menu === "tools" && <>
           <label>Search tools<input value={filter} onChange={e=>setFilter(e.target.value)}/></label>
           <div className="chat-tool-list">{tools.filter(t=>t.name.toLowerCase().includes(filter.toLowerCase())).map(t=><label className="chat-toggle" key={t.name}><span title={t.description}>{t.name}<small>{t.permission} · {t.available ? t.side_effect : "Unavailable"}</small></span><input type="checkbox" disabled={!t.available} checked={!draft.agent.disabled_tools.includes(t.name)} onChange={e=>changeAgent({disabled_tools:e.target.checked ? draft.agent.disabled_tools.filter(n=>n!==t.name) : [...draft.agent.disabled_tools,t.name]})}/></label>)}</div>
-          <small>{draft.integrations.length} configured integration(s). This list includes granted integration tools.</small>
-          <button type="button" className="primary" disabled={blocked} onClick={()=>save({agent:{disabled_tools:draft.agent.disabled_tools}})}>Apply tool selection</button>
+          <small>{draft.integrations.length} configured integration(s). This list includes granted integration tools. Applying a custom selection replaces Read only access.</small>
+          <button type="button" className="primary" disabled={blocked} onClick={()=>save({agent:{disabled_tools:draft.agent.disabled_tools,read_only_tools:false}})}>Apply tool selection</button>
         </>}
       </>}
       {state.status === "working" && <small>Finish or stop the current task before applying changes.</small>}

@@ -1,0 +1,227 @@
+"""Speech synthesis and playback-clock presentation through configured outputs.
+
+Receives the existing engine explicitly; the facade owns resources and locks.
+"""
+from __future__ import annotations
+import inspect
+import queue
+import threading
+import time
+import numpy as np
+from .. import scene
+from ..context import (
+    SELF_ECHO_WINDOW_S,
+    TurnAnnotator,
+    _SELF_VOICE,
+)
+from ..policy import (
+    SAMPLE_RATE,
+    TTS_RATE,
+)
+from .nodes import dxr, BargeMonitor
+
+def _say(self, msg: str) -> None:
+    print(f"[gemma-multimodal] {msg}", flush=True)
+    self._emit("status", msg)
+
+
+def sample_rate(self) -> int:
+    """The rate of the sound in ``audio`` events and from :meth:`synth`."""
+    return getattr(self.node_tts, "sample_rate", TTS_RATE)
+
+
+def synth(self, text: str, *, voice: str | None = None):
+    """One line through the voice alone — no model, no turn, no events.
+    Yields the voice module's chunks (sound, with ``marks`` for the lips),
+    in the set voice or, for this line, in ``voice``. It waits for a turn
+    that is on its way: the voice makes one sound at a time."""
+    with self._floor:
+        yield from self.node_tts.synth(text, **({"voice": voice} if voice else {}))
+
+
+def read_aloud(self, text: str) -> None:
+    """Replay plain text through the existing voice and avatar outputs.
+
+    No model call, scene parsing, tools or conversation mutation.
+    """
+    with self._turn(), self._respond_lock:
+        self._force_listen_evt.clear()
+        self._emit("state", "speaking")
+        try:
+            self._speak(text)
+        finally:
+            self._emit("state", "listening")
+
+
+def feel(self, feeling: str) -> None:
+    """How she feels, for the rest of this turn. A body's tool says it when
+    the body has taken the feeling, and the voice is told with every line
+    after, so a voice that can act on it sounds as the face looks."""
+    self._feeling = str(feeling or "")
+    self._emit("feeling", self._feeling)
+
+
+def _voice(self, text: str):
+    """The line from the voice, with the feeling when the voice has a
+    place for one."""
+    synth = self.node_tts.synth
+    if self._feeling and "feeling" in inspect.signature(synth).parameters:
+        return synth(text, feeling=self._feeling)
+    return synth(text)
+
+
+def _sound_of(self, line):
+    """A line's sound from the voice, chunk by chunk; a scene's line whole,
+    with its cues on it."""
+    if isinstance(line, scene.Line):
+        for cue in line.cues:             # a feeling set before the line is the line's; one put on a word is a move
+            if cue.get("emotion") and not cue.get("on"):
+                self.feel(cue["emotion"])
+        return scene.voiced(line, self._voice, self.sample_rate)
+    return self._voice(line)
+
+
+def _first_audio(self) -> None:
+    if self._turn_t0 is not None:
+        self._emit("latency", "First audio",
+                   (time.perf_counter() - self._turn_t0) * 1000)
+        self._turn_t0 = None
+
+
+def _speak_duplex(self, sentences) -> None:
+    """03/04's continuous-watch speak on the engine-owned device: mic
+    LIVE throughout, barge per dxr.BARGE_MODE, self-voice fingerprinted."""
+    if self._force_listen_evt.is_set():
+        return
+    self._last_spoken = ""
+    self._last_spoken_at = time.time()
+    self.speaking.set()
+    io = self._io
+    io.clear_barge()
+    monitor = BargeMonitor()
+    played: list[np.ndarray] = []
+    rate = getattr(self.node_tts, "sample_rate", TTS_RATE)
+    state = {"barged": False, "stop": False}
+
+    def _watch() -> None:
+        while not state["stop"]:
+            try:
+                fr = io.q.get(timeout=0.05)
+            except queue.Empty:
+                continue
+            if (
+                not self._closing
+                and not self._paused.is_set()
+                and self.audio_mode == "full"
+                and self._seng is not None
+            ):
+                f1 = fr.reshape(-1)
+                self._seng.feed(f1)
+                self._sgov.observe(f1)
+            if (not self._closing and not self._paused.is_set()
+                    and dxr.BARGE_MODE == "stop"
+                    and not state["barged"]
+                    and monitor.feed(fr)):
+                io.interrupt_playback()
+                state["barged"] = True
+
+    w = threading.Thread(target=_watch, daemon=True)
+    w.start()
+    try:
+        for text in sentences:
+            if state["barged"] or self._force_listen_evt.is_set():
+                break
+            self._last_spoken = f"{self._last_spoken} {text}".strip()
+            for chunk24 in self._sound_of(text):
+                if state["barged"] or self._force_listen_evt.is_set():
+                    break
+                self._first_audio()
+                played.append(chunk24)
+                self._sounded += len(chunk24) / rate
+                self._emit("audio", text, chunk24)
+                if self.play:
+                    io.play_chunk(chunk24, rate)
+                for out in self.outputs:
+                    out.play(chunk24, rate)
+        while (self.play and io.is_playing() and not state["barged"]
+               and not self._force_listen_evt.is_set()):
+            time.sleep(0.02)
+        time.sleep(0.1)
+    finally:
+        state["stop"] = True
+        w.join(timeout=0.5)
+        if played:
+            try:
+                from scipy.signal import resample_poly
+            except ImportError as exc:
+                raise RuntimeError(
+                    "scipy is required for duplex self-voice rejection; "
+                    "install jaeger-agent"
+                ) from exc
+            a16 = resample_poly(np.concatenate(played), up=SAMPLE_RATE, down=rate)
+            _SELF_VOICE["fp"] = TurnAnnotator.fingerprint(
+                a16.astype(np.float32))
+            _SELF_VOICE["until"] = time.time() + SELF_ECHO_WINDOW_S
+        self.speaking.clear()
+        self._last_spoken_at = time.time()
+
+
+def _speak(self, text) -> None:
+    """Faithful port of the shipped companion's speak() — the solved setup.
+
+    ``text`` is the whole reply, or an iterable that hands out its
+    sentences as the model finishes them (each is voiced on its own, so
+    the first one is heard while the rest is still being written).
+
+    Everything here exists because its absence was once a live bug:
+
+    * capture closes for SYNTHESIS as well as playback (`paused_capture`
+      wrapped the whole generator) — the flag goes up before Kokoro runs;
+    * the input queue is DRAINED on entry and again on exit, so audio that
+      leaked in around the closure is discarded, not transcribed later —
+      the backlog behind the self-conversation loop;
+    * chunk N plays while chunk N+1 is still generating, which is the
+      difference between speech that starts in ~1s and a mute app that is
+      "synthesising";
+    * 120 ms after the last sample, because the room keeps saying it after
+      the speaker stops.
+    """
+    if not text or self._force_listen_evt.is_set() or self._gone():
+        return
+    sentences = [text] if isinstance(text, str) else text
+    if self._io is not None:
+        return self._speak_duplex(sentences)
+    self._last_spoken = ""
+    self._last_spoken_at = time.time()
+    self.speaking.set()
+    if self.half_duplex:
+        self.drain_input()
+    started = False
+    rate = getattr(self.node_tts, "sample_rate", TTS_RATE)
+    try:
+        for sentence in sentences:
+            if self._force_listen_evt.is_set():
+                break
+            self._last_spoken = f"{self._last_spoken} {sentence}".strip()
+            for chunk in self._sound_of(sentence):
+                if self._force_listen_evt.is_set():
+                    break
+                self._first_audio()
+                self._sounded += len(chunk) / rate
+                self._emit("audio", sentence, chunk)
+                for out in self.outputs:
+                    out.play(chunk, rate)
+                started = True
+        if started and self.outputs:
+            for out in self.outputs:
+                out.wait()
+            time.sleep(0.12)           # let the speaker and the room drain
+    finally:
+        if self.half_duplex:          # an open mic may be hearing someone
+            self._in_speech = False
+            self._frames = []
+            self._pre.clear()
+            self._residue = np.zeros(0, dtype=np.float32)
+            self.drain_input()
+        self.speaking.clear()
+        self._last_spoken_at = time.time()

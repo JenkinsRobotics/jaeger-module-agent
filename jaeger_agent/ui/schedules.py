@@ -44,11 +44,23 @@ def tick(app):
     # can be queued; stopped/busy agents leave due schedules pending.
     with app.lock:
         if (app.closed or not app.settings.automation.enabled or app.status != "ready"
-                or app.requests or app.dictation.busy or app.microphone is not None
+                or app.requests or getattr(getattr(app.runtime, "helpers", None), "active", None)
+                or app.dictation.busy or app.microphone is not None
                 or getattr(app.engine, "scene_status", {}).get("waiting")):
             return
-        rows = memory.claim_due_schedules(limit=1)
+        claimed_at = datetime.now(timezone.utc).replace(microsecond=0)
+        rows = memory.claim_due_schedules(now=claimed_at, limit=1)
         for row in rows:
-            result = app.submit(row["prompt"], kind="scheduled")
+            try:
+                result = app.submit(row["prompt"], kind="scheduled")
+            except Exception:
+                # Restore this claim only; a concurrent edit/cancel must win.
+                with sqlite_store.writer() as db:
+                    db.execute(
+                        "UPDATE schedules SET status = 'active', next_fire_at = ?, last_fired_at = ? "
+                        "WHERE schedule_id = ? AND last_fired_at = ? AND prompt = ? "
+                        "AND cron = ? AND status IN ('active', 'done')",
+                        (row["next_run_at"], row["last_run_at"], row["name"], claimed_at.isoformat(),
+                         row["prompt"], row["cron"]))
+                raise
             app.emit("scheduled", row["name"], result)
-

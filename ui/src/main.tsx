@@ -1,3 +1,4 @@
+import "./theme-order";
 import "./app.css";
 import { RobotApp } from "./robot/RobotApp";
 import { RichTUI } from "./RichTUI";

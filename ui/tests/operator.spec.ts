@@ -370,7 +370,8 @@ test('agent access is chosen as chat only, read only or full access', async ({ p
   await menu.getByRole('button', { name: /^Read only/ }).click();
   await expect(access).toHaveText('Read only', { timeout: 15000 });
   const settings = (await (await request.get('/api/settings')).json()).agent;
-  const tools: { name: string; side_effect: string }[] = await (await request.get('/api/tools')).json();
+  const tools: { name: string; side_effect: string; enabled: boolean }[] = await (await request.get('/api/tools')).json();
   expect(settings.tools_enabled).toBe(true);
-  expect(new Set(settings.disabled_tools)).toEqual(new Set(tools.filter(t => t.side_effect !== 'read').map(t => t.name)));
+  expect(settings.read_only_tools).toBe(true);
+  expect(tools.every(t => t.side_effect === 'read' || !t.enabled)).toBe(true);
 });

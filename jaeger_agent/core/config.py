@@ -138,6 +138,7 @@ class AgentConfig(BaseModel):
     helpers_enabled: bool = False
     helper_workers: int = Field(2, ge=1, le=4)
     helper_timeout_s: float = Field(120, ge=1, le=600)
+    read_only_tools: bool = Field(default=False, description="Admit only tools explicitly marked read, including newly loaded tools")
     disabled_tools: list[str] = Field(default_factory=list)
 
     # ── llama_cpp only ───────────────────────────────────────────────

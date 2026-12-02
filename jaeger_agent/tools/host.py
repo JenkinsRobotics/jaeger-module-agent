@@ -120,47 +120,24 @@ def _t_open_on_host(target: str, kind: str = "auto", app: str = "") -> dict:
     return open_on_host(target=target, kind=kind, app=app)
 
 
-@register_tool_from_function(name="set_mode")
+# Compatibility entry points only. These used to control JaegerAI's process
+# global state. They must not be advertised as working Agent capabilities.
+def _unsupported_control(control: str) -> dict:
+    return {"ok": False, "error": f"{control} is not implemented by the standalone Agent runtime. "
+            "Use Agent's Models, Voice and chat access controls. No state was changed."}
+
+
 def _t_set_mode(mode: str) -> dict:
-    """Switch the agent's runtime mode — model + voice profile:
-      • normal — small fast model (gemma-12B) + voice (the default)
-      • high — larger model (gemma-26B), voice off; heavier reasoning
-      • deep-sleep — high model + work the Deep Think queue
-    Use when the user asks to switch ("use the bigger model", "go high
-    agentic mode", "back to normal mode"). The model swap is SLOW (~60-90s)
-    — tell the user it's switching, it's not stuck. Returns {ok, mode,
-    model, voice} or {ok:false, error}."""
-    from jaeger_ai.core.runtime.modes import set_mode as _set_mode
-    return _set_mode(mode)
+    return _unsupported_control("Runtime mode switching (including deep sleep)")
 
 
-@register_tool_from_function(name="get_mode", side_effect="read")
 def _t_get_mode() -> dict:
-    """Report the agent's CURRENT runtime mode + its model/voice profile —
-    use this to answer "what mode are you in?" / "which model is running?"
-    from fact, never guess. Returns {mode, model, voice, options}."""
-    from jaeger_ai.core.runtime.modes import mode_info
-    return mode_info()
+    return _unsupported_control("Runtime mode profiles")
 
 
-@register_tool_from_function(name="set_autonomy")
 def _t_set_autonomy(mode: str) -> dict:
-    """Set how autonomously you EXECUTE once a task is agreed:
-      • ask    — pause for approval before EVERY outward/hardware/destructive action
-      • scoped — agree the risky scope up front, then run autonomously within it;
-                 anything new prompts once, out-of-scope or missing info → ask (default)
-      • auto   — fully autonomous: act without pausing, reach out only when blocked
-    The PLAN is settled up front regardless; this governs execution only.
-    Switching is INSTANT (no model swap). Returns {ok, mode} or {ok:false,
-    error}."""
-    from jaeger_ai.core.runtime.autonomy import set_autonomy as _set_autonomy
-    return _set_autonomy(mode)
+    return _unsupported_control("Autonomy profile switching")
 
 
-@register_tool_from_function(name="get_autonomy", side_effect="read")
 def _t_get_autonomy() -> dict:
-    """Report your CURRENT autonomy mode (ask | scoped | auto) — answer "how
-    autonomous are you / will you ask before acting?" from fact, never guess.
-    Returns {autonomy, options, description}."""
-    from jaeger_ai.core.runtime.autonomy import autonomy_info
-    return autonomy_info()
+    return _unsupported_control("Autonomy profiles")

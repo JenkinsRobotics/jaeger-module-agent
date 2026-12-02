@@ -15,6 +15,7 @@ knowledge + procedure the agent executes with `terminal` / `execute_code`.
 from __future__ import annotations
 
 import sys
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -183,15 +184,29 @@ def _instance_skills_dir() -> Path | None:
 _DISCOVERY_CACHE: dict[str, Any] = {"sig": None, "result": None}
 
 
+def _playbook_paths(root: Path):
+    """Active, local skill files only; archives and linked trees stay hidden."""
+    if root.is_symlink():
+        return
+    for folder, dirs, files in os.walk(root, followlinks=False):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and not (Path(folder) / d).is_symlink())
+        md = Path(folder) / "SKILL.md"
+        if "SKILL.md" in files and not md.is_symlink():
+            yield md
+
+
 def _discovery_signature(roots: list[Path]) -> tuple:
     sig: list[tuple] = []
     for root in roots:
         if not root.is_dir():
             continue
-        for md in sorted(root.rglob("SKILL.md")):
+        for md in _playbook_paths(root):
             try:
                 st = md.stat()
-                sig.append((str(md), st.st_mtime, st.st_size))
+                origin = md.parent / ".origin"
+                origin_stat = origin.stat() if origin.exists() else None
+                sig.append((str(md), st.st_mtime_ns, st.st_size,
+                            origin_stat.st_mtime_ns if origin_stat else None))
             except OSError:
                 pass
     return tuple(sig)
@@ -218,7 +233,7 @@ def discover_playbooks() -> list[PlaybookSkill]:
     for root in roots:                 # instance scanned last → it wins
         if not root.is_dir():
             continue
-        for md in root.rglob("SKILL.md"):
+        for md in _playbook_paths(root):
             folder = md.parent
             # Presence-based unification: ANY folder with a SKILL.md is a recipe.
             # A folder that ALSO ships a module registers tools (skill_loader) —

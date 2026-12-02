@@ -1,58 +1,38 @@
 # Pipeline: Skill Self-Improvement
 
-**What it is:** how a skill gets better over time *safely* — a new version is
-proposed, gated, scored, and only kept if it beats the prior one; otherwise it
-rolls back. Verified in code; this is a map, cite the source before changing.
+This is a set of implemented skill evaluation and lifecycle tools. It is **not
+yet an automatic trainer that always keeps improvements and rolls back regressions**.
+It changes skill instructions/code and metadata, not model weights.
 
-## The safety loop (per skill)
+## Implemented
 
-```
-propose/rewrite a skill version
-        │
-   SMOKE GATE   ── tests/smoke_test.py  (pass/fail)
-        │            run by the loader (skill_registry/skill_loader.py);
-        │            a skill that FAILS smoke is *skipped*, not registered
-        ▼
-   SCORED EVAL  ── tests/benchmark.py  (prints {"score":0-1,"passed","total"})
-        │            run by skill_benchmark.benchmark_skill(layout, name)
-        ▼
-   COMPARE      ── delta = score − previous_score
-        │            previous from benchmark_history.jsonl (_previous_score)
-        ▼
-   KEEP BETTER / ROLL BACK   ── curator.py (assess, rollback, retire)
-```
+- `skill_registry/skill_loader.py` can run `tests/smoke_test.py` before registering
+  a code skill. The normal built-in runtime currently skips smoke tests during
+  boot; this is not an unconditional gate on every newly authored skill.
+- `skill_registry/skill_benchmark.py` runs `tests/benchmark.py`, validates its
+  score and counts, records `tests/benchmark_history.jsonl`, and reports the
+  delta against the previous run. It may update capability state when a manifest
+  provides that mapping. A negative delta does not automatically restore code.
+- `skill_improvement/skill_notes.py` and `skill_revisions.py` retain post-use
+  notes and kept-revision history.
+- `skill_improvement/skill_maintenance.py` archives superseded versions and can
+  retire eligible agent-owned skills based on their use history. Archives are
+  hidden from discovery; repeated archival preserves existing copies.
+- `skill_registry/curator.py` provides assessment, archival and explicit restore
+  operations. An archived version can be restored by an operator/workflow.
 
-## Layout a skill carries
-```
-skills/<skill>/
-    SKILL.md
-    tests/
-        smoke_test.py           ← pass/fail gate (loader runs it)
-        benchmark.py            ← scored evaluation (skill_benchmark runs it)
-    benchmark_history.jsonl     ← appended every run (score history)
-```
+A skill benchmark prints a JSON object such as
+`{"score":0.8,"passed":4,"total":5}`. Scores must be finite and within 0–1;
+counts must be nonnegative with passed no greater than total. Skill scripts run
+as trusted local Python under the calling workflow's permissions.
 
-## Key files / functions
-- `skill_registry/skill_benchmark.py`
-  - `benchmark_skill(layout, skill_name)` → runs `tests/benchmark.py`, records to
-    history, returns `{ok, skill, score, passed, total, delta, previous_score}`.
-  - `_previous_score(history)` → most recent prior score (for the delta / keep-better
-    decision).
-  - `_append_history(...)` → appends each run to `benchmark_history.jsonl`.
-- `skill_registry/skill_loader.py` — runs each skill's `smoke_test.py`; a failing
-  skill is skipped (never registered), so a broken self-edit can't reach the agent.
-- `skill_registry/curator.py` — `assess` (score/staleness/usage), **rollback**
-  ("move an archived skill back where it came from"), retire.
-- `skill_registry/capability_state.py` — `SkillState` (per-skill state tracking).
+## Still needed for automatic training
 
-## Guarantees this gives
-- A self-edit that **breaks** → fails smoke → **never loads** (agent unaffected).
-- A self-edit that **loads but is worse** → lower benchmark score → **not kept**.
-- A regression → **rollback** restores the prior version.
+A complete workflow must stage a candidate separately, test it against stable
+cases, compare it to the incumbent, atomically promote a passing improvement,
+restore on failure, and retain an auditable decision. These pieces are not yet
+wired into a standalone Agent deep-sleep worker. Do not infer that guarantee
+from the existence of a benchmark or curator command.
 
-## Relation to the discovery pipeline
-This is the "reflect/improve" arm of the task loop. Its planned mirror — *gap →
-propose a NEW skill* and *staleness → retire* — is tracked as **P4/P7** in
-`dev/docs/roadmap/agentic_skill_pipeline_backlog.md`. The broader idea (a locked
-**regression bench** re-run after each self-improvement so agreed routing/order
-can't silently drift) is the reliability practice noted there.
+See `docs/core_quality_review_20261201.md` for exercised behavior and limitations,
+and `dev/docs/roadmap/agentic_skill_pipeline_backlog.md` for remaining design work.

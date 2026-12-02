@@ -1,3 +1,18 @@
+# Core and capability quality review — December 1, 2026
+
+The agent loop, multimodal engine, operator service and main UI now delegate to
+focused modules while retaining their existing public APIs and shared state.
+Runtime read-only admission handles newly loaded tools; schedule failures remain
+retryable; skill discovery hides archives; skill packaging/benchmarks validate
+paths and scores. Legacy controls that called JaegerAI are no longer advertised.
+
+Local Gemma acceptance exercised research, file write/readback, helper creation,
+schedule creation and primary-queue dispatch in a temporary instance. Standalone
+deep sleep, a complete automatic skill training/rollback workflow and physical
+robot qualification remain incomplete. See the
+[quality review](../../../docs/core_quality_review_20261201.md) for the module
+map, evidence and remaining limits. Work remains in Jaeger Agent on `dev`.
+
 # Operator organization, Animatronics and settings — December 1, 2026
 
 The main Operator now separates Chat, Agent space, Scheduled and Customize
