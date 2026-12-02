@@ -11,18 +11,26 @@ It runs in a browser or its own desktop window with a Dock icon and menu bar.
 Applications such as Mochi and JP01 can still import the headless runtime without
 installing a desktop toolkit. JaegerAI is a reference application, not a dependency.
 
-**Release:** 1.5.1. The default release branch is `master`; ongoing work uses `dev`.
+**Release:** 1.5.1 (December 2, 2026). The default release branch is `master`; ongoing work uses `dev`.
+[Project website](https://jenkinsrobotics.github.io/jaeger-module-agent/) · [Releases](https://github.com/JenkinsRobotics/jaeger-module-agent/releases)
+
+New in 1.5.1: a robot app such as Mochi or Jaeger Avatar runs this same desktop from its own folder
+(`python -m jaeger_agent.ui.desktop --project DIR`, with `--name` for the robot and `--title` for the windows),
+so its pages show that project's packs, assets, scenes and panel settings.
+
 See [operator setup and architecture](docs/robot_operator.md) for the implementation,
 JaegerAI v1.0.5 comparison. The [Mochi import](docs/mochi_import.md) adds the shared robot launcher, project pages, players, live body swaps and display settings.
 
 ```bash
-pip install jaeger-agent          # llama.cpp included; no server, no API key
+# Not on PyPI: install the framework, then this release, from GitHub. llama.cpp included; no server, no API key.
+pip install 'jaeger-os @ git+https://github.com/JenkinsRobotics/JaegerOS@949edcd828e998ca912d4933f6e8666632140130'
+pip install 'jaeger-agent @ git+https://github.com/JenkinsRobotics/jaeger-module-agent@v1.5.1'
 ```
 
 ```python
-import jaeger_agent.tools         # ~96 tools register themselves
+import jaeger_agent.tools         # about 90 tools register themselves
 from jaeger_agent import JaegerAgent, get_tools
-len(get_tools())                  # 96
+len(get_tools())                  # 93 on December 2, 2026; it varies with the modules installed
 ```
 
 ## Ecosystem identity
@@ -48,7 +56,7 @@ the loop — roughly 43,000 lines across 178 modules:
 - The agent loop, interruption, retries, loop backstop, verify gate
 - OpenAI, Anthropic, Hermes XML, llama.cpp and MLX adapters, plus six model
   dialects and the drift parser local models need
-- **~96 tools** — files, web, code, memory, scheduling, board, background
+- **About 90 tools** — files, web, code, memory, scheduling, board, background
 - **107 skills**, the v3 skill manifest, loader, curator and capability state
 - Toolset scoping and the tool-bundle groupings that keep a catalogue from
   eating the context window
