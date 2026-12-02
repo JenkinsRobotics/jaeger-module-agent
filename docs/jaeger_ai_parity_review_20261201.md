@@ -98,14 +98,14 @@ JaegerAI service has been qualified end to end on this machine.
 | Browser / remote devices | Browser automation tool and host-dependent remote command tools | Embedded supervised browser, browser history/vault and remote-device enrollment/status workflows | UI `BrowserPane` / `BrowserSettings`; gateway remote-device settings |
 | Import / migration | Agent's own configuration import and personal skills | Preview/import instructions and skills from other agent formats, with permissions kept separate | `packages/jaeger-skills/src/jaeger_skills/importer.py` |
 | Voice | Dictation, speaking controls and half-duplex microphone mode | Full continuous/interruptible voice experience and camera/vision UX, plus perceptual/device qualification | Nexus voice/camera controls; current Agent `ui/src/VoiceButtons.tsx` explicitly describes half duplex |
-| Avatar stage | Pack library, multiple representations, shared outputs and approved square Jaeger default | Full optional Nexus Pill-Bot stage, face HUD and affect animation; the selectable Pill-Bot menu icon is not that renderer | `jaeger_ai/interfaces/nexus/avatars/jaeger/avatar.yaml` and Nexus web avatar renderer |
+| Avatar stage | Pack library, shared outputs, square Jaeger default; separate Pill-Bot capsule/screen pack with speech, emotions, waveform and clock | Full JaegerAI AffectEngine/objective mapping and host telemetry HUD integration remain separate | `jaeger_ai/interfaces/nexus/avatars/jaeger/avatar.yaml` and Nexus web avatar renderer |
 | Smaller settings | Grouped persistent settings, appearance, shortcuts, basic completion notifications | Follow-up suggestions, wake-lock and finer notification/completion/approval sound controls | `packages/jaeger-ui-features/src/pages/GatewaySettingsPages.tsx` |
 
-The live avatar catalog returned 57 packs / 113 looks, including Vita. JaegerAI's
+The original audit found 57 packs / 113 looks, including Vita. The Pill-Bot import adds one separate pack and four looks (58 / 117). JaegerAI's
 release headline mentions 63 avatars, but its checkout contains only three
 canonical bundled `avatar.yaml` files and also discovers user/sibling packs.
 Those totals are not comparable; this review does not claim that exactly six
-packs are missing. The absent Pill-Bot stage is a specific renderer gap.
+packs are missing. The Pill-Bot renderer gap is now closed by JaegerAnimation 0.7 and the bundled `pill_bot` pack.
 
 ## Unfinished requirements beyond reference parity
 
@@ -151,5 +151,5 @@ behind contracts and exposed through the existing organized UI.
 
 Recommended sequence: repair standalone tool/approval contracts; consolidate the
 body UI; add model/resource lifecycle; then prioritize inbound channels,
-research/YouTube and memory/learning. Treat optional Pill-Bot and voice/vision as
+research/YouTube and memory/learning. Treat continuous voice/vision as
 explicit follow-up work, with device and clean-install acceptance before release.

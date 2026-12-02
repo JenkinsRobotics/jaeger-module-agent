@@ -18,6 +18,7 @@ export const cardUrl = (p: Pack) => (p.card ? `packs/${p.pack}/card` : '');
 // A shared rig adapter can expose 2D, 3D and display looks. Include the look's
 // identity until the renderer contract provides an explicit representation.
 export const kindOf = (l: Look): Exclude<Kind, 'all'> => {
+  if (l.adapter === 'pillbot' && l.key === 'screen') return 'led';
   const identity=`${l.key} ${l.name} ${l.adapter} ${l.format}`.toLowerCase();
   return /3d|vrm/.test(identity)?'3d':/led|bitmap|matrix/.test(identity)?'led':'2d';
 };

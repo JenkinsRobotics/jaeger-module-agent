@@ -1,3 +1,19 @@
+# Pill-Bot avatar import — December 1, 2026
+
+Pill-Bot is now a separately selectable bundled avatar pack. It includes the
+Nexus shaded capsule in Obsidian, Pearl and Ceramic, plus face-only screen output,
+with five-vowel animation, emotion/gaze, waveform, clock and appearance actions.
+The original license/source snapshots and pack-owned geometry/palette travel
+with the pack. JaegerAnimation >=0.7 supplies the renderer through the existing
+avatar stream; Jaeger remains the default, and no JaegerAI runtime is required.
+
+The full capsule is the reference's simulated 3D Canvas rendering, not a mesh.
+The screen look appears in the LED filter. Browser verification switched the
+bundled pack in chat, changed to 64×64 Screen, persisted it across reload and
+restored Jaeger. Four live renderer variants, speech controls and Stop passed.
+The broader standalone-tool, approval and body-shell gaps remain tracked in
+`docs/jaeger_ai_parity_review_20261201.md`; this import does not close them.
+
 # Shared chat commands — December 1, 2026
 
 Main chat, Quick Ask and Rich TUI now share 26 slash commands, keyboard

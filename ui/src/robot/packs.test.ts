@@ -19,4 +19,6 @@ test('one rig adapter can expose 2D, 3D and LED representations',()=>{
  expect(kindOf(look('jaeger','mascot_2d','jaeger-head'))).toBe('2d');
  expect(kindOf(look('jaeger','mascot_3d','jaeger-head'))).toBe('3d');
  expect(kindOf(look('jaeger','mascot_led','jaeger-head'))).toBe('led');
+ expect(kindOf(look('pill_bot','screen','pillbot'))).toBe('led');
+ expect(kindOf(look('pill_bot','obsidian','pillbot'))).toBe('2d');
 });
