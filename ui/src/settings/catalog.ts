@@ -20,7 +20,8 @@ export const SETTINGS_ITEMS = [
   {id:'avatar-settings',label:'Avatar runtime',icon:'face',group:'Robot & Avatar',hint:'Pack library, representation, accent, resolution and renderer'},
   {id:'display-settings',label:'Display',icon:'display',group:'Robot & Avatar',hint:'Video outputs, LED panel, gamma and rotation'},
   {id:'data-settings',label:'Data & storage',icon:'folder',group:'Data',hint:'History recording, retention, export and import settings'},
-  {id:'updates',label:'Updates & about',icon:'info',group:'Maintenance',hint:'Installed version, development branch and upstream comparison'},
+  {id:'updates',label:'Updates',icon:'info',group:'Maintenance',hint:'Installed version, development branch and upstream comparison'},
+  {id:'about',label:'About',icon:'info',group:'Maintenance',hint:'Version and key features'},
   {id:'diagnostics',label:'Diagnostics',icon:'gauge',group:'Maintenance',hint:'Run the CLI selfcheck from the app'},
 ];
 export const SETTINGS_ALIASES: Record<string,string> = {'config-integrations':'integrations','config-tools':'tools','config-skills':'skills'};

@@ -206,8 +206,13 @@ test('imported robot pages share the operator server and apply display settings'
   await page.goto('/');
   await open(page, "Avatar library");
   await expect(page.getByRole('heading', {name:'Avatar library',exact:true})).toHaveCount(1);
-  await page.getByPlaceholder('Find a pack').fill('jaeger');
+  await page.getByLabel('Filter packs').fill('jaeger');
+  await page.locator('.pack-card').first().click();
+  await expect(page.locator('.pack-details').getByText('Version')).toBeVisible();
   await expect(page.getByRole('button', {name:'Play',exact:true}).first()).toBeVisible();
+  await page.getByRole('button', {name:'View',exact:true}).click();
+  await page.getByRole('menuitemradio', {name:'List view'}).click();
+  await expect(page.locator('.pack-list tbody tr')).toHaveCount(1);
   await open(page, "Display");
   await page.getByLabel('Brightness', {exact:false}).fill('0.6');
   await page.getByLabel('Brightness', {exact:false}).press('Tab');
