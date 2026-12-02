@@ -37,6 +37,7 @@ test("chat model and voice controls stay in the conversation on desktop and mobi
 });
 
 test("default Jaeger avatar renders and saves its view and accent", async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('agent-avatar-visible', '1'); } catch { /* the renderer's own frame has no storage */ } });   // the avatar pane is closed by default
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.goto("/");

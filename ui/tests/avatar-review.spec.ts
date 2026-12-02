@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 test('avatar reload stress captures renderer errors and checks framing and action contracts',async({page,request})=>{
  test.setTimeout(120000);
+ await page.addInitScript(() => { try { localStorage.setItem('agent-avatar-visible', '1'); } catch { /* the renderer's own frame has no storage */ } });   // the avatar pane is closed by default
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.stack||e.message));
  const headers={'X-Jaeger-Request':'1'};
  const settings=(await(await request.get('/api/settings')).json()).avatar;

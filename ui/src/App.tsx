@@ -81,7 +81,7 @@ export function App({ compact = false }: { compact?: boolean }) {
   } | null>(null);
   const [feed, setFeed] = useState<ActivityEvent[]>([]);
   const [avatarVisible, setAvatarVisible] = useState(
-    () => !compact && localStorage.getItem("agent-avatar-visible") !== "0",
+    () => !compact && localStorage.getItem("agent-avatar-visible") === "1",
   );
   const [draft, updateDraft] = useState("");
   const setDraft = (value: string) => { draftRef.current = value; updateDraft(value); };
@@ -205,7 +205,7 @@ export function App({ compact = false }: { compact?: boolean }) {
   const chatTitle = conversations.find(c => c.id === state.session)?.title || "New chat";
   const toggleAvatar = () => { setAvatarVisible(!avatarVisible); localStorage.setItem("agent-avatar-visible", avatarVisible ? "0" : "1"); };
   // The header's right-panel toggle: the activity panel beside the conversation.
-  const [activityVisible, setActivityVisible] = useState(() => localStorage.getItem("agent-activity-visible") !== "0");
+  const [activityVisible, setActivityVisible] = useState(() => localStorage.getItem("agent-activity-visible") === "1");
   const [trayOpen, setTrayOpen] = useState(() => localStorage.getItem("agent-tray-open") === "1");
   const toggleTray = () => { setTrayOpen(!trayOpen); localStorage.setItem("agent-tray-open", trayOpen ? "0" : "1"); };
   const [workspaceVisible, setWorkspaceVisible] = useState(() => localStorage.getItem("agent-workspace-visible") === "1");
