@@ -17,3 +17,17 @@ def draw_under(window):
     bar = ns.contentView().superview().subviews().lastObject()     # pywebview paints the title bar's background; clear it
     if bar is not None and bar.respondsToSelector_("setBackgroundColor:"):
         bar.setBackgroundColor_(AppKit.NSColor.clearColor())
+
+    def drag(x=0, y=0):
+        """The page asks to be dragged (pywebview's drag script). macOS moves the window itself: pywebview's own
+        arithmetic uses the monitor the app started on, and throws the window to an edge when there are two."""
+        from PyObjCTools import AppHelper
+
+        def start():
+            event = AppKit.NSApp.currentEvent()
+            if event is not None and AppKit.NSEvent.pressedMouseButtons() & 1:  # the script also calls after the button is up
+                ns.performWindowDragWithEvent_(event)
+
+        AppHelper.callAfter(start)
+
+    window.move = drag
