@@ -113,3 +113,20 @@ Native messaging contracts were checked against the official
 [Discord user](https://docs.discord.com/developers/resources/user#get-current-user)
 and [Discord message](https://docs.discord.com/developers/resources/message#create-message)
 documentation. No external application was silently enabled or installed.
+
+
+## Settings navigation correction
+
+Settings entry IDs are distinct from their shared operational views. The
+Settings rail remains selected for autonomy, schedules, integration/tool/skill
+controls, avatar packs, device/output controls and capability-map links. The
+same components and backend state are reused, without introducing a second UI.
+Nested avatar preview navigation stays in Settings; explicit rail selection
+still opens the requested main section.
+
+The combined avatar-demo/navigation review passed 42 full browser checks,
+28 UI unit tests and 49 targeted backend/packaging/desktop tests. A final
+focused pass verifies all Settings sidebar entries, nested links and avatar
+preview cleanup after preserving the original layout. The app relaunch before
+this correction preserved settings, current conversation, history and all saved
+conversation IDs.

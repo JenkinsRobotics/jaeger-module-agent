@@ -1,3 +1,4 @@
+import {SettingsSurface} from './settings/SettingsSurface';
 import {ApprovalRequests} from './settings/ApprovalRequests';
 import {
   useCallback,
@@ -32,7 +33,7 @@ import "./robot/app.css";
 import { Editors } from "./robot/pages/editors/Editors";
 import { PAGES } from "./robot/pages/registry";
 import { settingsRoute } from "./settings/SettingsRoutes";
-import { SETTINGS_ALIASES } from "./settings/catalog";
+import { SETTINGS_ALIASES, isSettingsRoute, settingsTarget } from "./settings/catalog";
 import { usePreferences } from "./settings/preferences";
 import type { Conversation, Settings, State, Turn } from './types';
 import { useChatTabs } from "./useChatTabs";
@@ -317,11 +318,12 @@ export function App({ compact = false }: { compact?: boolean }) {
 
   if (settings) content = operatorPage(page, { settings, setSettings, state, act, refresh, setError }) || content;
   const extra = PAGES.find(p => p.id === page);
-  if (extra) content = <div className="robot-ui"><extra.Page go={id => { const target = id === "home" ? "chat" : id; location.hash = target; setPage(target); }} /></div>;
+  if (extra) content = <div className="robot-ui"><extra.Page go={id => { const raw = id === "home" ? "chat" : id; const target = isSettingsRoute(route) ? settingsTarget(raw) : raw; location.hash = target; setPage(target); }} /></div>;
   if (page === "goals") content = <Workspace key="goals" tick={`${state.status}${state.queued}`} initialTab="goals" />;
   if (page === "scheduled") content = <Scheduled />;
   if (["scenes", "sequences", "bitmaps"].includes(page)) content = <div className="robot-ui"><Editors key={page} initialKind={page === "scenes" ? "scene" : page === "bitmaps" ? "bitmap" : "mscript"} go={id => { location.hash = id === "home" ? "perform" : id; }} /></div>;
   content = settingsRoute(page) || content;
+  if (isSettingsRoute(route)) content = <SettingsSurface>{content}</SettingsSurface>;
   const sections = buildSections((close, floating) => <ConversationHistory conversations={conversations} selected={state.session} busy={chatBusy} floating={floating} onChanged={setConversations}
     onSelect={id => { close(); void changeChat(id); }} onNew={() => { close(); void changeChat(); }} onClose={close} />);
   const brand = { name: "Jaeger", suffix: "Agent", mark: `/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}` };

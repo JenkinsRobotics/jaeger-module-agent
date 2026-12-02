@@ -6,6 +6,7 @@ import "./robot/pages/stage.css";
 import "./robot/pages/pages.css";
 import "./robot/pages/settings.css";
 import "./robot/pages/library/library.css";
+import "./robot/pages/demo/demo.css";
 import "./robot/pages/outputs/outputs.css";
 import "./app-shell/app-shell.css";
 import "./robot/pages/perform/perform.css";

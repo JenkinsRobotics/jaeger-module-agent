@@ -22,6 +22,10 @@ PAGES = frozenset({"chat", "tasks", "board", "subagents", "cadence", "proposals"
                    "settings-home", "desktop-settings", "preferences", "runtime-settings", "audio-settings", "avatar-settings",
                    "data-settings", "credentials", "updates", "about", "diagnostics", "shortcuts",
                    "config-integrations", "config-tools", "config-skills"})
+PAGES = PAGES | frozenset("config-" + page for page in (
+    "integrations", "tools", "skills", "cadence", "scheduled", "avatars", "device", "outputs",
+    "workspace", "board", "tasks", "goals", "subagents", "proposals", "perform", "chat", "demo", "system"))
+
 
 
 class Client:

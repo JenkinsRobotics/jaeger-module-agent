@@ -67,7 +67,7 @@ export function Permissions() {
           the scheduler and each goal; it pauses for user activity and holds
           failed or exhausted work for review.
         </p>
-        <a href="#cadence">Autonomy and limits →</a> ·{" "}
+        <a href="#config-cadence">Autonomy and limits →</a> ·{" "}
         <a href="#helpers">Helper limits →</a>
       </section>
       <section className="settings-section">

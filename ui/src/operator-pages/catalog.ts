@@ -1,5 +1,5 @@
 import { PAGES } from '../robot/pages/registry';
-import { SETTINGS_ITEMS } from '../settings/catalog';
+import { SETTINGS_ITEMS, SETTINGS_ALIASES } from '../settings/catalog';
 export const TITLES: Record<string, string> = {
   ...Object.fromEntries(SETTINGS_ITEMS.map(p => [p.id, p.label])),
   "settings-home": "Settings", goals: "Goals", scheduled: "Scheduled tasks", scenes: "Scenes & interactions", sequences: "Motion sequences", bitmaps: "Bitmap editor",
@@ -20,6 +20,9 @@ export const TITLES: Record<string, string> = {
   instructions: "Instructions",
   helpers: "Helpers",
 };
+for (const [alias,target] of Object.entries(SETTINGS_ALIASES)) {
+  if (!TITLES[alias]) TITLES[alias] = TITLES[target] || target;
+}
 export const HINTS: Record<string, string> = {
   instructions: "What the agent is told at the start of every conversation.",
   helpers: "Temporary helpers the agent may hand read-only work to.",

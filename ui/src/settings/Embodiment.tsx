@@ -1,3 +1,4 @@
+import {settingsTarget} from './catalog';
 import { SettingsPage } from "../SettingsPage";
 export function Embodiment() {
   return (
@@ -55,7 +56,7 @@ export function Embodiment() {
         <section key={title} className="settings-section">
           <h2>{title}</h2>
           <p>{text}</p>
-          <a href={"#" + page}>Open {title.toLowerCase()} →</a>
+          <a href={"#" + settingsTarget(page)}>Open {title.toLowerCase()} →</a>
         </section>
       ))}
     </SettingsPage>

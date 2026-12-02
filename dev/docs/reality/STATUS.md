@@ -1,3 +1,18 @@
+# Settings navigation continuity — December 1, 2026
+
+Settings controls now retain the Settings sidebar and navigation context.
+Autonomy and schedules no longer share route IDs with their operational
+sections; hardware, avatar packs, outputs and capability links reuse their
+existing controls within Settings. Switching via the main rail still changes
+sections intentionally. Shared content preserves the existing macOS layout.
+
+The avatar Pack demo changes in cdd3282 were reviewed alongside this correction,
+including file previews, player cleanup, hidden-file access and late-response
+handling. The combined UI regression passed 42 browser tests, 28 UI unit tests
+and 49 targeted backend/packaging/desktop tests. Focused navigation and layout
+checks also cover previewing an avatar inside Settings without changing the
+robot's avatar. The production UI bundle is rebuilt from the combined source.
+
 # Settings and integration standardization — December 1, 2026
 
 Jaeger Agent now has editable integration cards for Aether Studio/CAD, Discord,

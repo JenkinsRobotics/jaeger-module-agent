@@ -12,8 +12,8 @@ export const SETTINGS_ITEMS = [
   {id:'helpers',label:'Helpers',icon:'workflow',group:'Agent',hint:'Delegation, concurrency and timeout'},
   {id:'memory',label:'Memory',icon:'history',group:'Agent',hint:'Inspect, save and forget facts'},
   {id:'permissions',label:'Permissions & safety',icon:'shield',group:'Safety & autonomy',hint:'Host policy, one-action approvals, read-only access and tool grants'},
-  {id:'cadence',label:'Autonomy & limits',icon:'gauge',group:'Safety & autonomy',hint:'Idle goal progression, cooldowns, hourly budgets and review holds'},
-  {id:'scheduled',label:'Scheduled work',icon:'calendar',group:'Safety & autonomy',hint:'Enable, pause and configure scheduled primary-agent work'},
+  {id:'config-cadence',label:'Autonomy & limits',icon:'gauge',group:'Safety & autonomy',hint:'Idle goal progression, cooldowns, hourly budgets and review holds'},
+  {id:'config-scheduled',label:'Scheduled work',icon:'calendar',group:'Safety & autonomy',hint:'Enable, pause and configure scheduled primary-agent work'},
   {id:'embodiment',label:'Models & embodiment',icon:'robot',group:'Robot & Avatar',hint:'Model, voice, perception, avatar and connected robot controls'},
   {id:'config-integrations',label:'Plugins & integrations',icon:'plug',group:'Connections',hint:'Discord, Slack, Aether, Minecraft, HTTP and stdio MCP, tool grants'},
   {id:'config-tools',label:'Tool permissions',icon:'wrench',group:'Connections',hint:'Enable tools and inspect permissions'},
@@ -22,6 +22,9 @@ export const SETTINGS_ITEMS = [
   {id:'voice',label:'Voice',icon:'mic',group:'Robot & Avatar',hint:'Speech, hearing, microphone and speaker devices'},
   {id:'audio-settings',label:'Audio & perception',icon:'waveform',group:'Robot & Avatar',hint:'Duplex, wake phrase, barge-in, vision and model paths'},
   {id:'avatar-settings',label:'Avatar runtime',icon:'face',group:'Robot & Avatar',hint:'Pack library, representation, accent, resolution and renderer'},
+  {id:'config-avatars',label:'Avatar packs',icon:'character',group:'Robot & Avatar',hint:'Choose and configure an installed avatar pack'},
+  {id:'config-device',label:'Connected hardware',icon:'hardware',group:'Robot & Avatar',hint:'Robot capabilities and connected modules'},
+  {id:'config-outputs',label:'Display outputs',icon:'display',group:'Robot & Avatar',hint:'Live video and physical output channels'},
   {id:'display-settings',label:'Display',icon:'display',group:'Robot & Avatar',hint:'Video outputs, LED panel, gamma and rotation'},
   {id:'data-settings',label:'Data & storage',icon:'folder',group:'Data',hint:'History recording, retention, export and import settings'},
   {id:'updates',label:'Updates',icon:'info',group:'Maintenance',hint:'Installed version, development branch and upstream comparison'},
@@ -29,7 +32,12 @@ export const SETTINGS_ITEMS = [
   {id:'diagnostics',label:'Diagnostics',icon:'gauge',group:'Maintenance',hint:'Run the CLI selfcheck from the app'},
   {id:'capabilities',label:'Capability map',icon:'library',group:'Maintenance',hint:'Find backend controls, CLI utilities and incomplete integrations'},
 ];
-export const SETTINGS_ALIASES: Record<string,string> = {'config-integrations':'integrations','config-tools':'tools','config-skills':'skills'};
+/** Shared views have distinct addresses so Settings never selects another rail section. */
+export const SETTINGS_SHARED_PAGES = ['integrations','tools','skills','cadence','scheduled','avatars','device','outputs','workspace','board','tasks','goals','subagents','proposals','perform','chat','demo','system'] as const;
+export const SETTINGS_ALIASES: Record<string,string> = Object.fromEntries(SETTINGS_SHARED_PAGES.map(id=>['config-'+id,id]));
+export function settingsTarget(page:string){return SETTINGS_SHARED_PAGES.includes(page as typeof SETTINGS_SHARED_PAGES[number])?'config-'+page:page;}
+export const isSettingsRoute=(page:string)=>page==='settings-home'||page in SETTINGS_ALIASES||SETTINGS_ITEMS.some(s=>s.id===page);
+
 export const SCHEMA_PAGES: Record<string,{title:string;hint:string;section:string;fields:string[]}> = {
   preferences:{title:'General',hint:'Preferences shared by this robot’s desktop and chat windows.',section:'app',fields:['theme','text_size','reduce_motion','send_with_enter','notify_tasks']},
   'desktop-settings':{title:'Mac app',hint:'Applied by the native Jaeger Agent app. Global shortcuts require Accessibility or Input Monitoring permission in macOS System Settings.',section:'app',fields:['show_dock_icon','window_on_top','quick_ask_hotkey','launch_at_login']},
