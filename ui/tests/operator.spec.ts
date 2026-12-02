@@ -115,6 +115,7 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
     .click();
   await open(page, "Menu bar");
   await page.getByLabel("Menu icon", { exact: true }).selectOption("pillbot");
+  await page.getByLabel("Left-click menu", { exact: true }).selectOption("control_center");
   await page
     .getByRole("button", { name: "Save appearance", exact: true })
     .click();
@@ -150,9 +151,9 @@ test("operator pages use the real API and preserve edits", async ({ page }) => {
       page.getByRole("heading", { name: name === "Plugins & integrations" ? "Integrations" : name, exact: true }),
     ).toBeVisible();
   }
-  await expect(
-    page.getByRole("heading", { name: "Installed modules", exact: true }),
-  ).toBeVisible();
+  await page.getByRole("tab", { name: "Software & runtime", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Installed modules", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Monitor", exact: true }).click();
   await page.screenshot({
     path: "/tmp/jaeger-agent-device-desktop.png",
     fullPage: true,

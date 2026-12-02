@@ -20,6 +20,7 @@ function Metric({name,value}:{name:string;value?:number}) {
   return <div className="control-metric"><div><span>{name}</span><strong>{known?`${Math.round(value)}%`:'—'}</strong></div><div className="control-bar" aria-hidden="true"><i className={percentage>=90?'critical':percentage>=75?'warm':''} style={{width:`${percentage}%`}}/></div></div>;
 }
 export function Menu() {
+  const preview = new URLSearchParams(location.search).get('preview') === '1';
   const [state,setState]=useState<State>({status:'connecting',model:'',queued:0,robot_name:'Jaeger',ready:false});
   const [device,setDevice]=useState<Device>({}),[tasks,setTasks]=useState<Task[]>([]),[settings,setSettings]=useState<Settings|null>(null);
   usePreferences(settings?.app);
@@ -39,8 +40,8 @@ export function Menu() {
     return()=>{active=false;clearInterval(timer);};
   },[]);
   useEffect(()=>{
-    if(!root.current||!bridge()||typeof ResizeObserver==='undefined')return;
-    const observer=new ResizeObserver(()=>{if(root.current)bridge()?.postMessage({type:'resize',height:Math.ceil(root.current.getBoundingClientRect().height)});});
+    if(!root.current||(!bridge()&&!preview)||typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(()=>{if(root.current){const height=Math.ceil(root.current.getBoundingClientRect().height);if(preview)parent.postMessage({type:'jaeger-menu-preview-size',height},location.origin);else bridge()?.postMessage({type:'resize',height});}});
     observer.observe(root.current);return()=>observer.disconnect();
   },[]);
   async function action(path:string,body:unknown={}) {
@@ -51,7 +52,7 @@ export function Menu() {
   const activeTasks=tasks.filter(t=>['queued','running','working'].includes(t.status));
   const version=device.modules?.find(m=>m.name==='jaeger-agent')?.version;
   const local=['llama_cpp','mlx'].includes(state.provider||''),native=Boolean(bridge());
-  return <div className="menu-surface" ref={root} data-input={inputMode} onPointerDown={()=>setInputMode("pointer")} onKeyDown={e=>{if(e.key==="Tab"||e.key.startsWith("Arrow"))setInputMode("keyboard");}} aria-label="Jaeger Agent control center">
+  return <div className="menu-surface" ref={root} data-input={inputMode} onClickCapture={e=>{if(preview){e.preventDefault();e.stopPropagation();}}} onPointerDown={()=>setInputMode("pointer")} onKeyDown={e=>{if(e.key==="Tab"||e.key.startsWith("Arrow"))setInputMode("keyboard");}} aria-label="Jaeger Agent control center">
     <header className="control-head"><img src={`/api/identity/app.png?icon=${settings?.appearance.app_icon||'legacy'}${settings?.appearance.app_icon==='avatar'?`&frame=${Math.floor(Date.now()/2500)}`:''}`} alt=""/><div><strong>Jaeger Agent <i className={`control-dot ${online?'online':''}`}/></strong><small title={state.model}>{connectionError?'Disconnected':`${local?'Local · ':''}${state.model||state.status}`}</small></div><button className="control-pill" onClick={()=>openPage('chat')}>Open</button></header>
     <button className="control-ask" onClick={()=>native?bridge()?.postMessage({action:'quick_ask'}):window.open('/?surface=quick','jaeger-quick-ask','width=700,height=680')}><span>Ask Jaeger anything…</span><span aria-hidden="true">↗</span></button>
     {(error||connectionError)&&<p className="control-error" role="alert">{error||connectionError}</p>}

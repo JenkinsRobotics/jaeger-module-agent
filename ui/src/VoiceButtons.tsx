@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { type Settings, type State } from "./App";
 import { api } from "./api";
 import { Icon } from "./app-shell/AppShell";
+import { inVoiceMode, setVoiceMode } from "./voiceMode";
 
 export function VoiceButtons({ settings, busy, onText, onSaved, onError }: {
   settings: Settings;
@@ -21,7 +22,7 @@ export function VoiceButtons({ settings, busy, onText, onSaved, onError }: {
   }; }, []);
   const [recording, setRecording] = useState(false);
   const [waiting, setWaiting] = useState(false);
-  const voiceMode = settings.voice.enabled && settings.voice.microphone_enabled;
+  const voiceMode = inVoiceMode(settings);
   const run = async (work: () => Promise<void>) => {
     setWaiting(true);
     try { await work(); } catch (e) { onError((e as Error).message); setRecording(false); } finally { setWaiting(false); }
@@ -38,8 +39,7 @@ export function VoiceButtons({ settings, busy, onText, onSaved, onError }: {
     if (mounted.current && heard.text) onText(heard.text);
   });
   const mode = () => run(async () => {
-    const result = await api<{ settings: Settings; state: State }>("/api/chat/settings",
-      { voice: voiceMode ? { microphone_enabled: false } : { enabled: true, microphone_enabled: true, speak_replies: true } });
+    const result = await setVoiceMode(!voiceMode);
     onSaved(result.settings, result.state);
   });
   return <>

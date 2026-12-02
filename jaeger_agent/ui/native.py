@@ -35,6 +35,12 @@ class AgentMenu(AppKit.NSObject):
         self.item.button().sendActionOn_(AppKit.NSEventMaskLeftMouseUp | AppKit.NSEventMaskRightMouseUp)
         self.item.button().setToolTip_("Jaeger Agent")
         self.item.button().setAccessibilityLabel_("Jaeger Agent control center")
+        # Stay visible even while the service or telemetry is still connecting.
+        icon = AppKit.NSImage.alloc().initWithContentsOfFile_(str(asset_path("legacy", "menu")))
+        if icon:
+            icon.setSize_((18, 18))
+            self.item.button().setImage_(icon)
+        self.item.setVisible_(True)
         self.menu = AppKit.NSMenu.alloc().init()
         self.menu.setAutoenablesItems_(False)
         config = WebKit.WKWebViewConfiguration.alloc().init()
@@ -242,8 +248,9 @@ class AgentMenu(AppKit.NSObject):
                 AppKit.NSApp.setApplicationIconImage_(icon)
         self.appearance = appearance
         icon = render("menu")
-        icon.setSize_((18, 18))
-        self.item.button().setImage_(icon)
+        if icon:
+            icon.setSize_((18, 18))
+            self.item.button().setImage_(icon)
         cpu = device.get("cpu_percent")
         cpu_label = f" {cpu:.0f}%" if isinstance(cpu, (int, float)) and math.isfinite(cpu) else ""
         self.item.button().setTitle_(cpu_label)

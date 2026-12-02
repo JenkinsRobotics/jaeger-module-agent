@@ -12,6 +12,8 @@
 .robot-ui .outputs .about span { flex: none; color: var(--aether-color-text-dim); font-size: 12px; }
 .robot-ui .outputs .about input { min-width: 0; flex: 1; padding: 3px 6px; margin-left: -6px; font: inherit; font-weight: 600; color: var(--aether-color-text); background: transparent; border: 1px solid transparent; border-radius: 6px; }
 .robot-ui .outputs .about input:is(:hover, :focus) { border-color: var(--aether-color-border-control); }
+.robot-ui .outputs .startup { display: flex; align-items: center; gap: 8px; color: var(--aether-color-text-dim); }
+.robot-ui .outputs .startup input { accent-color: var(--aether-color-accent); }
 .robot-ui .outputs .actions { display: flex; gap: 8px; justify-content: flex-end; }
 .robot-ui .outputs .ghost:disabled { opacity: .5; cursor: default; }
 .robot-ui .output-new { border-style: dashed; background: transparent; }

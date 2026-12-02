@@ -92,6 +92,12 @@ def device(self):
               "capabilities": self.device_source(), "state_dir": str(self.root), "audio_devices": []}
     from .telemetry import sample
     result.update(sample())
+    from .system_monitor import sample as system_sample
+    result.update(system_sample())
+    disk = shutil.disk_usage(self.root)
+    result.update(disk_total_gb=round(disk.total / 1024**3, 1),
+                  disk_used_gb=round(disk.used / 1024**3, 1),
+                  disk_percent=round(disk.used / disk.total * 100, 1) if disk.total else None)
     try:
         import sounddevice
         result["audio_devices"] = [{"id": i, "name": d["name"], "inputs": d["max_input_channels"],

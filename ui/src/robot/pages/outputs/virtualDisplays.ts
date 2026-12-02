@@ -17,7 +17,8 @@ export const added = (rows: VirtualDisplay[], size: number): VirtualDisplay[] =>
 };
 
 // The desktop app opens display windows itself (ui/display_windows.py); in a browser they are browser windows.
-type Desk = { open_display: (id: string, name: string, size: number) => Promise<boolean>; close_display: (id: string) => Promise<boolean>; open_displays: () => Promise<string[]> };
+type Desk = { open_display: (id: string, name: string, size: number) => Promise<boolean>; close_display: (id: string) => Promise<boolean>; open_displays: () => Promise<string[]>;
+  display_startup: (id: string, on: boolean, name: string, size: number) => Promise<string[]>; startup_displays: () => Promise<string[]> };
 const desk = () => (window as unknown as { pywebview?: { api?: Partial<Desk> } }).pywebview?.api;
 
 /** The display in a window of its own: it shows the avatar and stays when the main window is closed. */
@@ -29,6 +30,12 @@ export async function popOut(d: VirtualDisplay): Promise<void> {
 export const closeWindow = (id: string): Promise<unknown> => desk()?.close_display?.(id) ?? Promise.resolve();
 /** The displays open as windows now. Only the desktop app can say; a browser answers none. */
 export const openWindows = (): Promise<string[]> => desk()?.open_displays?.().catch(() => []) ?? Promise.resolve([]);
+
+/** Whether this is the desktop app, which can open displays itself at startup. */
+export const canStartUp = () => Boolean(desk()?.display_startup);
+/** The displays that open when the app starts, each where it was last left. */
+export const startupDisplays = (): Promise<string[]> => desk()?.startup_displays?.().catch(() => []) ?? Promise.resolve([]);
+export const setStartup = (d: VirtualDisplay, on: boolean): Promise<string[]> => desk()?.display_startup?.(d.id, on, d.name, d.size) ?? Promise.resolve([]);
 
 /** The avatar view's pop-out: the display named "Avatar window", made on first use, in a window. */
 export async function popOutAvatar(): Promise<void> {

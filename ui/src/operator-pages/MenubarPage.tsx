@@ -5,6 +5,7 @@ import { SettingsPage } from '../SettingsPage';
 import { HINTS } from './catalog';
 import { Card, Field } from './controls';
 import { type PageProps } from './usePageControls';
+import { MenuPreview, NativeMenuStatus } from '../settings/MenuPreview';
 export function MenubarPage(props: PageProps) {
   const { settings, setSettings, act } = props;
 
@@ -47,17 +48,10 @@ export function MenubarPage(props: PageProps) {
           The icon and menu layout are independent. Current avatar uses the same video output as your selected pack, with the original icon while it loads. Right-click always opens the classic menu. Quick Ask, task status,
           model, device and Stop use this robot’s primary agent.
         </p>
-        <p>
-          Open the installed Jaeger Agent app to see the native menu bar and
-          Dock icon.
-        </p>
+        <NativeMenuStatus />
       </Card>
       <Card title="Preview">
-        <iframe
-          title="Nexus menu preview"
-          className="menu-preview"
-          src="/?surface=menu"
-        />
+        <MenuPreview appearance={settings.appearance} state={props.state} />
       </Card>
     </SettingsPage>
   );

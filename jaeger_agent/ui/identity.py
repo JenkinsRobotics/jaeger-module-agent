@@ -45,8 +45,8 @@ def asset_path(key, slot="app", status="ready"):
     return ASSETS / name
 
 
-def image(operator, slot="app"):
-    key = getattr(operator.settings.appearance, slot + "_icon")
+def image(operator, slot="app", key=None):
+    key = key or getattr(operator.settings.appearance, slot + "_icon")
     if choice(key, slot)["provider"] == "avatar":
         picture = operator.avatar.thumbnail()
         if picture:

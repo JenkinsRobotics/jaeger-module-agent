@@ -7,11 +7,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 from pathlib import Path
 import signal
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 
@@ -66,6 +68,11 @@ def main(argv=None):
     webview.settings["ALLOW_DOWNLOADS"] = True  # Workspace exports use the native save dialog.
     root = args.state_dir.expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
+    logger = logging.getLogger("jaeger_agent.desktop")
+    logger.setLevel(logging.INFO)
+    log_handler = logging.FileHandler(root / "desktop.log")
+    log_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger.addHandler(log_handler)
     client = Client(args.port)
     child = None
     log = None
@@ -87,14 +94,20 @@ def main(argv=None):
         from .titlebar import QUERY
         return path if sys.platform != "darwin" else path + ("&" if "?" in path else "?") + QUERY
     from .display_windows import DisplayWindows
-    displays = DisplayWindows(webview.create_window, client.url)
+    displays = DisplayWindows(webview.create_window, client.url, root / "display_windows.json")
     class ChatNavigation:
+        def desktop_status(self):
+            return {"menu_ready": bool(native), "error": native_error[0]}
         def open_display(self, key, name, size):
             return displays.open(key, name, size)
         def close_display(self, key):
             return displays.close(key)
         def open_displays(self):
             return displays.open_ids()
+        def display_startup(self, key, on, name, size):
+            return displays.set_startup(key, bool(on), name, size)
+        def startup_displays(self):
+            return displays.startup_ids()
         def open_page(self, page):
             if page not in PAGES:
                 raise ValueError("Unknown Agent page")
@@ -103,11 +116,13 @@ def main(argv=None):
         def open_chat(self):
             quick.show()
             quick.evaluate_js("document.querySelector('.composer textarea')?.focus()")
+    displays.api = ChatNavigation()
     window = webview.create_window("Jaeger Agent", client.url + inset("/") + "#" + args.page, width=1440, height=960,
                                    min_size=(680, 500), background_color="#111722", hidden=args.rich_tui, js_api=ChatNavigation())
     rich = webview.create_window("Jaeger Agent — Rich TUI", client.url + "/?surface=tui", width=760, height=660, min_size=(400, 320), background_color="#0b0e14", hidden=not args.rich_tui)
     quick = webview.create_window("Jaeger Agent — Chat", client.url + inset("/?surface=quick"), width=840, height=760, min_size=(390, 420), background_color="#111722", hidden=True, js_api=ChatNavigation())
     native = []
+    native_error = [""]
     quitting = False
 
     def quit_app():
@@ -131,7 +146,11 @@ def main(argv=None):
                 AppKit.NSApp.postEvent_atStart_(event, True)
             AppHelper.callAfter(finish)
 
+    restored = []
     def ready():
+        if not restored:                      # startup displays open once, when the app's first window is up
+            restored.append(True)
+            threading.Thread(target=displays.restore, daemon=True, name="display-windows").start()
         if sys.platform == "darwin":
             from PyObjCTools import AppHelper
             from .native import install
@@ -147,8 +166,13 @@ def main(argv=None):
                         traceback.print_exc()
                 try:
                     native.append(install(window, client, quit_app, rich, quick))
+                    native_error[0] = ""
+                    logger.info("Menu bar ready (visible=%s, icon=%s)",
+                                native[0].item.isVisible(), bool(native[0].item.button().image()))
                     print("Jaeger Agent: menu bar ready", file=sys.stderr, flush=True)
-                except Exception:
+                except Exception as exc:
+                    native_error[0] = str(exc)
+                    logger.exception("Menu bar installation failed")
                     import traceback
                     traceback.print_exc()
             AppHelper.callAfter(attach)
@@ -178,6 +202,10 @@ def main(argv=None):
     # delegate. Attach native chrome after a window is shown instead.
     window.events.shown += ready
     rich.events.shown += ready
+    # Some WebKit/pywebview versions report shown before native setup finishes.
+    # Retry on page load too; the main-thread attach guard keeps this idempotent.
+    window.events.loaded += ready
+    rich.events.loaded += ready
     try:
         webview.start()
     finally:
@@ -194,6 +222,8 @@ def main(argv=None):
                     child.kill()
         if log:
             log.close()
+        logger.removeHandler(log_handler)
+        log_handler.close()
     return 0
 
 

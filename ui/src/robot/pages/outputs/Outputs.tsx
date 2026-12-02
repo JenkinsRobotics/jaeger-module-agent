@@ -7,7 +7,7 @@ import { SoundOutputs } from './SoundOutputs.tsx';
 import { VirtualDisplays } from './VirtualDisplays.tsx';
 import './outputs.css';
 
-type AvatarView = { enabled: boolean; url: string; error: string; pack: string; representation: string; width: number; height: number };
+type AvatarView = { enabled: boolean; url: string; renderer_url?: string; error: string; pack: string; representation: string; width: number; height: number };
 
 export function Outputs({ go }: { go: (id: string) => void }) {
   const [view, setView] = useState<AvatarView>();
@@ -24,7 +24,8 @@ export function Outputs({ go }: { go: (id: string) => void }) {
         <p className="hint">{view?.url ? `Showing ${view.pack}${view.representation ? ` / ${view.representation}` : ''} at ${view.width} × ${view.height}.` : why}</p>
         <div className="output-cards">
           <HardwareCard />
-          <VirtualDisplays viewer={view?.url ?? ''} why={why} />
+          {/* The avatar's own page, as the chat's avatar view shows it: it draws without another window open. */}
+          <VirtualDisplays viewer={view?.renderer_url || view?.url || ''} why={why} />
         </div>
       </section>
       <section>

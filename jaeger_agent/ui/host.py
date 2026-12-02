@@ -119,7 +119,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, list(catalog().values()))
                 if path in {"/api/identity/app.png", "/api/identity/menu.png"}:
                     from .identity import image
-                    return self.reply(200, image(self.app, Path(path).stem), "image/png")
+                    from urllib.parse import parse_qs
+                    key = parse_qs(urlsplit(self.path).query).get("icon", [None])[0]
+                    return self.reply(200, image(self.app, Path(path).stem, key), "image/png")
                 if path == "/api/avatar":
                     return self.reply(200, self.app.avatar.snapshot())
                 if path == "/api/avatar/tools":

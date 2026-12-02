@@ -1,19 +1,43 @@
-// A display window (/?surface=display): the avatar the agent wears, filling a window of its own. It follows the
-// avatar when it is changed or restarted. Opened from the avatar view or the Outputs page.
+// A display window (/?surface=display): the avatar view in a window of its own, with the same buttons as in the
+// chat, plus opening the chat and voice mode. It draws the avatar itself, so it does not depend on any other
+// window being open. Opened from the avatar view or the Outputs page.
 import { useEffect, useState } from "react";
+import { type Settings } from "./App";
+import { Avatar } from "./Avatar";
 import { api } from "./api";
+import { Icon } from "./app-shell/AppShell";
+import { inVoiceMode, setVoiceMode } from "./voiceMode";
+import "./panes.css";
+import "./display-window.css";
 
-type View = { enabled: boolean; url: string; error: string };
+const openChat = () => {
+  const desk = (window as unknown as { pywebview?: { api?: { open_chat?: () => Promise<void> } } }).pywebview?.api;
+  if (desk?.open_chat) void desk.open_chat(); else window.open("/?surface=quick", "jaeger-chat", "popup,width=840,height=760");
+};
 
 export function DisplayWindow() {
-  const [view, setView] = useState<View>();
+  const [settings, setSettings] = useState<Settings>(), [waiting, setWaiting] = useState(false), [error, setError] = useState("");
   useEffect(() => {
-    const read = () => api<View>("/api/avatar").then(setView, () => undefined);
+    const read = () => api<Settings>("/api/settings").then(setSettings, () => undefined);   // other windows change them
     read(); const timer = setInterval(read, 3000);
     return () => clearInterval(timer);
   }, []);
-  const why = !view ? "Waiting for the avatar…" : !view.enabled ? "The avatar is turned off." : view.error || "The avatar has no stream yet.";
-  return view?.url
-    ? <iframe title="Avatar" src={view.url} style={{ position: "fixed", inset: 0, width: "100%", height: "100%", border: 0, background: "#000" }} />
-    : <p role="status" style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", margin: 0, background: "#000", color: "#9aa0a6", font: "13px system-ui" }}>{why}</p>;
+  if (!settings) return <div className="operator-page display-window"><p role="status">Waiting for the avatar…</p></div>;
+  const voice = inVoiceMode(settings);
+  const toggleVoice = async () => {
+    setWaiting(true); setError("");
+    try { setSettings((await setVoiceMode(!voice)).settings); } catch (e) { setError((e as Error).message); } finally { setWaiting(false); }
+  };
+  return (
+    <div className="operator-page display-window">
+      <div className="pane-body">
+        <Avatar popped settings={settings.avatar} onSettings={avatar => setSettings({ ...settings, avatar })} extra={<>
+          <button type="button" aria-label="Open the chat" title="Open the chat" onClick={openChat}><Icon name="comment" /></button>
+          <button type="button" aria-label={voice ? "Leave voice mode" : "Voice mode"} title={voice ? "Leave voice mode" : "Voice mode: talk with the agent in turns"}
+            aria-pressed={voice} disabled={waiting} onClick={() => void toggleVoice()}><Icon name="waveform" /></button>
+        </>} />
+      </div>
+      {error ? <p className="display-error" role="alert">{error}</p> : null}
+    </div>
+  );
 }

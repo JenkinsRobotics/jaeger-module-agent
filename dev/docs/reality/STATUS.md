@@ -1,3 +1,31 @@
+# Menu previews and host monitoring — December 1, 2026
+
+Menu bar settings now preview the selected icon and Classic/control-center layout
+before saving. The preview cannot start, stop or navigate the agent. Saving still
+applies appearance through the existing service. Native startup installs a visible
+fallback icon immediately and retries attachment after WebKit loads; the Settings
+page reports the native bridge status and installation failures go to desktop.log.
+
+This robot separates Monitor, Hardware and Software & runtime. CPU/GPU/RAM/storage
+cards show real sampled trends; swap, thermal, uptime, load, process usage, audio
+devices, robot capabilities and installed modules retain their distinct meanings.
+Unavailable readings stay unavailable. Memory pressure is an estimate, not a new
+governor. Inventory collection and dashboard components live in separate modules.
+
+The accompanying display-window updates reuse the avatar controls and voice-mode
+contract, with optional startup restoration and saved placement. Invalid saved
+dimensions cannot prevent desktop startup. No additional agent loop is created.
+
+Verification: 91 targeted Python checks, 29 UI unit checks and the production
+build passed. The full browser run passed 47 scenarios; the remaining scenario
+passed after updating its layout expectations and isolating the menu test's saved
+preferences. All three affected browser scenarios passed together. Desktop and
+390px layouts were inspected. The native app was relaunched: its status item
+reported visible with an image, and local Gemma returned ready with settings and
+conversation history unchanged. One old shell stalled during shutdown after its
+service stopped and required termination; general shutdown reliability remains a
+separate issue from the verified menu initialization fix.
+
 # Categorized tool inventory — December 1, 2026
 
 Tools now uses compact, expandable category lists with name/description/category
