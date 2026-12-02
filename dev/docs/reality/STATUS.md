@@ -1,5 +1,9 @@
 # Release 1.5.0 — December 2, 2026
 
+Release CI follow-up: use the supported macOS 15 runner; GitHub cancelled
+the macOS 14 jobs before execution because that runner configuration is no longer
+supported. Runtime/package contents and the published version tag are unchanged.
+
 Publishes the accumulated desktop and primary-runtime work on `master`, with
 package, release marker and module-discovery versions aligned at 1.5.0. The
 existing conversation, activity, agent workspace, integration, avatar, menu-bar
