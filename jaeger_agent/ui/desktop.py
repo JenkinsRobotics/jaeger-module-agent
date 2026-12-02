@@ -17,7 +17,7 @@ import urllib.request
 
 PAGES = frozenset({"chat", "tasks", "board", "subagents", "cadence", "proposals", "capabilities", "permissions", "embodiment", "device", "voice", "models", "integrations",
                    "memory", "tools", "skills", "settings", "appearance", "workspace",
-                   "instructions", "helpers", "menubar", "avatars", "editors", "outputs",
+                   "instructions", "helpers", "menubar", "avatars", "demo", "editors", "outputs",
                    "assets", "perform", "system", "display-settings", "goals", "scheduled", "scenes", "sequences", "bitmaps",
                    "settings-home", "desktop-settings", "preferences", "runtime-settings", "audio-settings", "avatar-settings",
                    "data-settings", "credentials", "updates", "about", "diagnostics", "shortcuts",

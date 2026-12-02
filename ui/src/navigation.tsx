@@ -10,6 +10,6 @@ export function sections(history:(close:()=>void,floating:boolean)=>ReactNode):S
   {id:'customize',title:'Customize',icon:'plug',items:[item('integrations','Plugins & integrations','plug'),item('skills','Skills','sparkles'),item('tools','Tools','wrench')]},
   {id:'animatronics',title:'Animatronics',icon:'film',divider:true,items:[item('perform','Stage & cues','play'),item('scenes','Scenes & interactions','film'),item('sequences','Motion sequences','workflow'),item('bitmaps','Bitmap editor','edit'),{...item('editors','All editors','tools'),hidden:true}]},
   {id:'robot',title:'Robot',icon:'hardware',divider:true,items:[item('device','This robot','hardware'),item('outputs','Outputs','display'),item('system','System','gauge')]},
-  {id:'avatar',title:'Avatar',icon:'character',items:[item('avatars','Avatar library','library'),item('assets','Assets','folder')]},
+  {id:'avatar',title:'Avatar',icon:'character',items:[item('avatars','Avatar library','library'),item('demo','Pack demo','play'),item('assets','Assets','folder')]},
   {id:'settings',title:'Settings',icon:'settings',bottom:true,searchable:true,items:[item('settings-home','All settings','settings'),...SETTINGS_ITEMS.map(s=>({...s,searchText:s.hint}))]},
 ];}

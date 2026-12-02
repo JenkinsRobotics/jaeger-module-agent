@@ -1,6 +1,6 @@
 // Looks and virtual players, through the screen's own server (interfaces/screen/player_routes.py).
 export type Look = { pack: string; key: string; name: string; format: string; adapter: string; playable: boolean; body: boolean; reason: string };
-export type Offers = { emotions: string[]; reactions: string[]; actions: string[] };
+export type Offers = { emotions: string[]; reactions: string[]; actions: string[]; clips?: Record<string, unknown> };
 export type Player = { id: string; look: string; size: number; fps: number; viewer: string; status: string; offers: Offers };
 
 import { call, Refused } from './api.ts';

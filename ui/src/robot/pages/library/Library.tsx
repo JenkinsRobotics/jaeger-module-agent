@@ -2,8 +2,8 @@
 // a look can be opened in a virtual player or worn as the avatar.
 import { useEffect, useState } from 'react';
 import { saveSettings, settings as loadSettings } from '../../avatar.ts';
-import { looks as loadLooks, openPlayer, Refused, type Look } from '../../players.ts';
-import { arrange, packs as loadPacks, shelve, type Kind, type Pack, type Sort } from '../../packs.ts';
+import { looks as loadLooks, type Look } from '../../players.ts';
+import { arrange, DEMO_LOOK, packs as loadPacks, shelve, type Kind, type Pack, type Sort } from '../../packs.ts';
 import { Icon } from '../../../app-shell/AppShell';
 import { BarMenu } from './BarMenu.tsx';
 import { PackDetails } from './PackDetails.tsx';
@@ -28,7 +28,7 @@ export function Library({ onOpened }: { onOpened: () => void }) {
   }, []);
   const shelf = shelve(rows, looks), shown = arrange(shelf, find, kind, sort), open = shelf.find(p => p.pack === chosen);
   const show = (v: View) => { setView(v); localStorage.setItem('library-view', v); };
-  const play = (l: Look) => openPlayer(`${l.pack}/${l.key}`, 256).then(onOpened, e => setNote(e instanceof Refused ? e.message : String(e)));
+  const play = (l: Look) => { sessionStorage.setItem(DEMO_LOOK, `${l.pack}/${l.key}`); onOpened(); };
   const wear = async (l: Look) => {
     setChanging(true); setNote('Changing avatar… The local model may need to prepare its new voice and persona.');
     try {

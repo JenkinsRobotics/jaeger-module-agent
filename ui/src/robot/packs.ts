@@ -8,6 +8,11 @@ export type Kind = 'all' | '3d' | '2d' | 'led';
 export type Sort = { by: 'name' | 'version' | 'looks'; down: boolean };
 
 export const packs = () => call<Pack[]>('packs');
+export type PackFile = { path: string; kind: '' | 'picture' | 'video' | 'sound' | 'text' | 'model'; bytes: number };
+export const packFiles = (pack: string) => call<PackFile[]>(`packs/${pack}/files`);
+export const fileUrl = (pack: string, path: string) => `packs/${pack}/file?path=${encodeURIComponent(path)}`;
+/** The look the Pack demo page opens next: set by a Play button on another page. */
+export const DEMO_LOOK = 'demo-look';
 export const cardUrl = (p: Pack) => (p.card ? `packs/${p.pack}/card` : '');
 
 // A shared rig adapter can expose 2D, 3D and display looks. Include the look's
