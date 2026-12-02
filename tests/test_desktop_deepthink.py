@@ -1,14 +1,13 @@
 """The desktop runs the staged runner on its one worker, with real receipts."""
 
 from types import SimpleNamespace
-import threading
 import pytest
 
 from jaeger_agent.core.runtime import DefaultAgentRuntime
 from jaeger_agent.core.runtime_store import TASK_CONTEXT
 from jaeger_agent.ui.operator_state import ACTIVE_REQUEST
 from jaeger_agent.ui.service import Operator
-from test_robot_operator import Replay, wait_for
+from test_robot_operator import Replay
 
 
 @pytest.fixture

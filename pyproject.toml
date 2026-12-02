@@ -184,6 +184,8 @@ jaeger_agent = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Share test fixtures without putting the source package on the import path.
+pythonpath = ["tests"]
 
 [tool.ruff]
 line-length = 100

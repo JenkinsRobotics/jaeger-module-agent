@@ -27,7 +27,7 @@ jobs:
       - name: Install dev dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install 'jaeger-os @ git+https://github.com/JenkinsRobotics/JaegerOS@master'
+          pip install 'jaeger-os @ git+https://github.com/JenkinsRobotics/JaegerOS@949edcd828e998ca912d4933f6e8666632140130'
           pip install '.[dev]'
 
       - name: Lint

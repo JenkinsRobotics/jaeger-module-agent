@@ -1,3 +1,21 @@
+# Release 1.5.0 — December 2, 2026
+
+Publishes the accumulated desktop and primary-runtime work on `master`, with
+package, release marker and module-discovery versions aligned at 1.5.0. The
+existing conversation, activity, agent workspace, integration, avatar, menu-bar
+and floating-input features are retained. This is a source/package release;
+it does not claim a signed or notarized macOS installer.
+
+Release checks passed 1,014 Python tests. The changed-file Ruff gate was repaired,
+and shared test fixtures are explicitly available in the installed-package test
+mode without adding the source package to Python's import path. Release wheels
+were built and inspected for required resources and absence of bytecode.
+JaegerOS is pinned in CI to the tested commit documented in README.
+
+Companion releases: Animation 0.8.0, Kokoro TTS 0.16.0, Whisper STT 0.15.0 and
+Hardware 0.2.0. Omni training work is excluded. The capability limitations and
+live-device qualification boundaries below still apply.
+
 # Whole avatars, desktop Deep Think and instance recovery — December 1, 2026
 
 Avatar activation now composes the selected profile, traits, preferred voice and

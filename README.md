@@ -11,7 +11,7 @@ It runs in a browser or its own desktop window with a Dock icon and menu bar.
 Applications such as Mochi and JP01 can still import the headless runtime without
 installing a desktop toolkit. JaegerAI is a reference application, not a dependency.
 
-**Development:** this work belongs to `dev`. The release branch remains unchanged.
+**Release:** 1.5.0. The default release branch is `master`; ongoing work uses `dev`.
 See [operator setup and architecture](docs/robot_operator.md) for the implementation,
 JaegerAI v1.0.5 comparison. The [Mochi import](docs/mochi_import.md) adds the shared robot launcher, project pages, players, live body swaps and display settings.
 
@@ -82,16 +82,18 @@ device; that connection uses the JaegerOS bus, topics, tools, and capabilities.
 
 ```bash
 git clone https://github.com/JenkinsRobotics/jaeger-module-agent.git
-cd jaeger-agent
+cd jaeger-module-agent
 python3 -m venv .venv
 source .venv/bin/activate
+pip install 'jaeger-os @ git+https://github.com/JenkinsRobotics/JaegerOS@949edcd828e998ca912d4933f6e8666632140130'
 pip install -e '.[dev]'
 pytest
 ```
 
-The package declares the compatible JaegerOS version range; CI currently tests
-against JaegerOS `master` while the new identity metadata settles. Pin the
-tested release range before publishing a JaegerAgent release.
+The 1.5.0 release is tested with JaegerOS commit
+`949edcd828e998ca912d4933f6e8666632140130`. Optional companion releases are
+Animation 0.8.0, Kokoro TTS 0.16.0, Whisper STT 0.15.0 and Hardware 0.2.0.
+Install those modules from their repositories when enabling the corresponding extras.
 
 ## Use the agent directly
 

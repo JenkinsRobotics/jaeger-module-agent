@@ -2,7 +2,6 @@
 
 import base64
 import json
-from pathlib import Path
 import sqlite3
 import zipfile
 from types import SimpleNamespace
