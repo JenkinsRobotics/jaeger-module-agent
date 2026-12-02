@@ -44,7 +44,7 @@ class WorkDispatcher:
         with app.lock:
             if idle_reason(app):
                 return None
-            lanes = [lambda: tick(app), app.cadence.step, app.deepthink.tick, self.ready_cards]
+            lanes = [lambda: tick(app), app.cadence.step, app.deepthink.tick, self.ready_cards, app.channels.dispatch]
             self.error = ""
             for offset in range(len(lanes)):
                 if idle_reason(app):

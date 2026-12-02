@@ -43,8 +43,9 @@ dependencies = [
 # Everything else is a REMOTE or alternative backend, and therefore
 # genuinely optional — you only pay for the wire you use.
 [project.optional-dependencies]
-operator = ["psutil>=5.9"]
-desktop = ["pywebview>=6.2,<7", "psutil>=5.9"]
+operator = ["psutil>=5.9", "discord.py>=2.4,<3"]
+desktop = ["pywebview>=6.2,<7", "psutil>=5.9", "discord.py>=2.4,<3"]
+messaging = ["discord.py>=2.4,<3"]
 mcp = ["mcp>=1.9,<2"]
 avatar = ["jaeger-animation>=0.7"]
 anthropic = ["anthropic>=0.40"]

@@ -27,6 +27,7 @@ def _start_runtime(self, *, model_override=None, with_voice=True):
     self.runtime.host_services = {"integrations": lambda: self.integrations,
                                   "set_name": lambda name: set_name(self, name),
                                   "work_overview": self.work_index.overview,
+                                  "session_tools": self.channels.filter_tools,
                                   "identity_name": lambda: display_name(self.settings)}
     from .permissions import tool_policy
     self.runtime.permission_policy = tool_policy(self.settings.agent, self.approvals)
@@ -161,6 +162,7 @@ def close(self):
     if self.closed:
         return
     self.closed = True
+    self.channels.close()
     self.work_metrics.close()
     self.model_manager.close()
     self.dictation.cancel()
@@ -176,3 +178,4 @@ def close(self):
     if not self.worker or not self.worker.is_alive():
         self.cadence.store.close()
         self.store.close()
+        self.channels.close_store()

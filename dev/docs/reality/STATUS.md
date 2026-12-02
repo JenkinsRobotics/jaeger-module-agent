@@ -22,6 +22,30 @@ task and queue/helper counts and replaces stale status with Connection lost on
 refresh failure. Checks passed: 55 focused backend tests, 66 UI tests and 15
 browser tests including desktop and phone widths.
 
+Messaging now has native Telegram notifications and two-way text chat, Discord
+DM/mention input and notifications, and setup/credential controls alongside the
+existing Home Assistant adapter. Incoming work uses the primary queue, isolated
+histories and observable Messaging receipts; tools require explicit opt-in and
+desktop task approval. Listener state, pending counts and delivery failures are
+visible. Stop interrupts the active remote session. Startup/shutdown races and
+duplicate-listener behavior have regression coverage.
+
+Updates now checks stable release tags independently of an unpublished branch.
+A legacy personal-install migration panel prepares a separate data copy with
+conversation import and disabled automation/listeners. A temporary copy of the
+actual Lilith instance loaded three saved conversations and HAL 9000 in the new
+Operator; the missing saved model path was reported and original settings were
+unchanged. This is data migration plus manual installation, not an automatic
+replacement of the personal app. See [setup, behavior and migration limits](../../../docs/messaging_personal_upgrade.md).
+
+Final messaging/migration checks: 1,055 Python tests, 66 UI unit tests and 10
+browser workflows passed; production build/typecheck, changed-file Ruff and
+whitespace checks passed. Discord SDK 2.7.1 passed an isolated client/intent/
+shutdown check. Transport delivery uses mocks: no real messages or Home Assistant
+device operations were performed. The existing pywhispercpp destructor warning,
+MCP deprecation warnings and Vite bundle-size advisory remain. The installed
+desktop and personal Lilith installation have not been replaced.
+
 # Release 1.5.1 — December 2, 2026
 
 Adds to 1.5.0: a robot app can run the full desktop from its own folder

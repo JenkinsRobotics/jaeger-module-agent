@@ -37,7 +37,7 @@ def test_plugin_inventory_retains_module_and_manifest_requirements(tmp_path, mon
     plugin.mkdir(parents=True)
     (plugin / "plugin.yaml").write_text("name: custom_manifest\nrequires:\n  platform: [unsupported-test-os]\n  env: [JAEGER_TEST_MISSING_TOKEN]\n")
     rows = list_plugins()["plugins"]
-    module = next(row for row in rows if row["name"] == "telegram")
+    module = next(row for row in rows if row["name"] == "telegram" and row["status"] == "installed_not_connected")
     assert module["status"] == "installed_not_connected" and not module["enabled"]
     assert setup_plugin("telegram")["steps"]
     custom = next(row for row in rows if row["name"] == "custom_manifest")

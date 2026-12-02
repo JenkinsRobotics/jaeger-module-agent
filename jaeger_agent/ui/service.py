@@ -75,6 +75,8 @@ class Operator:
         self.dispatcher = WorkDispatcher(self)
         from .approvals import Approvals
         self.approvals = Approvals(self)
+        from .channel_service import Channels
+        self.channels = Channels(self)
         self.worker = None
         if background:
             self.worker = threading.Thread(target=self._work, name="jaeger-primary", daemon=True)
@@ -98,7 +100,9 @@ class Operator:
             if event == "tool" and any(word in str(text).lower() for word in ("credential", "secret", "token")):
                 data = {**{k: v for k, v in (data or {}).items() if k in {"phase", "call_id", "elapsed_s", "ok", "helper_id", "session"}},
                         "detail": "[credential details hidden]"}
-            default_session = self.deepthink.session or self.session
+            from ..core.runtime_store import TASK_CONTEXT
+            task_session = (TASK_CONTEXT.get() or {}).get("session")
+            default_session = task_session or self.deepthink.session or self.session
             session = data.get("session", default_session) if isinstance(data, dict) else default_session
             row = {"id": self.event_id, "event": event, "text": text, "data": data, "at": time.time(), "request_id": rid, "session": session}
             if rid and event in {"user", "assistant", "thinking", "model_step", "tool", "helper", "steer", "error", "done"}:

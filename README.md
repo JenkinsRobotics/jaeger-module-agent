@@ -21,6 +21,10 @@ so its pages show that project's packs, assets, scenes and panel settings.
 See [operator setup and architecture](docs/robot_operator.md) for the implementation,
 JaegerAI v1.0.5 comparison. The [Mochi import](docs/mochi_import.md) adds the shared robot launcher, project pages, players, live body swaps and display settings.
 
+Development on `dev-1.6` adds [shared work and Agent OEE](docs/agent_work_observability.md)
+and [Telegram/Discord setup, two-way chat and personal-install migration](docs/messaging_personal_upgrade.md).
+These additions are not part of the 1.5.1 release.
+
 ```bash
 # Not on PyPI: install the framework, then this release, from GitHub. llama.cpp included; no server, no API key.
 pip install 'jaeger-os @ git+https://github.com/JenkinsRobotics/JaegerOS@949edcd828e998ca912d4933f6e8666632140130'

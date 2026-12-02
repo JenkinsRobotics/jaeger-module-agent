@@ -1,4 +1,4 @@
-"""Outbound Slack/Discord adapters; no listener or second agent is launched."""
+"""Outbound Slack/Discord adapters. Identity checks never send a message."""
 
 import os
 import re
@@ -6,14 +6,15 @@ import re
 import requests
 
 
-def catalog():
+def catalog(discord=False):
     return [
         {
             "name": "send_message",
             "description": "Send a message to an explicitly allowed channel ID.",
             "schema": {
                 "type": "object",
-                "properties": {"channel": {"type": "string"}, "text": {"type": "string"}},
+                "properties": {"channel": {"type": "string"}, "text": {"type": "string"},
+                               **({"recipient_kind": {"type": "string", "enum": ["channel", "user"]}} if discord else {})},
                 "required": ["channel", "text"],
                 "additionalProperties": False,
             },
@@ -38,13 +39,25 @@ def request(cfg, tool=None, arguments=None):
             raise ValueError("Unknown channel tool")
         args = arguments or {}
         channel, body = args.get("channel"), args.get("text")
-        if not isinstance(channel, str) or channel not in cfg.allowed_channels:
+        user = discord and args.get("recipient_kind") == "user"
+        if not isinstance(channel, str) or channel not in (cfg.allowed_users if user else cfg.allowed_channels):
             raise ValueError("This channel ID has no operator grant")
         pattern = r"[0-9]{1,24}" if discord else r"[A-Za-z0-9]{1,100}"
         if not re.fullmatch(pattern, channel):
             raise ValueError("Invalid channel ID")
         if not isinstance(body, str) or not body.strip() or len(body) > (2000 if discord else 4000):
             raise ValueError("Message is empty or exceeds the service limit")
+        if user:
+            try:
+                dm = requests.request("POST", cfg.url + "/users/@me/channels", json={"recipient_id": channel},
+                                      headers=headers, timeout=cfg.timeout_s, allow_redirects=False)
+                if not 200 <= dm.status_code < 300:
+                    return {"ok": False, "error": f"Discord returned HTTP {dm.status_code} opening the DM"}
+                channel = str(dm.json().get("id", ""))
+                if not re.fullmatch(r"[0-9]{1,24}", channel):
+                    return {"ok": False, "error": "Discord did not acknowledge the DM"}
+            except (requests.RequestException, ValueError, AttributeError):
+                return {"ok": False, "error": "Discord could not open the DM"}
         method = "POST"
         url = cfg.url + (f"/channels/{channel}/messages" if discord else "/chat.postMessage")
         payload = (
@@ -76,7 +89,7 @@ def request(cfg, tool=None, arguments=None):
     if tool is None:
         return {
             "ok": True,
-            "tools": catalog(),
+            "tools": catalog(discord),
             "account": str(data.get("username") if discord else data.get("user", ""))[:100],
         }
     return {

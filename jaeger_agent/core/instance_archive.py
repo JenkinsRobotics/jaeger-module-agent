@@ -95,7 +95,7 @@ def create(root: Path, destination: Path, *, credentials=False):
     return manifest
 
 
-def inspect(path: Path):
+def inspect(path: Path, *, require_settings=True):
     with zipfile.ZipFile(path) as archive:
         infos = archive.infolist()
         if len(infos) > MAX_FILES + 1 or sum(i.file_size for i in infos) > MAX_BYTES + 10_000_000:
@@ -137,13 +137,13 @@ def inspect(path: Path):
                 or digest(data) != record.get("sha256")
             ):
                 raise ValueError("Archive checksum failed")
-        if "operator.json" not in manifest["files"]:
+        if require_settings and "operator.json" not in manifest["files"]:
             raise ValueError("Archive is missing operator settings")
         return manifest
 
 
-def extract(path: Path, target: Path):
-    manifest = inspect(path)
+def extract(path: Path, target: Path, *, require_settings=True):
+    manifest = inspect(path, require_settings=require_settings)
     if target.exists():
         raise ValueError("Restore destination already exists")
     target.mkdir(mode=0o700, parents=True)

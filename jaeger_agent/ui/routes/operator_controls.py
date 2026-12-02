@@ -23,6 +23,12 @@ def answer(screen, method, path, body):
             return 200, preferences.patch(app, body)
         if path == "/api/settings/credentials/delete":
             return 200, preferences.delete_credential(app, body.get("name"))
+        if path == "/api/updates/legacy/preview":
+            from ..legacy_upgrade import preview
+            return 200, preview(body.get("source"), app.settings.avatar.library_dir)
+        if path == "/api/updates/legacy/prepare":
+            from ..legacy_upgrade import prepare
+            return 200, prepare(body, app.settings.avatar.library_dir)
         if path == "/api/updates/check":
             return 200, updates.info(check=True)
         if path == "/api/diagnostics":

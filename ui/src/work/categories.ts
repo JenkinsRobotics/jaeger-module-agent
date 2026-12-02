@@ -7,5 +7,6 @@ export const categoryNames: Record<string, string> = {
   helpers: "Sub-agents",
   scripted: "Scripted work",
   voice: "Voice",
+  messaging: "Messaging",
   other: "Other",
 };

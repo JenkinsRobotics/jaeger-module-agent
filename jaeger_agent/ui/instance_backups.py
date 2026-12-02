@@ -68,6 +68,8 @@ def restore_on_start(root):
         restored = settings.load(target / "operator.json")
         restored.automation.enabled = False
         restored.deepthink.enabled = False
+        for connection in restored.integrations:
+            connection.receive_messages = False
         settings.save(target / "operator.json", restored)
         if not manifest["credentials"] and (root / "credentials").is_dir():
             shutil.copytree(root / "credentials", target / "credentials", symlinks=True)

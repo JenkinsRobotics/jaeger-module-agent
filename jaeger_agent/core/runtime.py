@@ -382,7 +382,7 @@ class DefaultAgentRuntime:
         if not self.config.tools_enabled:
             agent._all_tools, agent._dispatch_by_name = [], {}
             agent._tools_filter_locked = True
-        elif self.config.read_only_tools or self.config.disabled_tools or self.helpers or self.extra_tools or getattr(agent, "_tools_filter_locked", False):
+        elif self.config.read_only_tools or self.config.disabled_tools or self.helpers or self.extra_tools or self.host_services.get("session_tools") or getattr(agent, "_tools_filter_locked", False):
             from jaeger_os.core.tools.tool_registry import get_tools
             from ..loop.jaeger_agent import _exclude_beta
             tools = _exclude_beta(get_tools()) + list(self.extra_tools)
@@ -391,6 +391,9 @@ class DefaultAgentRuntime:
             tools = list({t.name: t for t in tools}.values())
             agent._all_tools = [t for t in tools if t.name not in self.config.disabled_tools
                                 and (not self.config.read_only_tools or t.side_effect == "read")]
+            session_filter = self.host_services.get("session_tools")
+            if session_filter:
+                agent._all_tools = session_filter(session_key, agent._all_tools)
             agent._dispatch_by_name = {t.name: t for t in agent._all_tools}
             agent._tools_filter_locked = True
 

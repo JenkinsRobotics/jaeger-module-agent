@@ -86,6 +86,9 @@ def test_ui_upload_stages_restore_until_next_launch_and_preserves_recovery(
 ):
     monkeypatch.setenv("JAEGER_AGENT_NO_SKILLS", "1")
     app = Operator(root, background=False)
+    from jaeger_agent.core.connection_config import Integration
+    app.settings.integrations = [Integration(name="telegram", transport="telegram", token_env="BACKUP_TEST_TOKEN",
+        enabled=True, receive_messages=True, allowed_users=["42"], allowed_channels=["42"], allowed_tools=["send_message"])]
     screen = SimpleNamespace(operator=app)
     created = answer(screen, "POST", "/api/backups/create", {})[1]
     blob = backups.file(root, created["id"]).read_bytes()
@@ -106,6 +109,7 @@ def test_ui_upload_stages_restore_until_next_launch_and_preserves_recovery(
         assert (recovery / "workspace/notes.md").read_text() == "newer work"
         assert (root / "credentials/key").read_text() == "private-key"
         assert not other.settings.deepthink.enabled and not other.cadence.store.config()["enabled"]
+        assert not other.settings.integrations[0].receive_messages
         assert not backups.pending(root).exists()
     finally:
         other.close()

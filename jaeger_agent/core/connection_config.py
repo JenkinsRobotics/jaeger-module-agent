@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class Integration(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]{0,47}$")
-    transport: Literal["streamable_http", "stdio", "discord", "slack", "homeassistant", "fal"] = "streamable_http"
+    transport: Literal["streamable_http", "stdio", "discord", "telegram", "slack", "homeassistant", "fal"] = "streamable_http"
     preset: str = Field(default="custom", max_length=60)
     url: str = ""
     command: str = Field(default="", max_length=500)
@@ -18,6 +18,9 @@ class Integration(BaseModel):
     enabled: bool = False
     allowed_tools: list[str] = Field(default_factory=list, max_length=500)
     allowed_channels: list[str] = Field(default_factory=list, max_length=100)
+    allowed_users: list[str] = Field(default_factory=list, max_length=100)
+    receive_messages: bool = False
+    remote_tools: bool = False
     allowed_targets: list[str] = Field(default_factory=list, max_length=100)
     allowed_services: list[str] = Field(default_factory=list, max_length=100)
     timeout_s: float = Field(default=20, ge=1, le=120)
@@ -44,7 +47,7 @@ class Integration(BaseModel):
             if not self.token_env:
                 raise ValueError("Choose a credential environment variable for this service")
             # Native adapters own their API hosts; credentials cannot be redirected.
-            expected = {"discord": "https://discord.com/api/v10", "slack": "https://slack.com/api", "fal": "https://queue.fal.run"}[
+            expected = {"discord": "https://discord.com/api/v10", "telegram": "https://api.telegram.org", "slack": "https://slack.com/api", "fal": "https://queue.fal.run"}[
                 self.transport
             ]
             if self.url and self.url.rstrip("/") != expected:
@@ -62,4 +65,17 @@ class Integration(BaseModel):
             raise ValueError("Use valid tool names")
         if any(not name.strip() or len(name) > 100 for name in self.allowed_channels):
             raise ValueError("Use valid channel IDs")
+        if any(not re.fullmatch(r"[0-9]{1,24}", ident) for ident in self.allowed_users):
+            raise ValueError("Use numeric allowed user IDs")
+        if self.transport in {"discord", "telegram"}:
+            pattern = r"-?[0-9]{1,24}" if self.transport == "telegram" else r"[0-9]{1,24}"
+            if any(not re.fullmatch(pattern, ident) for ident in self.allowed_channels):
+                raise ValueError("Use numeric chat or channel IDs")
+        if self.receive_messages:
+            if self.transport not in {"discord", "telegram"}:
+                raise ValueError("Two-way chat is supported by Telegram and Discord")
+            if not self.allowed_users or (self.transport == "telegram" and not self.allowed_channels):
+                raise ValueError("Two-way chat needs allowed user IDs and Telegram chat IDs")
+            if "send_message" not in self.allowed_tools:
+                raise ValueError("Grant send_message so the agent can reply")
         return self

@@ -27,6 +27,7 @@ def save(app, values):
         settings.save(app.settings_path, candidate)
         app.settings, app.integrations = candidate, manager
         app._credentials()
+        app.channels.paused = False
         if app.runtime:
             app.runtime.extra_tools = manager.tools()
             # Refresh existing sessions even when the last connection is removed.

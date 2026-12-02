@@ -13,9 +13,16 @@ PRESETS = [
     {
         "id": "discord",
         "title": "Discord",
-        "description": "Send messages through a bot to channels you allow. Connection checks only verify identity; incoming chat is not connected.",
+        "description": "Bot notifications, direct messages and channel mentions. Optional two-way chat uses the existing primary agent.",
         "transport": "discord",
         "token_env": "DISCORD_BOT_TOKEN",
+    },
+    {
+        "id": "telegram",
+        "title": "Telegram",
+        "description": "Bot notifications and two-way text chat in allowed chats. Uses long polling; no public webhook is needed.",
+        "transport": "telegram",
+        "token_env": "TELEGRAM_BOT_TOKEN",
     },
     {
         "id": "slack",

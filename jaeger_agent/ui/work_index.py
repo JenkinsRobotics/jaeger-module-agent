@@ -20,6 +20,8 @@ def category(task):
         return "deepthink"
     if task["kind"] == "scheduled":
         return "scheduled"
+    if task["kind"] == "channel":
+        return "messaging"
     if task["kind"] == "voice":
         return "voice"
     if task.get("work_source", "").startswith("board"):

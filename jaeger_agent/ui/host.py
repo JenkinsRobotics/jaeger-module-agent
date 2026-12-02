@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import queue
 import threading
@@ -177,7 +178,9 @@ class Handler(BaseHTTPRequestHandler):
                 if path == "/api/models":
                     return self.reply(200, self.app.models())
                 if path == "/api/integrations":
-                    return self.reply(200, [{**c.model_dump(), **self.app.integrations.health.get(c.name, {})}
+                    return self.reply(200, [{**c.model_dump(), **self.app.integrations.health.get(c.name, {}),
+                                             "credential_configured": bool(c.token_env and os.environ.get(c.token_env)),
+                                             "listener": self.app.channels.snapshot(c)}
                                             for c in self.app.settings.integrations])
                 if path == "/events":
                     return self.events()

@@ -28,6 +28,9 @@ class Integrations:
         if cfg.transport in {"homeassistant", "fal"}:
             from .creative_home_transport import request
             return await asyncio.to_thread(request, cfg, tool, arguments)
+        if cfg.transport == "telegram":
+            from .telegram_transport import request
+            return await asyncio.to_thread(request, cfg, tool, arguments)
         if cfg.transport in {"discord", "slack"}:
             from .messaging_transport import request
 
@@ -83,8 +86,9 @@ class Integrations:
                 if cfg.transport in {"homeassistant", "fal"}:
                     result["allowed_targets"] = list(cfg.allowed_targets)
                     result["allowed_services"] = list(cfg.allowed_services)
-                if cfg.transport in {"discord", "slack"}:
+                if cfg.transport in {"discord", "telegram", "slack"}:
                     result["allowed_channels"] = list(cfg.allowed_channels)
+                    result["allowed_users"] = list(cfg.allowed_users)
             return result
 
         def call(server, tool, arguments):
@@ -108,6 +112,14 @@ class Integrations:
             )
             return self.request(server, tool, arguments)
 
+        messaging = []
+        if any(c.enabled and c.transport in {"telegram", "discord", "slack"} and "send_message" in c.allowed_tools for c in self.configs.values()):
+            from ..tools.messaging import send_message
+            class SendArgs(BaseModel):
+                channel: str
+                recipient: str
+                text: str
+            messaging = [ToolDef("send_message", "Send a notification using a configured connection name or transport and an allowed chat/channel/user ID.", SendArgs, send_message, side_effect="external", permission_tier="EXTERNAL_EFFECT")]
         return (
             [
                 ToolDef(
@@ -140,7 +152,7 @@ class Integrations:
                     side_effect="external",
                     permission_tier="EXTERNAL_EFFECT",
                 ),
-            ]
+            ] + messaging
             if any(c.enabled for c in self.configs.values())
             else []
         )

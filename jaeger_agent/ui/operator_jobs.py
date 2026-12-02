@@ -14,6 +14,7 @@ from .operator_state import ACTIVE_REQUEST, BusyError
 def start(self):
     with self.lock:
         self._idle()
+        self.channels.paused = False
         self.status, self.error = "starting", None
         self.jobs.put_nowait(("start", "", "", threading.Event()))
     self.emit("state", "starting")
@@ -64,10 +65,12 @@ def stop(self):
                 self.settings.automation.enabled = False
                 settings.save(self.settings_path, self.settings)
         self.deepthink.pause()
+        self.channels.paused = True
         for cancel in self.requests.values():
             cancel.set()
         if self.runtime:
-            self.runtime.interrupt(session_key=self.deepthink.session or self.session)
+            current = self.store.task_by_id(self.current_request) if self.current_request else None
+            self.runtime.interrupt(session_key=(current or {}).get("session") or self.deepthink.session or self.session)
         if self.engine:
             self.engine.force_listen()
             end_scene = getattr(self.engine, "end_scene", None)
@@ -80,6 +83,8 @@ def stop(self):
 
 def _work(self):
     self.work_metrics.start()
+    self._credentials()
+    self.channels.start()
     while True:
         try:
             job = self.jobs.get(timeout=1)
@@ -108,6 +113,9 @@ def _work(self):
             elif cancel.is_set():
                 if not task or task['status'] != 'steered':
                     self.store.task(rid, "operator", text, "interrupted", "Cancelled before execution")
+            elif kind == "channel":
+                from .channel_work import run
+                run(self, rid, cancel)
             elif kind == "deepthink":
                 self.deepthink.run(rid, cancel)
             elif kind == "switch":
@@ -170,11 +178,13 @@ def _work(self):
                 self.requests.pop(rid, None)
                 if kind == 'turn':
                     self.chat_steers.clear()
-                if kind in {"turn", "scheduled", "scene", "cue", "read", "switch", "delete", "deepthink"} and self.runtime:
+                if kind in {"turn", "scheduled", "scene", "cue", "read", "switch", "delete", "deepthink", "channel"} and self.runtime:
                     self.status = "working" if self.requests else "ready"
                 self.current_request = ""
                 self.work_metrics.sample()
             task = self.store.task_by_id(rid) if rid else None
+            from .channel_work import finished
+            finished(self, task)
             self.emit("queue" if task and task['status'] == 'steered' else "conversation" if kind in {"switch", "delete"} else "done",
                       data={"request_id": rid, "outcome": task["status"] if task else "completed"})
             ACTIVE_REQUEST.reset(token)

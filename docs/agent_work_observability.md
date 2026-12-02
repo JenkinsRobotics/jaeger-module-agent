@@ -28,7 +28,8 @@ into this board.
 ## Continuous, bounded pickup
 
 When the primary worker is idle, it rotates between due schedules, eligible goal
-steps, approved Deep Think proposals and opted-in ready cards. A busy lane cannot
+steps, approved Deep Think proposals, opted-in ready cards and accepted messaging
+work. A busy lane cannot
 permanently monopolize admission; failure in one lane does not block other lanes.
 Owner messages already in the queue take precedence. No second inference worker
 is started.
@@ -40,8 +41,9 @@ with the Autonomy page's configured step limit. Goal cadence retains its own
 cooldown, hourly budget and per-goal review limit; Deep Think retains its own
 approval and limits. Paused/completed goals, active helpers, microphone use and
 scripted human cues block applicable automatic work. Finishing a card puts it on
-review hold, not into an infinite retry cycle. Stop agent work pauses all four
-automatic sources. Backup restoration also leaves automatic work disabled.
+review hold, not into an infinite retry cycle. Stop agent work pauses all five
+automatic sources. Backup restoration also leaves automatic work and incoming
+messaging disabled. See [messaging setup](messaging_personal_upgrade.md).
 
 Scheduled → **Skill review template** fills in a weekly Monday 9 AM review in
 the robot's local timezone. It is a draft until saved, and the scheduler must be

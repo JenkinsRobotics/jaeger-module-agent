@@ -26,11 +26,16 @@ export type AgentSettings = {
   disabled_tools: string[];
 };
 export type Connection = {
-  transport?: "streamable_http" | "stdio" | "discord" | "slack" | "homeassistant" | "fal";
+  transport?: "streamable_http" | "stdio" | "discord" | "telegram" | "slack" | "homeassistant" | "fal";
   preset?: string;
   command?: string;
   args?: string[];
   allowed_channels?: string[];
+  allowed_users?: string[];
+  receive_messages?: boolean;
+  remote_tools?: boolean;
+  credential_configured?: boolean;
+  listener?: { state: string; error: string; paused?: boolean; waiting_for?: string; counts: Record<string, number>; latest?: { status: string; error: string; request_id: string } | null };
   allowed_targets?: string[];
   allowed_services?: string[];
   name: string;
