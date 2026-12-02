@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="{{REPO_NAME}} — {{DESCRIPTION}} Built on JaegerOS, the Jaeger ecosystem's local-first, modular runtime.">
-<meta property="og:title" content="{{REPO_NAME}} — {{TAGLINE}}">
-<meta property="og:description" content="{{DESCRIPTION}}">
+<meta name="description" content="Jaeger Agent — Jaeger Agent is a robot's primary agent runtime and its desktop operator app. One agent runs the conversation, the avatar, the voice and the tools, on a local model by default. Built on JaegerOS, the Jaeger ecosystem's local-first, modular runtime.">
+<meta property="og:title" content="Jaeger Agent — one agent, its avatar, its voice and its tools">
+<meta property="og:description" content="Jaeger Agent is a robot's primary agent runtime and its desktop operator app. One agent runs the conversation, the avatar, the voice and the tools, on a local model by default.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#0d1117">
-<title>{{REPO_NAME}} — {{TAGLINE}}</title>
+<title>Jaeger Agent — one agent, its avatar, its voice and its tools</title>
 <link rel="icon" type="image/png" href="https://jenkinsrobotics.com/wp-content/uploads/2021/04/cropped-cropped-Jenkins-logo-transparent-1.png">
 <style>
   /* ── Palette + design system CLONED from JROS-site/index.html ──
@@ -231,8 +231,8 @@
   .milestone h3 { margin: 0 0 8px; color: var(--heading); font-size: 17px; letter-spacing: -0.01em; }
   .milestone p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
 
-  .install-grid { margin-top: 44px; display: grid; grid-template-columns: 1fr; gap: 20px; max-width: 760px; }
-  .step { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; position: relative; }
+  .install-grid { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 760px; }
+  .step { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; position: relative; min-width: 0; }  /* min-width: a long command scrolls inside its box, not the page */
   .step .n { position: absolute; top: -14px; left: 18px; background: var(--accent); color: #fff; font-family: var(--mono); font-weight: 700; font-size: 14px; padding: 3px 10px; border-radius: 999px; box-shadow: 0 4px 12px var(--glow); }
   .step h3 { margin: 8px 0 8px; color: var(--heading); font-size: 16px; }
   .step p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
@@ -267,7 +267,7 @@
     <div class="brand">
       <img class="brand-logo" src="https://jenkinsrobotics.com/wp-content/uploads/2021/04/cropped-cropped-Jenkins-logo-transparent-1.png"
            alt="Jenkins Robotics" width="26" height="26">
-      {{REPO_NAME}}
+      Jaeger Agent
     </div>
     <div class="nav-links">
       <a href="#what">What it is</a>
@@ -275,7 +275,7 @@
       <a href="#architecture">Architecture</a>
       <a href="#install">Install</a>
       <a href="#roadmap">Roadmap</a>
-      <a class="btn" href="https://github.com/JenkinsRobotics/{{REPO_NAME}}" target="_blank" rel="noopener">GitHub →</a>
+      <a class="btn" href="https://github.com/JenkinsRobotics/jaeger-module-agent" target="_blank" rel="noopener">GitHub →</a>
     </div>
   </div>
 </nav>
@@ -294,23 +294,23 @@
     <div class="dot e"></div>
   </div>
   <div class="wrap">
-    <div class="badge"><span class="dot"></span> {{STATUS_LINE}} · Apache-2.0</div>
+    <div class="badge"><span class="dot"></span> Release 1.5.1 · December 2, 2026 · source release · Apache-2.0</div>
 
     <div class="hero-logo" aria-hidden="true">
       <img class="hero-mark" src="https://jenkinsrobotics.com/wp-content/uploads/2021/04/cropped-cropped-Jenkins-logo-transparent-1.png"
            alt="Jenkins Robotics" width="88" height="88">
-      <div class="wordmark">{{REPO_NAME}}</div>
+      <div class="wordmark">Jaeger Agent</div>
     </div>
 
-    <p class="slogan">// {{TAGLINE}}</p>
+    <p class="slogan">// one agent, its avatar, its voice and its tools</p>
 
-    <h1>{{HERO_HEADLINE_PLAIN}} <span class="grad">{{HERO_HEADLINE_ACCENT}}</span></h1>
+    <h1>The robot's agent, <span class="grad">and the app you run it from.</span></h1>
 
-    <p class="lede">{{DESCRIPTION}}</p>
+    <p class="lede">Jaeger Agent is a robot's primary agent runtime and its desktop operator app. One agent runs the conversation, the avatar, the voice and the tools, on a local model by default.</p>
 
     <div class="hero-cta">
       <a class="btn primary" href="#install">Get started →</a>
-      <a class="btn" href="https://github.com/JenkinsRobotics/{{REPO_NAME}}" target="_blank" rel="noopener">
+      <a class="btn" href="https://github.com/JenkinsRobotics/jaeger-module-agent" target="_blank" rel="noopener">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.6-2.8 5.5-5.5 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/>
         </svg>
@@ -324,10 +324,11 @@
         <span class="ttl">install — bash</span>
         <span style="width:48px"></span>
       </div>
-<pre><span class="cm"># Clone, pin JaegerOS, install editable.</span>
-<span class="pmt">$</span> git clone https://github.com/JenkinsRobotics/{{REPO_NAME}}.git
-<span class="pmt">$</span> cd {{REPO_NAME}}
-<span class="pmt">$</span> pip install -e .<span class="blink">▎</span></pre>
+<pre><span class="cm"># Run from source. JaegerOS and the speech/animation modules go in first; see Install.</span>
+<span class="pmt">$</span> git clone https://github.com/JenkinsRobotics/jaeger-module-agent.git
+<span class="pmt">$</span> cd jaeger-module-agent
+<span class="pmt">$</span> pip install -e '.[operator,desktop,openai,mcp]'
+<span class="pmt">$</span> python -m jaeger_agent.ui.desktop<span class="blink">▎</span></pre>
     </div>
   </div>
 </header>
@@ -336,21 +337,30 @@
 <section id="what">
   <div class="wrap">
     <div class="eyebrow">// what it is</div>
-    <h2 class="h">{{WHAT_HEADLINE}}</h2>
-    <p class="sub">{{DESCRIPTION}}</p>
+    <h2 class="h">One primary agent in charge of the robot.</h2>
+    <p class="sub">Jaeger Agent is a robot's primary agent runtime and its desktop operator app. One agent runs the conversation, the avatar, the voice and the tools, on a local model by default.</p>
+
+    <p class="sub" style="margin-top: 18px;">
+      The desktop app uses the Nexus UI shell and opens in its own window
+      with a Dock icon and menu bar, or in a browser. Its sidebar holds
+      Chat, Agent space, Scheduled, Customize, Animatronics, Robot, Avatar
+      and Settings. Applications such as Mochi and JP01 can still import
+      the headless runtime without installing a desktop toolkit.
+    </p>
 
     <p class="sub" style="margin-top: 18px;">
       Built on <a href="https://github.com/JenkinsRobotics/JaegerOS" target="_blank" rel="noopener">JaegerOS</a>
       — the framework layer of the Jaeger ecosystem (Bus · Node ·
       modules/slots · supervisor · safety · contract · capability layer).
-      This repo pins a JaegerOS release; it doesn't fork or edit it.
+      This repo pins a JaegerOS commit; it doesn't fork or edit it.
     </p>
 
     <p class="sub" style="margin-top: 18px;">
-      One copy of every truth: the module's contract lives in
-      <code class="inline">module.yaml</code>, nowhere else. See this
-      repo's <code class="inline">CONVENTIONS.md</code> for the full
-      ecosystem ruleset this template is built from.
+      Release 1.5.1 is a source release, tagged <code class="inline">v1.5.1</code>
+      on <code class="inline">master</code>. There is no signed or notarized
+      macOS installer to download; you clone the repository and run it with
+      Python. Ongoing work is on the <code class="inline">dev</code> branch.
+      See the <a href="https://github.com/JenkinsRobotics/jaeger-module-agent/releases" target="_blank" rel="noopener">releases page</a>.
     </p>
   </div>
 </section>
@@ -360,38 +370,134 @@
   <div class="wrap">
     <div class="center">
       <div class="eyebrow">// capabilities</div>
-      <h2 class="h">{{CAPABILITIES_HEADLINE}}</h2>
-      <p class="sub">Replace these placeholder cards with what this repo actually does — one card per real capability, not aspirational ones. See <code class="inline">CONVENTIONS.md</code> → "No spec ahead of code."</p>
+      <h2 class="h">What works in 1.5.1.</h2>
+      <p class="sub">Each card below is in this release. Things that are not done yet are listed separately underneath, in dashed cards.</p>
     </div>
 
     <div class="feature-grid">
       <div class="feature">
-        <h3>{{FEATURE_1_TITLE}}</h3>
-        <p>{{FEATURE_1_DESCRIPTION}}</p>
-        <span class="pill">{{FEATURE_1_TAG}}</span>
+        <h3>Chat with saved chats and tabs</h3>
+        <p>New chat starts an empty conversation with its own model context. A searchable history restores earlier chats, and several chats stay open in tabs. Replies render Markdown, lists, tables and code.</p>
+        <span class="pill">chat</span>
       </div>
 
       <div class="feature">
-        <h3>{{FEATURE_2_TITLE}}</h3>
-        <p>{{FEATURE_2_DESCRIPTION}}</p>
-        <span class="pill">{{FEATURE_2_TAG}}</span>
+        <h3>The avatar beside the conversation</h3>
+        <p>The avatar, the workspace and the activity open beside the chat. The agent speaks and emotes through the avatar, in the app or on a display. The animation module draws it.</p>
+        <span class="pill">avatar</span>
       </div>
 
       <div class="feature">
-        <h3>{{FEATURE_3_TITLE}}</h3>
-        <p>{{FEATURE_3_DESCRIPTION}}</p>
-        <span class="pill">{{FEATURE_3_TAG}}</span>
+        <h3>Runs on your machine</h3>
+        <p>The default model is a local Gemma 4 E4B GGUF through llama.cpp: no server and no API key. If the weights are missing, the app says which path it looked for; it does not download a model or switch to a cloud one. Cloud providers are opt-in.</p>
+        <span class="pill">local model</span>
+      </div>
+
+      <div class="feature">
+        <h3>Talk to it</h3>
+        <p>Dictate a message with the microphone, or turn on voice mode and take turns speaking. Speech goes through the Kokoro TTS and Whisper STT modules.</p>
+        <span class="pill">voice</span>
+      </div>
+
+      <div class="feature">
+        <h3>Tools, skills and helpers</h3>
+        <p>The agent uses tools, follows skills and hands research to bounded, read-only helpers. The package registers about 90 tools and ships 107 skills. Helpers cannot call actuator or write tools.</p>
+        <span class="pill">agent</span>
+      </div>
+
+      <div class="feature">
+        <h3>Ask before acting</h3>
+        <p>Review external actions and integration calls, then approve once or deny. Hardware and host restrictions still apply. Stopping a software turn is not a substitute for a robot's hardware interlocks or emergency stop.</p>
+        <span class="pill">permissions</span>
+      </div>
+
+      <div class="feature">
+        <h3>Agent space</h3>
+        <p>Files, Tasks and Goals in one place. The files are the same workspace folder the agent's file tools use. Tasks and goals run on the same primary agent, not a second one.</p>
+        <span class="pill">workspace</span>
+      </div>
+
+      <div class="feature">
+        <h3>Scheduled</h3>
+        <p>Queue opt-in one-time or cron work on the same primary agent.</p>
+        <span class="pill">scheduling</span>
+      </div>
+
+      <div class="feature">
+        <h3>Customize</h3>
+        <p>Browse the tool registry and turn individual tools off, browse skills, and connect integrations. MCP services are optional; discovering a service's tools does not authorize them, each one needs a named grant.</p>
+        <span class="pill">tools · skills · integrations</span>
+      </div>
+
+      <div class="feature">
+        <h3>Animatronics</h3>
+        <p>A scripted stage with cues, a scene library, motion sequences and a bitmap editor.</p>
+        <span class="pill">performance</span>
+      </div>
+
+      <div class="feature">
+        <h3>Robot</h3>
+        <p>Outputs lists the robot's displays and sound together. A display can open in its own window, and the desktop app can reopen it at startup. This robot shows host health, installed module versions and audio devices.</p>
+        <span class="pill">outputs · system</span>
+      </div>
+
+      <div class="feature">
+        <h3>Avatar</h3>
+        <p>Avatar library, Character, Pack demo and Assets pages. The app ships Jaeger 2D (the default), Jaeger 3D and Jaeger Screen; point the library folder at an <code class="inline">avatars/</code> directory to use other characters.</p>
+        <span class="pill">library · character · assets</span>
+      </div>
+
+      <div class="feature">
+        <h3>Settings</h3>
+        <p>A searchable index of all settings: app, agent, connections, robot and avatar, data and maintenance. API credentials stay in the credential store; the settings API returns variable names, never the stored values.</p>
+        <span class="pill">settings</span>
+      </div>
+
+      <div class="feature">
+        <h3>Robot apps run the same desktop</h3>
+        <p>New in 1.5.1. A robot app such as Mochi or Jaeger Avatar runs the full desktop from its own folder with <code class="inline">python -m jaeger_agent.ui.desktop --project DIR</code>. <code class="inline">--name</code> names the robot and <code class="inline">--title</code> names the windows.</p>
+        <span class="pill">new in 1.5.1</span>
       </div>
     </div>
 
-    <!-- On-deck — capabilities in active development, not yet shipped -->
-    <div class="ondeck-divider"><span>// on deck — in active development</span></div>
+    <!-- On-deck — capabilities not yet shipped -->
+    <div class="ondeck-divider"><span>// not in this release</span></div>
 
     <div class="feature-grid">
       <div class="feature dev">
-        <h3>{{PLANNED_FEATURE_TITLE}}</h3>
-        <p>{{PLANNED_FEATURE_DESCRIPTION}}</p>
+        <h3>Full duplex voice</h3>
+        <p>Speaking and being interrupted without taking turns. The runtime has its own speech pipeline, but the continuous voice, voice-activity and barge-in controls are not in the desktop app yet.</p>
         <span class="pill dev">planned</span>
+      </div>
+
+      <div class="feature dev">
+        <h3>Attachments, camera and vision in chat</h3>
+        <p>The desktop chat does not yet accept attachments, camera input or images.</p>
+        <span class="pill dev">planned</span>
+      </div>
+
+      <div class="feature dev">
+        <h3>Checkpoints, embedded browser and diff review</h3>
+        <p>Checkpoints, an embedded browser and artifact or diff review from the Nexus reference have not been imported.</p>
+        <span class="pill dev">planned</span>
+      </div>
+
+      <div class="feature dev">
+        <h3>Pill-Bot stage</h3>
+        <p>The Pill-Bot stage, face HUD and affect animation are not yet ported as an optional avatar pack. The selectable Pill-Bot tray icon is a separate thing and is available.</p>
+        <span class="pill dev">planned</span>
+      </div>
+
+      <div class="feature dev">
+        <h3>Mac camera, memory-release and shell actions</h3>
+        <p>The device and status pages are partly there. The Mac camera, memory-release and shell or hotkey actions from the reference app are not claimed as implemented.</p>
+        <span class="pill dev">partial</span>
+      </div>
+
+      <div class="feature dev">
+        <h3>Signed macOS installer</h3>
+        <p>None exists. <code class="inline">scripts/install_desktop.py</code> builds a development app bundle linked to your checkout and ad-hoc signed for local use. It is not a notarized, redistributable release.</p>
+        <span class="pill dev">not available</span>
       </div>
     </div>
   </div>
@@ -403,21 +509,34 @@
     <div class="eyebrow">// architecture</div>
     <h2 class="h">Pinned to JaegerOS, not forked from it.</h2>
     <p class="sub">
-      This repo composes onto the Jaeger ecosystem's tier map — see the
+      Jaeger Agent fills the <code class="inline">mind</code> slot of the
+      Jaeger ecosystem. See the
       <a href="https://github.com/JenkinsRobotics/JaegerOS" target="_blank" rel="noopener">JaegerOS</a>
-      repo for the full architecture this template serves.
+      repo for the framework it runs on, and
+      <a href="https://github.com/JenkinsRobotics/jaeger-module-agent/blob/master/docs/ARCHITECTURE.md" target="_blank" rel="noopener">docs/ARCHITECTURE.md</a>
+      for the turn pipeline, the tool and skill surfaces and the context guard.
     </p>
 
     <div class="arch">
       <div class="arch-box">
         <h4>// this repo</h4>
-        <h3>{{REPO_NAME}}</h3>
-        <p>{{DESCRIPTION}} Declares its contract in <code class="inline">module.yaml</code> (slot, topics, tools, requirements) — the single source of truth for what this repo consumes and produces.</p>
+        <h3>Jaeger Agent</h3>
+        <p>The agent loop, model adapters (llama.cpp, MLX, OpenAI-compatible, Anthropic), tools, skills, the workspace sandbox, the multimodal engine and the desktop operator app. Declares its contract in <code class="inline">jaeger_agent/module.yaml</code>. The desktop, menu bar, Quick Ask and Floating Input windows all share one service and one primary session; none of them starts another agent.</p>
       </div>
       <div class="arch-box">
         <h4>// pinned framework</h4>
         <h3>JaegerOS</h3>
-        <p>Bus · Node · modules/slots · supervisor · safety · contract · capability layer. This repo builds on a pinned release; JaegerOS itself is never edited to make this repo work.</p>
+        <p>Bus · Node · modules/slots · supervisor · safety · contract · capability layer. Release 1.5.1 is tested with JaegerOS commit <code class="inline">949edcd</code>; JaegerOS itself is never edited to make this repo work.</p>
+      </div>
+      <div class="arch-box">
+        <h4>// companion modules</h4>
+        <h3>Voice, animation, hardware</h3>
+        <p>Optional, installed from their own repositories: Animation 0.8.0 draws the avatar, Kokoro TTS 0.16.0 speaks, Whisper STT 0.15.0 listens, and Hardware 0.2.0 is the hardware module. Pixel mapping and network transport to a physical screen stay with the robot's hardware module.</p>
+      </div>
+      <div class="arch-box">
+        <h4>// hosts</h4>
+        <h3>Robot apps</h3>
+        <p>Mochi and Jaeger Avatar start this desktop on their own folder with <code class="inline">--project</code>. A host can also embed the headless runtime and inject its own instance layout, so memory, logs and files live under that application. JaegerAI is a reference application, not a dependency.</p>
       </div>
     </div>
   </div>
@@ -427,31 +546,46 @@
 <section id="install">
   <div class="wrap">
     <div class="eyebrow">// install</div>
-    <h2 class="h">Three steps, no dependency hell.</h2>
+    <h2 class="h">Install from source.</h2>
+    <p class="sub">
+      There is no downloadable installer. Use Python 3.11 or 3.12 when you
+      include animation. Full notes are in
+      <a href="https://github.com/JenkinsRobotics/jaeger-module-agent/blob/master/docs/robot_operator.md" target="_blank" rel="noopener">docs/robot_operator.md</a>.
+    </p>
 
     <div class="install-grid">
       <div class="step">
         <span class="n">1</span>
         <h3>Clone</h3>
-        <p>Standard clone — no special install location required.</p>
-        <pre><span class="pmt">$</span> git clone https://github.com/JenkinsRobotics/{{REPO_NAME}}.git
-<span class="pmt">$</span> cd {{REPO_NAME}}</pre>
+        <p>Clone the repository and make a virtual environment.</p>
+        <pre><span class="pmt">$</span> git clone https://github.com/JenkinsRobotics/jaeger-module-agent.git
+<span class="pmt">$</span> cd jaeger-module-agent
+<span class="pmt">$</span> python3 -m venv .venv
+<span class="pmt">$</span> source .venv/bin/activate</pre>
       </div>
 
       <div class="step">
         <span class="n">2</span>
-        <h3>Pin + install</h3>
-        <p>Fill in the JaegerOS version range, then install editable.</p>
-        <pre><span class="pmt">$</span> cp pyproject.toml.example pyproject.toml
-<span class="cm"># edit the jaeger-os dependency range, then:</span>
-<span class="pmt">$</span> pip install -e .</pre>
+        <h3>Install</h3>
+        <p>Install the pinned JaegerOS commit, then this repository with the desktop extras. The speech and animation modules are not all published on PyPI; install them from their own repositories first if you want voice and an avatar.</p>
+        <pre><span class="pmt">$</span> pip install 'jaeger-os @ git+https://github.com/JenkinsRobotics/JaegerOS@949edcd828e998ca912d4933f6e8666632140130'
+<span class="pmt">$</span> pip install -e '.[operator,desktop,openai,mcp]'</pre>
       </div>
 
       <div class="step">
         <span class="n">3</span>
-        <h3>Prove the contract</h3>
-        <p>The module-contract smoke test proves the manifest parses and the factory builds a live node — no real hardware or models needed.</p>
-        <pre><span class="pmt">$</span> pytest src/{{package_name}}/tests</pre>
+        <h3>Run</h3>
+        <p>Start it in a browser or as the desktop app. The last command is optional: it creates a development app bundle linked to this checkout, and needs a framework Python build and Xcode Command Line Tools.</p>
+        <pre><span class="pmt">$</span> python -m jaeger_agent.ui                         <span class="cm"># browser, port 8791</span>
+<span class="pmt">$</span> python -m jaeger_agent.ui.desktop                 <span class="cm"># Nexus desktop and menu bar</span>
+<span class="pmt">$</span> python scripts/install_desktop.py                <span class="cm"># ~/Applications/Jaeger Agent.app</span></pre>
+      </div>
+
+      <div class="step">
+        <span class="n">4</span>
+        <h3>Run it for a robot app</h3>
+        <p>From a robot app's own folder, <code class="inline">--project</code> makes the robot pages show that folder's <code class="inline">avatars/</code>, <code class="inline">assets/</code>, <code class="inline">scenes/</code> and <code class="inline">avatar.toml</code> panel settings. Each app needs its own port and state folder. This is how Mochi starts it:</p>
+        <pre><span class="pmt">$</span> python -m jaeger_agent.ui.desktop --project . --state-dir .mochi/agent --port 8795 --name Mochi</pre>
       </div>
     </div>
   </div>
@@ -461,25 +595,31 @@
 <section id="roadmap">
   <div class="wrap">
     <div class="eyebrow">// roadmap</div>
-    <h2 class="h">{{ROADMAP_HEADLINE}}</h2>
+    <h2 class="h">What shipped, and what is still open.</h2>
 
     <div class="roadmap">
       <div class="milestone done">
-        <h4>{{MILESTONE_1_VERSION}} — Shipped</h4>
-        <h3>{{MILESTONE_1_TITLE}}</h3>
-        <p>{{MILESTONE_1_DESCRIPTION}}</p>
+        <h4>1.5.0 — Shipped</h4>
+        <h3>The desktop app and primary runtime on master</h3>
+        <p>Published the accumulated desktop and runtime work: conversation, activity, agent workspace, integrations, avatar, menu bar and floating input. Release checks passed 1,014 Python tests. A source and package release, with no signed or notarized macOS installer.</p>
+      </div>
+
+      <div class="milestone done">
+        <h4>1.5.1 — Shipped</h4>
+        <h3>Robot apps run the full desktop from their own folder</h3>
+        <p>Adds <code class="inline">--project</code>, <code class="inline">--name</code> and <code class="inline">--title</code>. Run on Mochi and Jaeger Avatar: both opened and loaded the model wearing their own pack, and Mochi answered a typed line. Voice, the hardware panel page and display windows were not exercised through a project.</p>
       </div>
 
       <div class="milestone next">
-        <h4>{{MILESTONE_2_VERSION}} — Next</h4>
-        <h3>{{MILESTONE_2_TITLE}}</h3>
-        <p>{{MILESTONE_2_DESCRIPTION}}</p>
+        <h4>Open — Next</h4>
+        <h3>The rest of the Nexus import review</h3>
+        <p>Chat attachments and camera input, checkpoints, an embedded browser, diff review, the Pill-Bot stage and the full continuous-voice controls are not imported yet. The app also still ships two main screens, the Operator and the robot launcher's imported screen; combining them is a pending review decision.</p>
       </div>
 
       <div class="milestone">
         <h4>Later</h4>
-        <h3>{{MILESTONE_3_TITLE}}</h3>
-        <p>{{MILESTONE_3_DESCRIPTION}}</p>
+        <h3>Qualification on the physical robot</h3>
+        <p>The final avatar pack and runtime baseline, and the physical JP01 deployment, still need to be qualified against the resulting module versions. Changes to the agent loop's convergence and budgeting wait on a separate evidence-based comparison.</p>
       </div>
     </div>
   </div>
@@ -492,7 +632,7 @@
       <img src="https://jenkinsrobotics.com/wp-content/uploads/2021/04/cropped-cropped-Jenkins-logo-transparent-1.png"
            alt="Jenkins Robotics" width="42" height="42" loading="lazy">
       <div>
-        <div class="foot-line">{{REPO_NAME}} · Apache-2.0</div>
+        <div class="foot-line">Jaeger Agent · Apache-2.0</div>
         <div class="foot-sub">
           A <a href="https://jenkinsrobotics.com" target="_blank" rel="noopener">Jenkins Robotics</a>
           project — part of the Jaeger ecosystem, built on
@@ -504,15 +644,16 @@
     <div class="foot-cols">
       <div class="foot-col">
         <div class="foot-h">Project</div>
-        <a href="https://github.com/JenkinsRobotics/{{REPO_NAME}}" target="_blank" rel="noopener">GitHub repo</a>
-        <a href="https://github.com/JenkinsRobotics/{{REPO_NAME}}/blob/master/README.md" target="_blank" rel="noopener">README</a>
-        <a href="https://github.com/JenkinsRobotics/{{REPO_NAME}}/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/JenkinsRobotics/jaeger-module-agent" target="_blank" rel="noopener">GitHub repo</a>
+        <a href="https://github.com/JenkinsRobotics/jaeger-module-agent/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/JenkinsRobotics/jaeger-module-agent/blob/master/README.md" target="_blank" rel="noopener">README</a>
+        <a href="https://github.com/JenkinsRobotics/jaeger-module-agent/blob/master/docs/robot_operator.md" target="_blank" rel="noopener">Operator setup</a>
+        <a href="https://github.com/JenkinsRobotics/jaeger-module-agent/issues" target="_blank" rel="noopener">Issues</a>
       </div>
       <div class="foot-col">
         <div class="foot-h">Ecosystem</div>
         <a href="https://github.com/JenkinsRobotics/JaegerOS" target="_blank" rel="noopener">JaegerOS</a>
-        <a href="https://github.com/JenkinsRobotics/Jaeger-AI" target="_blank" rel="noopener">Jaeger-AI</a>
-        <a href="https://github.com/JenkinsRobotics/JP01" target="_blank" rel="noopener">JP01</a>
+        <a href="https://github.com/JenkinsRobotics/JaegerAI" target="_blank" rel="noopener">JaegerAI</a>
       </div>
       <div class="foot-col">
         <div class="foot-h">Jenkins Robotics</div>
