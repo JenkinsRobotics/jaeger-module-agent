@@ -1,3 +1,23 @@
+# Native menu and window recovery — December 1, 2026
+
+The development macOS bundle now has a native, ad-hoc-signed executable that
+embeds Python under the Jaeger Agent bundle identity. The previous shell launcher
+re-executed a copied Python binary; on this Mac its menu item repeatedly failed
+to attach despite reporting `visible=True`. The rebuilt bundle displayed its
+own icon and working control-center popover across two launches.
+
+Reopen restores hidden/minimized windows on the invoking display. Desktop
+delegate handlers are retained when pywebview creates additional windows, and
+menu health checks actual view attachment rather than object existence.
+Window activation is isolated in `ui/native_window.py`; inference still belongs
+to the existing operator service. The installer accepts a separate runtime
+Python and requires framework Python plus Xcode Command Line Tools.
+
+Verified: 28 focused tests, including compiling/signing a temporary app and
+running its executable; native click, close/reopen and minimize/reopen checks;
+local Gemma ready with no queued work; Ruff and diff checks. This remains a
+development-linked bundle, not a notarized or redistributable release.
+
 # Core JaegerAI import completion — December 1, 2026
 
 Pill-Bot remains a separate avatar pack and Jaeger/local Gemma remain defaults.

@@ -41,9 +41,15 @@ python scripts/install_desktop.py                # ~/Applications/Jaeger Agent.a
 ```
 
 The installer creates a development bundle linked to this checkout and Python
-environment. Both original icon designs are included. This is not a signed,
-redistributable release. `--destination`, `--state-dir`, and `--port` choose an
-independent installation. The bundle can coexist with Jaeger AI.app.
+environment. It requires a framework Python build and Xcode Command Line Tools.
+Its native launcher embeds Python under the app's own bundle identity and is
+ad-hoc signed for local use; it is not a notarized, redistributable release.
+Both original icon designs are included. `--destination`, `--state-dir`, and
+`--port` choose an independent installation; `--runtime-python` selects a
+different Python environment for the operator service. The bundle can coexist
+with Jaeger AI.app. Reopening it brings its window onto the pointer's display,
+including when the window was hidden or minimized. Menu readiness checks native
+attachment, rather than merely whether a menu object was created.
 
 The main interface, menu popover and classic menu use the same service and
 primary session. Closing a desktop window hides it; **Quit Jaeger Agent** closes

@@ -97,7 +97,7 @@ def main(argv=None):
     displays = DisplayWindows(webview.create_window, client.url, root / "display_windows.json")
     class ChatNavigation:
         def desktop_status(self):
-            return {"menu_ready": bool(native), "error": native_error[0]}
+            return dict(native[0].health) if native else {"menu_ready": False, "error": native_error[0]}
         def open_display(self, key, name, size):
             return displays.open(key, name, size)
         def close_display(self, key):
@@ -130,6 +130,8 @@ def main(argv=None):
         if quitting:
             return
         quitting = True
+        if native:
+            native[0].timer.invalidate()
         displays.close_all()
         window.destroy()
         rich.destroy()
@@ -167,9 +169,9 @@ def main(argv=None):
                 try:
                     native.append(install(window, client, quit_app, rich, quick))
                     native_error[0] = ""
-                    logger.info("Menu bar ready (visible=%s, icon=%s)",
-                                native[0].item.isVisible(), bool(native[0].item.button().image()))
-                    print("Jaeger Agent: menu bar ready", file=sys.stderr, flush=True)
+                    logger.info("Native menu created; checking macOS attachment")
+                    from .native_window import present
+                    present(rich if args.rich_tui else window)
                 except Exception as exc:
                     native_error[0] = str(exc)
                     logger.exception("Menu bar installation failed")

@@ -3,6 +3,7 @@
 Native chrome only. All agent controls use the same loopback operator API.
 """
 import json
+import logging
 import math
 import threading
 import webbrowser
@@ -16,6 +17,7 @@ from PyObjCTools import AppHelper
 from .desktop import PAGES
 from .status_icon import draw_pillbot_status_icon
 from .identity import choice, asset_path
+from .native_window import present
 
 
 class AgentMenu(AppKit.NSObject):
@@ -27,6 +29,7 @@ class AgentMenu(AppKit.NSObject):
         self.tasks = []
         self.device = {}
         self.polling = False
+        self.health = {"menu_ready": False, "error": "Waiting for macOS to attach the menu item"}
         from .native_preferences import NativePreferences
         self.preferences = NativePreferences(window, self.quick_ask)
         self.item = AppKit.NSStatusBar.systemStatusBar().statusItemWithLength_(AppKit.NSVariableStatusItemLength)
@@ -72,14 +75,14 @@ class AgentMenu(AppKit.NSObject):
         if page not in PAGES:
             return
         self.popover.performClose_(None)
-        self.window.show()
+        present(self.window)
         threading.Thread(target=lambda: self.window.evaluate_js("location.hash = " + json.dumps(page)), daemon=True).start()
         AppKit.NSApp.activateIgnoringOtherApps_(True)
 
     @objc.python_method
     def quick_ask(self):
         self.popover.performClose_(None)
-        self.quick_window.show()
+        present(self.quick_window)
         AppKit.NSApp.activateIgnoringOtherApps_(True)
         threading.Thread(target=lambda: self.quick_window.evaluate_js(
             "document.querySelector('textarea[aria-label=\"Message the agent\"]')?.focus()"), daemon=True).start()
@@ -132,7 +135,7 @@ class AgentMenu(AppKit.NSObject):
             page = str(body.get("page", ""))
             if page == "rich-tui":
                 self.popover.performClose_(None)
-                self.rich_window.show()
+                present(self.rich_window)
             else:
                 self.show(page)
 
@@ -178,7 +181,7 @@ class AgentMenu(AppKit.NSObject):
         if action.startswith("page:"):
             self.show(action.split(":", 1)[1])
         elif action == "rich-tui":
-            self.rich_window.show()
+            present(self.rich_window)
             AppKit.NSApp.activateIgnoringOtherApps_(True)
         elif action == "quick_ask":
             self.quick_ask()
@@ -200,6 +203,18 @@ class AgentMenu(AppKit.NSObject):
         alert.runModal()
 
     def refresh_(self, timer):
+        # pywebview installs its delegate again whenever it creates an output
+        # window. Retain the desktop's reopen/quit handlers for the app lifetime.
+        if AppKit.NSApp.delegate() != self:
+            self.previous_delegate = AppKit.NSApp.delegate()
+            AppKit.NSApp.setDelegate_(self)
+        button = self.item.button()
+        attached = bool(self.item.isVisible() and button and button.window()
+                        and button.bounds().size.width > 0 and button.bounds().size.height > 0)
+        health = {"menu_ready": attached, "error": "" if attached else "macOS has not attached the menu item"}
+        if health != self.health:
+            self.health = health
+            logging.getLogger("jaeger_agent.desktop").info("Native menu attachment: %s; bounds=%s", health, button.bounds() if button else None)
         if self.polling:
             return
         self.polling = True
