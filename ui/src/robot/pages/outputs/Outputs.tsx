@@ -1,55 +1,36 @@
-// Outputs: virtual players. Each shows a look of any pack on a stream of its own, in the page or popped out as a
-// window. None of them is the avatar: what the agent speaks through, and what the hardware shows, does not change.
+// Outputs: where this robot shows and sounds. Displays are the hardware panel and any virtual displays, all showing
+// the avatar the agent wears; sound is the speaker and microphone in use. Trying out a pack is the Pack demo page.
 import { useEffect, useState } from 'react';
-import { closePlayer, looks as loadLooks, openPlayer, players as loadPlayers, Refused, type Look, type Player } from '../../players.ts';
+import { api } from '../../../api';
 import { HardwareCard } from './HardwareCard.tsx';
-import { PlayerCard } from './PlayerCard.tsx';
+import { SoundOutputs } from './SoundOutputs.tsx';
+import { VirtualDisplays } from './VirtualDisplays.tsx';
 import './outputs.css';
 
-const SIZES = [64, 128, 256, 512];
+type AvatarView = { enabled: boolean; url: string; error: string; pack: string; representation: string; width: number; height: number };
 
-export function Outputs() {
-  const [looks, setLooks] = useState<Look[]>([]);
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [pack, setPack] = useState(''), [look, setLook] = useState(''), [size, setSize] = useState(256);
-  const [note, setNote] = useState(''), [opening, setOpening] = useState(false);
-
-  const refresh = () => loadPlayers().then(setPlayers, e => setNote(String(e.message)));
+export function Outputs({ go }: { go: (id: string) => void }) {
+  const [view, setView] = useState<AvatarView>();
   useEffect(() => {
-    loadLooks().then(all => { const bodies = all.filter(l => l.body); setLooks(bodies); setPack(p => p || bodies[0]?.pack || ''); }, e => setNote(String(e.message)));
-    refresh();
-    const t = setInterval(refresh, 2000);   // a look's status and what it offers arrive after its page has loaded
-    return () => clearInterval(t);
+    const read = () => api<AvatarView>('/api/avatar').then(setView, () => undefined);
+    read(); const timer = setInterval(read, 5000);   // the avatar's address changes when it is changed or restarted
+    return () => clearInterval(timer);
   }, []);
-
-  const packs = [...new Set(looks.map(l => l.pack))], ofPack = looks.filter(l => l.pack === pack);
-  const chosen = ofPack.find(l => l.key === look) ?? ofPack[0];
-  const open = async () => {
-    if (!chosen) return;
-    setOpening(true); setNote('');
-    try { await openPlayer(`${chosen.pack}/${chosen.key}`, size); await refresh(); }
-    catch (e) { setNote(e instanceof Refused ? e.message : String(e)); }
-    setOpening(false);
-  };
-  const close = (id: string) => closePlayer(id).then(refresh, e => setNote(String(e.message)));
-
+  const why = !view ? 'Waiting for the avatar…' : !view.enabled ? 'The avatar is turned off.' : view.error || 'The avatar has no stream yet.';
   return (
     <div className="outputs">
-      <header>
-        <p>Virtual players show any look on a stream of its own. They never change the avatar the agent and the hardware use.</p>
-      </header>
-      <form className="open-player" onSubmit={e => { e.preventDefault(); open(); }}>
-        <label>Avatar<select value={pack} onChange={e => { setPack(e.target.value); setLook(''); }}>{packs.map(p => <option key={p}>{p}</option>)}</select></label>
-        <label>Look<select value={chosen?.key ?? ''} onChange={e => setLook(e.target.value)}>{ofPack.map(l => <option key={l.key} value={l.key}>{l.key.replaceAll('_', ' ')} · {l.adapter}</option>)}</select></label>
-        <label>Size<select value={size} onChange={e => setSize(+e.target.value)}>{SIZES.map(s => <option key={s} value={s}>{s} × {s}</option>)}</select></label>
-        <button className="primary" disabled={!chosen || opening}>{opening ? 'Opening…' : 'Open player'}</button>
-        {note ? <p className="note" role="alert">{note}</p> : null}
-      </form>
-      <div className="players">
-        <HardwareCard />
-        {players.map(p => <PlayerCard key={p.id} player={p} onClose={() => close(p.id)} onNote={setNote} />)}
-      </div>
-      {players.length ? null : <p className="empty">No players are open. Pick an avatar and a look above.</p>}
+      <section>
+        <h3>Displays</h3>
+        <p className="hint">{view?.url ? `Showing ${view.pack}${view.representation ? ` / ${view.representation}` : ''} at ${view.width} × ${view.height}.` : why}</p>
+        <div className="output-cards">
+          <HardwareCard />
+          <VirtualDisplays viewer={view?.url ?? ''} why={why} />
+        </div>
+      </section>
+      <section>
+        <h3>Sound</h3>
+        <SoundOutputs onChange={() => go('voice')} />
+      </section>
     </div>
   );
 }
