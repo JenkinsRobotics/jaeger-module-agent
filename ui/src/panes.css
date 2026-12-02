@@ -53,3 +53,13 @@
 /* The message list scrolls at the pane's edge, as in Codex: it spans the pane and keeps its messages in the middle column. */
 .operator-page .pane-body > .conversation > .messages { width: auto; max-width: none; margin-inline: -20px; padding-inline: max(24px, calc((100% + 40px - 712px) / 2)); scrollbar-width: thin; scrollbar-color: var(--aether-color-border-control) transparent; }
 .operator-page .pane-body > .conversation.card { padding-inline: 20px; }   /* the list's negative margin above undoes exactly this */
+/* Tabs as an editor has them: the strip is the lighter panel shade, the open tab is the canvas's own colour and
+   joins it, the others are dim. */
+.chat-tabs { gap: 0; padding: 0; background: var(--aether-color-bg-app); border-bottom: 1px solid var(--aether-color-border-subtle); }
+.chat-tab { position: relative; height: 34px; max-width: 220px; margin-bottom: -1px; border-radius: 0; border-right: 1px solid var(--aether-color-border-subtle); border-bottom: 1px solid transparent; }
+.chat-tab:hover { background: var(--aether-color-bg-hover); }
+.chat-tab[data-current] { background: var(--nx-surface, #131416); border-bottom-color: var(--nx-surface, #131416); color: var(--aether-color-text); }
+.operator-page .chat-tab > [role=tab] { height: 34px; padding: 0 14px; font-size: 13px; }
+.operator-page .chat-tab[data-current] > [role=tab] { font-weight: 500; }
+.operator-page .chat-tab > [role=tab]:not(:last-child) { padding-right: 6px; }
+.operator-page .chat-tab-new { margin-left: 4px; }
