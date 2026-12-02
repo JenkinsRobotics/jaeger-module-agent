@@ -1,19 +1,13 @@
 // Nexus control-center layout using the existing Agent service and theme.
 import { useEffect, useRef, useState } from "react";
-import {usePreferences,type AppPreferences} from "./settings/preferences";
+import {usePreferences} from "./settings/preferences";
 import { api } from "./api";
 import "./menu.css";
-function bridge() {
-  return (window as unknown as {webkit?:{messageHandlers?:{jaeger?:{postMessage:(v:unknown)=>void}}}}).webkit?.messageHandlers?.jaeger;
-}
-function openPage(page:string) {
-  if (bridge()) bridge()!.postMessage({page});
-  else window.open(page === "rich-tui" ? "/?surface=tui" : `/#${page}`, "jaeger-agent");
-}
-type State={status:string;model:string;provider?:string;queued:number;robot_name:string;ready:boolean};
+import { menuBridge as bridge, openFloating, openPage } from "./desktopBridge";
+import { CompactMenu } from "./menu/CompactMenu";
+import type { Settings, State } from "./types";
 type Device={cpu_percent?:number;gpu_percent?:number;ram_percent?:number;ram_used_gb?:number;ram_total_gb?:number;swap_used_gb?:number;hostname?:string;pressure?:string;thermal?:string;telemetry_error?:string;modules?:{name:string;version:string|null}[]};
 type Task={id:string;task:string;status:string};
-type Settings={app?:AppPreferences;appearance:{app_icon:string};voice:{enabled:boolean;speak_replies?:boolean;microphone_enabled:boolean}};
 function Metric({name,value}:{name:string;value?:number}) {
   const known=typeof value==='number' && Number.isFinite(value);
   const percentage=known?Math.max(0,Math.min(100,value)):0;
@@ -21,9 +15,10 @@ function Metric({name,value}:{name:string;value?:number}) {
 }
 export function Menu() {
   const preview = new URLSearchParams(location.search).get('preview') === '1';
-  const [state,setState]=useState<State>({status:'connecting',model:'',queued:0,robot_name:'Jaeger',ready:false});
+  const [state,setState]=useState<State>({status:'connecting',model:'',queued:0,robot_name:'Jaeger',ready:false,provider:'',voice:false});
   const [device,setDevice]=useState<Device>({}),[tasks,setTasks]=useState<Task[]>([]),[settings,setSettings]=useState<Settings|null>(null);
   usePreferences(settings?.app);
+  const compact = (preview ? new URLSearchParams(location.search).get("style") : settings?.appearance.menu_style) === "compact";
   const [error,setError]=useState(''),[connectionError,setConnectionError]=useState(''),[pending,setPending]=useState(false);
   const root=useRef<HTMLDivElement>(null);
   const [inputMode,setInputMode]=useState("pointer");
@@ -43,7 +38,7 @@ export function Menu() {
     if(!root.current||(!bridge()&&!preview)||typeof ResizeObserver==='undefined')return;
     const observer=new ResizeObserver(()=>{if(root.current){const height=Math.ceil(root.current.getBoundingClientRect().height);if(preview)parent.postMessage({type:'jaeger-menu-preview-size',height},location.origin);else bridge()?.postMessage({type:'resize',height});}});
     observer.observe(root.current);return()=>observer.disconnect();
-  },[]);
+  },[compact]);
   async function action(path:string,body:unknown={}) {
     setError('');setPending(true);
     try{await api(path,body);return true;}catch(e){setError(String(e));return false;}finally{setPending(false);}
@@ -52,7 +47,8 @@ export function Menu() {
   const activeTasks=tasks.filter(t=>['queued','running','working'].includes(t.status));
   const version=device.modules?.find(m=>m.name==='jaeger-agent')?.version;
   const local=['llama_cpp','mlx'].includes(state.provider||''),native=Boolean(bridge());
-  return <div className="menu-surface" ref={root} data-input={inputMode} onClickCapture={e=>{if(preview){e.preventDefault();e.stopPropagation();}}} onPointerDown={()=>setInputMode("pointer")} onKeyDown={e=>{if(e.key==="Tab"||e.key.startsWith("Arrow"))setInputMode("keyboard");}} aria-label="Jaeger Agent control center">
+  return <div className={`menu-surface ${compact ? "compact-menu" : ""}`} ref={root} data-input={inputMode} onClickCapture={e=>{if(preview){e.preventDefault();e.stopPropagation();}}} onPointerDown={()=>setInputMode("pointer")} onKeyDown={e=>{if(e.key==="Tab"||e.key.startsWith("Arrow"))setInputMode("keyboard");}} aria-label={compact ? "Lilith compact menu" : "Jaeger Agent control center"}>
+    {compact ? <CompactMenu state={state} settings={settings} offline={!!connectionError} pending={pending} action={action}/> : <>
     <header className="control-head"><img src={`/api/identity/app.png?icon=${settings?.appearance.app_icon||'legacy'}${settings?.appearance.app_icon==='avatar'?`&frame=${Math.floor(Date.now()/2500)}`:''}`} alt=""/><div><strong>Jaeger Agent <i className={`control-dot ${online?'online':''}`}/></strong><small title={state.model}>{connectionError?'Disconnected':`${local?'Local · ':''}${state.model||state.status}`}</small></div><button className="control-pill" onClick={()=>openPage('chat')}>Open</button></header>
     <button className="control-ask" onClick={()=>native?bridge()?.postMessage({action:'quick_ask'}):window.open('/?surface=quick','jaeger-quick-ask','width=700,height=680')}><span>Ask Jaeger anything…</span><span aria-hidden="true">↗</span></button>
     {(error||connectionError)&&<p className="control-error" role="alert">{error||connectionError}</p>}
@@ -64,7 +60,9 @@ export function Menu() {
       <button onClick={()=>openPage('models')}><strong>Models <span>›</span></strong><small>Choose model and provider</small></button>
       <button onClick={()=>openPage('device')}><strong>This robot <span>›</span></strong><small>Devices, modules and health</small></button>
     </div>
-    <details className="control-more"><summary>More controls</summary><div className="control-links"><button onClick={()=>openPage('integrations')}>Integrations</button><button onClick={()=>openPage('settings-home')}>Settings</button><button onClick={()=>openPage('appearance')}>Appearance</button><button onClick={()=>openPage('rich-tui')}>Rich TUI</button><button onClick={()=>native?bridge()?.postMessage({action:'browser'}):openPage('chat')}>Open in browser ↗</button>{native&&<button onClick={()=>bridge()?.postMessage({action:'hide'})}>Hide app window</button>}</div></details>
+    <details className="control-more"><summary>More controls</summary><div className="control-links"><button onClick={()=>openPage('integrations')}>Integrations</button><button onClick={()=>openPage('settings-home')}>Settings</button><button onClick={()=>openPage('appearance')}>Appearance</button><button onClick={()=>openPage('rich-tui')}>Rich TUI</button><button onClick={()=>void openFloating()}>Floating Input</button><button onClick={()=>native?bridge()?.postMessage({action:'browser'}):openPage('chat')}>Open in browser ↗</button>{native&&<button onClick={()=>bridge()?.postMessage({action:'hide'})}>Hide app window</button>}</div></details>
     <footer className="control-foot"><span>{version?`v${version}`:'Jaeger Agent'}</span><div><button disabled={pending||['starting','working'].includes(state.status)} onClick={()=>action('/api/start')}>Start / reload</button><button disabled={pending} onClick={()=>action('/api/stop')}>Stop agent work</button>{native&&<button onClick={()=>bridge()?.postMessage({action:'quit'})}>Quit</button>}</div></footer>
+    </>}
+    {compact && (error||connectionError) && <p className="control-error" role="alert">{error||connectionError}</p>}
   </div>;
 }

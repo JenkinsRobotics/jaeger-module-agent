@@ -31,7 +31,7 @@ class AgentMenu(AppKit.NSObject):
         self.polling = False
         self.health = {"menu_ready": False, "error": "Waiting for macOS to attach the menu item"}
         from .native_preferences import NativePreferences
-        self.preferences = NativePreferences(window, self.quick_ask)
+        self.preferences = NativePreferences(window, self.quick_ask, self.floating_input)
         self.item = AppKit.NSStatusBar.systemStatusBar().statusItemWithLength_(AppKit.NSVariableStatusItemLength)
         self.item.button().setTarget_(self)
         self.item.button().setAction_("clicked:")
@@ -87,6 +87,11 @@ class AgentMenu(AppKit.NSObject):
         threading.Thread(target=lambda: self.quick_window.evaluate_js(
             "document.querySelector('textarea[aria-label=\"Message the agent\"]')?.focus()"), daemon=True).start()
 
+    @objc.python_method
+    def floating_input(self):
+        self.popover.performClose_(None)
+        self.floating.show()
+
     def applicationShouldHandleReopen_hasVisibleWindows_(self, sender, visible):
         self.show()
         return True
@@ -114,7 +119,8 @@ class AgentMenu(AppKit.NSObject):
                 try:
                     height = float(body.get("height", 570))
                     if math.isfinite(height):
-                        self.popover.setContentSize_((370, max(320, min(height, 700))))
+                        width = 320 if self.appearance.get("menu_style") == "compact" else 370
+                        self.popover.setContentSize_((width, max(112, min(height, 700))))
                 except (TypeError, ValueError):
                     pass
                 return
@@ -130,6 +136,8 @@ class AgentMenu(AppKit.NSObject):
                 self.web.reload()
             elif action == "quick_ask":
                 self.quick_ask()
+            elif action == "floating_input":
+                self.floating_input()
             if action:
                 return
             page = str(body.get("page", ""))
@@ -161,6 +169,7 @@ class AgentMenu(AppKit.NSObject):
             self.menu.addItem_(item)
         add("Open Jaeger Agent", "page:chat")
         add("Quick Ask…", "quick_ask")
+        add("Floating Input…", "floating_input")
         add("Rich TUI", "rich-tui")
         self.menu.addItem_(AppKit.NSMenuItem.separatorItem())
         add(f"Agent: {self.state.get('status', 'offline')} · {self.state.get('queued', 0)} queued")
@@ -185,6 +194,8 @@ class AgentMenu(AppKit.NSObject):
             AppKit.NSApp.activateIgnoringOtherApps_(True)
         elif action == "quick_ask":
             self.quick_ask()
+        elif action == "floating_input":
+            self.floating_input()
         elif action == "quit":
             self.quit_app()
         elif action in {"start", "stop"}:
@@ -261,6 +272,9 @@ class AgentMenu(AppKit.NSObject):
             icon = render("app")
             if icon:
                 AppKit.NSApp.setApplicationIconImage_(icon)
+        if appearance.get("menu_style") != self.appearance.get("menu_style"):
+            compact = appearance.get("menu_style") == "compact"
+            self.popover.setContentSize_((320 if compact else 370, 140 if compact else 570))
         self.appearance = appearance
         icon = render("menu")
         if icon:
@@ -273,8 +287,10 @@ class AgentMenu(AppKit.NSObject):
         self.item.button().setToolTip_(f"Jaeger Agent · {status}" + (f" · CPU{cpu_label}" if cpu_label else ""))
 
 
-def install(window, client, quit_app, rich_window, quick_window):
+def install(window, client, quit_app, rich_window, quick_window, floating_window):
     menu = AgentMenu.alloc().initWithWindow_client_quit_(window, client, quit_app)
     menu.rich_window = rich_window
     menu.quick_window = quick_window
+    from .native_floating import FloatingInput
+    menu.floating = FloatingInput(floating_window)
     return menu

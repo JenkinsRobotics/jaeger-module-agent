@@ -4,7 +4,7 @@ import os
 import tempfile
 from pathlib import Path
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from ..core.config import AgentConfig
 from ..core.integrations import Integration
 
@@ -39,7 +39,14 @@ class AppSettings(BaseModel):
     show_dock_icon: bool = True
     window_on_top: bool = False
     quick_ask_hotkey: Literal["off", "ctrl-opt-j", "ctrl-opt-k", "ctrl-opt-space"] = "off"
+    floating_input_hotkey: Literal["off", "ctrl-opt-j", "ctrl-opt-k", "ctrl-opt-space"] = "off"
     launch_at_login: bool = False
+
+    @model_validator(mode="after")
+    def distinct_shortcuts(self):
+        if self.quick_ask_hotkey != "off" and self.quick_ask_hotkey == self.floating_input_hotkey:
+            raise ValueError("Quick Ask and Floating Input must use different shortcuts")
+        return self
 
 
 class AutomationSettings(BaseModel):
@@ -73,7 +80,7 @@ class Appearance(BaseModel):
     agent_icon_pack: str = Field(default="", pattern=r"^(?:[a-z0-9][a-z0-9_-]{0,79})?$")
     app_icon: str = "legacy"
     menu_icon: str = "legacy"
-    menu_style: Literal["classic", "control_center"] = "control_center"
+    menu_style: Literal["classic", "control_center", "compact"] = "control_center"
 
     @field_validator("app_icon", "menu_icon")
     @classmethod

@@ -59,7 +59,7 @@ export type Settings = {
     agent_icon_pack?: string;
     app_icon: string;
     menu_icon: string;
-    menu_style: "classic" | "control_center";
+    menu_style: "classic" | "control_center" | "compact";
   };
   integrations: Connection[];
 };

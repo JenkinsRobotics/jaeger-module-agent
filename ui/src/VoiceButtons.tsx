@@ -6,13 +6,15 @@ import { api } from "./api";
 import { Icon } from "./app-shell/AppShell";
 import { inVoiceMode, setVoiceMode } from "./voiceMode";
 
-export function VoiceButtons({ settings, busy, onText, onSaved, onError }: {
+export function VoiceButtons({ settings, busy, onText, onSaved, onError, beforeVoice }: {
   settings: Settings;
   busy: boolean;
   /** Words to put at the end of the message being written. */
   onText: (text: string) => void;
   onSaved: (settings: Settings, state: State) => void;
   onError: (message: string) => void;
+  /** Launchers select their conversation before enabling the shared microphone. */
+  beforeVoice?: () => Promise<void>;
 }) {
   const ownsRecording = useRef(false);
   const mounted = useRef(true);
@@ -39,6 +41,8 @@ export function VoiceButtons({ settings, busy, onText, onSaved, onError }: {
     if (mounted.current && heard.text) onText(heard.text);
   });
   const mode = () => run(async () => {
+    if (!voiceMode) await beforeVoice?.();
+    if (!mounted.current) return;
     const result = await setVoiceMode(!voiceMode);
     onSaved(result.settings, result.state);
   });

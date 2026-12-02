@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { Menu } from "./Menu";
 import { App } from "./App";
 import { DisplayWindow } from "./DisplayWindow";
+import { FloatingInput } from "./floating/FloatingInput";
 import "./mac-controls.css";
 import "./conversation-window.css";
 import "./nexus-look.css";
@@ -23,6 +24,8 @@ createRoot(document.getElementById("root")!).render(
     <Menu />
   ) : new URLSearchParams(location.search).get("surface") === "display" ? (
     <DisplayWindow />
+  ) : new URLSearchParams(location.search).get("surface") === "floating" ? (
+    <FloatingInput />
   ) : new URLSearchParams(location.search).get("surface") === "quick" ? (
     <App compact />
   ) : (

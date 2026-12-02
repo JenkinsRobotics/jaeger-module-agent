@@ -23,7 +23,7 @@ export function MenuPreview({
         typeof event.data.height === "number" &&
         Number.isFinite(event.data.height)
       )
-        setHeight(Math.max(320, Math.min(700, event.data.height + 2)));
+        setHeight(Math.max(112, Math.min(700, event.data.height + 2)));
     };
     window.addEventListener("message", resize);
     return () => window.removeEventListener("message", resize);
@@ -54,6 +54,7 @@ export function MenuPreview({
         <div className="classic-menu-preview" aria-label="Classic menu preview">
           <div>Open Jaeger Agent</div>
           <div>Quick Ask…</div>
+          <div>Floating Input…</div>
           <div>Rich TUI</div>
           <hr />
           <p>
@@ -79,11 +80,19 @@ export function MenuPreview({
       ) : (
         <iframe
           ref={frame}
-          style={{ height }}
-          title="Nexus menu preview"
+          style={{
+            height,
+            width: appearance.menu_style === "compact" ? 320 : 390,
+            maxWidth: "100%",
+          }}
+          title={
+            appearance.menu_style === "compact"
+              ? "Lilith compact menu preview"
+              : "Nexus menu preview"
+          }
           className="menu-preview"
           tabIndex={-1}
-          src="/?surface=menu&preview=1"
+          src={`/?surface=menu&preview=1&style=${appearance.menu_style}`}
         />
       )}
     </div>

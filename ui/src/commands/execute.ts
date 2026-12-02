@@ -22,6 +22,7 @@ export type CommandContext = {
   controls: (menu: ChatMenu, settings: Settings) => void;
   navigate: (page: string) => void | Promise<void>;
   saved: (settings: Settings, state: State) => void;
+  selectedSession?: (session: string) => void;
   busyMode: "queue" | "steer";
   setBusyMode: (mode: "queue" | "steer") => void;
 };
@@ -99,7 +100,8 @@ export async function executeCommand(
     );
   }
   if (name === "new") {
-    await api("/api/topic", {});
+    const topic = await api<{ session: string }>("/api/topic", {});
+    ctx.selectedSession?.(topic.session);
     return result(
       "New conversation created. The previous conversation is saved.",
     );
@@ -112,6 +114,7 @@ export async function executeCommand(
         label: c.title || "New chat",
         run: async () => {
           await api("/api/conversation/select", { session: c.id });
+          ctx.selectedSession?.(c.id);
         },
       })),
     };

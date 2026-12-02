@@ -59,10 +59,30 @@ does not transfer ownership of that service. Launch at login is opt-in through
 
 The existing windowed **Rich TUI** appearance is available from the menu or
 `python -m jaeger_agent.ui.desktop --rich-tui`, and `/?surface=tui` in a browser.
-It uses the same service. The older Lilith AI implementation is a separate,
-deferred review; this update does not modify that repository.
+It uses the same service. The older Lilith AI repository remains unchanged.
 
-Main chat, Quick Ask and Rich TUI share [slash commands](chat_commands.md), with
+**Settings → Menu bar → Left-click menu** also offers **Lilith compact**:
+the agent portrait, live status, chat/avatar/workspace shortcuts, Settings and
+explicit power actions. Classic and Nexus remain available. The preview follows
+the unsaved selection; **Save appearance** applies it to the native menu.
+
+**Floating Input** is a separate input launcher that sizes itself to its content. Open it through
+Classic's Floating Input item, Nexus's More controls, the compact menu's sparkle
+button, or Settings → Keyboard & windows. It supports New chat and Current chat,
+shared slash commands and visible model/voice/permission controls, dictation and
+voice mode. The textarea expands automatically, without resize or drag handles. A successful
+message opens the main chat; dismissing the input preserves its unsent draft.
+Retries reuse the newly created conversation, and a stale target is rejected.
+While work is running, choose Current chat to queue or steer a follow-up.
+Hiding the window releases its dictation recording; voice mode is the shared
+agent setting. It never starts another agent. Browser use opens a regular popup window.
+
+Settings → Mac app provides an independent **Floating Input global shortcut**,
+off by default. It must differ from Quick Ask's shortcut. macOS Accessibility
+or Input Monitoring permission may be required for shortcuts in other apps.
+The window follows the invoking display and expands for commands and controls.
+
+Main chat, Quick Ask, Floating Input and Rich TUI share [slash commands](chat_commands.md), with
 keyboard completion, input recall, local reports, transcript export and inline
 model/voice/tool controls. Type `/help` in any of those windows.
 

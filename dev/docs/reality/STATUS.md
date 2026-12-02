@@ -1,3 +1,32 @@
+# Compact menu and Floating Input — December 1, 2026
+
+The macOS menu has a third, additive **Lilith compact** layout: agent portrait,
+live state, chat/avatar/workspace shortcuts, Settings and explicit power actions.
+Classic and Nexus remain selectable; unsaved menu choices update their previews.
+The default remains Nexus. The original Lilith repository is unchanged.
+
+Floating Input is a separate native window and browser surface, using the same
+primary agent. It creates or targets saved conversations, queues/steers follow-ups,
+shares slash commands, and hands accepted messages into main chat. Failed sends
+retain drafts and reuse newly created conversations. Visible shared controls
+provide model selection, permissions, attachments/tools, speaking, dictation and
+voice mode. Voice mode selects the intended conversation before enabling the
+microphone; hiding the input cancels only the dictation it owns. The input grows
+with its contents, has no drag/resize handles, and keeps its bottom screen offset
+when inline controls open and close. Quick Ask remains separate.
+
+A separate global shortcut is configurable in Mac app settings, off by default;
+validation prevents colliding with Quick Ask. Native presentation, web behavior,
+conversation handoff and menu presentation are separate modules. No additional
+agent engine, renderer or runtime permission path was added.
+
+Verified: 60 focused Python checks, 61 UI unit checks, 14 browser scenarios,
+production build/typecheck, Ruff and diff checks. Browser checks cover both
+color themes, 720/390px layouts, drafts, session selection, inline controls,
+voice/dictation request wiring and cleanup. Native tray click, floating window
+and model picker were visually checked. This pass does not qualify audio-device
+quality or global shortcuts without the required macOS permissions.
+
 # Native menu and window recovery — December 1, 2026
 
 The development macOS bundle now has a native, ad-hoc-signed executable that

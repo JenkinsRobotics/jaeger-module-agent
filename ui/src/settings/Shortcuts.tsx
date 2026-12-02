@@ -1,5 +1,6 @@
 import { SettingsPage } from "../SettingsPage";
 import { COMMANDS } from "../commands/catalog";
+import { openFloating } from "../desktopBridge";
 export function Shortcuts() {
   return (
     <SettingsPage
@@ -14,6 +15,10 @@ export function Shortcuts() {
           ["New line", "Shift + Enter"],
           ["Chat commands", "/ · ↑ / ↓ · Tab to complete · Enter to run"],
           ["Recall recent inputs", "Alt + ↑ / ↓"],
+          [
+            "Floating Input",
+            "Configure its global shortcut in Mac app settings",
+          ],
           ["Close a menu", "Escape"],
           ["Move between chat tabs", "← / →, Home, End"],
           ["Resize focused pane divider", "← / →"],
@@ -27,9 +32,10 @@ export function Shortcuts() {
       <section className="settings-section">
         <h2>Chat commands</h2>
         <p>
-          Commands run locally in main chat, Quick Ask and Rich TUI. Start with
-          // to send a literal slash to the agent. Clear only hides earlier
-          messages in this window; it does not clear model context.
+          Commands run locally in main chat, Quick Ask, Floating Input and Rich
+          TUI. Start with // to send a literal slash to the agent. Clear only
+          hides earlier messages in this window; it does not clear model
+          context.
         </p>
         {COMMANDS.map((c) => (
           <div className="setting-row" key={c.name}>
@@ -49,6 +55,9 @@ export function Shortcuts() {
           changes what Send does while working.
         </p>
         <div className="settings-buttons">
+          <button onClick={() => void openFloating()}>
+            Open Floating Input
+          </button>
           <a href="/?surface=quick" target="_blank" rel="noreferrer">
             Open Quick Ask ↗
           </a>

@@ -108,6 +108,19 @@ it("clear and history only change the view; session selection is an explicit act
   });
 });
 
+it("reports the selected conversation to launchers after new and saved-chat commands", async () => {
+  const ctx = { ...context(), selectedSession: vi.fn() };
+  request
+    .mockResolvedValueOnce(conversation)
+    .mockResolvedValueOnce({ session: "new-chat" });
+  await executeCommand("/new", ctx);
+  expect(ctx.selectedSession).toHaveBeenCalledWith("new-chat");
+  request.mockResolvedValueOnce(conversation).mockResolvedValueOnce({});
+  const sessions = await executeCommand("/sessions", ctx);
+  await sessions.actions![0].run();
+  expect(ctx.selectedSession).toHaveBeenLastCalledWith("a");
+});
+
 describe("commands use the existing APIs", () => {
   it.each([
     ["queue", "/api/chat"],

@@ -30,3 +30,5 @@ import "./device/device.css";
 import "./activity/activity.css";
 import "./chat/work.css";
 import "./agent-icon.css";
+import "./menu/compact.css";
+import "./floating/floating.css";

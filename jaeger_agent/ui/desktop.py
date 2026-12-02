@@ -111,16 +111,42 @@ def main(argv=None):
         def open_page(self, page):
             if page not in PAGES:
                 raise ValueError("Unknown Agent page")
-            window.show()
-            window.evaluate_js("location.hash=" + json.dumps(page))
+            if native:
+                from PyObjCTools import AppHelper
+                AppHelper.callAfter(native[0].show, page)
+            else:
+                window.show()
+                window.evaluate_js("location.hash=" + json.dumps(page))
         def open_chat(self):
-            quick.show()
-            quick.evaluate_js("document.querySelector('.composer textarea')?.focus()")
+            if native:
+                from PyObjCTools import AppHelper
+                AppHelper.callAfter(native[0].quick_ask)
+            else:
+                quick.show()
+                quick.evaluate_js("document.querySelector('.composer textarea')?.focus()")
+        def open_floating(self):
+            if native:
+                from PyObjCTools import AppHelper
+                AppHelper.callAfter(native[0].floating_input)
+            else:
+                floating.show()
+        def hide_floating(self):
+            if native:
+                native[0].floating.hide()
+            else:
+                floating.hide()
+        def resize_floating(self, height):
+            if native:
+                from PyObjCTools import AppHelper
+                AppHelper.callAfter(native[0].floating.resize, height)
     displays.api = ChatNavigation()
     window = webview.create_window("Jaeger Agent", client.url + inset("/") + "#" + args.page, width=1440, height=960,
                                    min_size=(680, 500), background_color="#111722", hidden=args.rich_tui, js_api=ChatNavigation())
     rich = webview.create_window("Jaeger Agent — Rich TUI", client.url + "/?surface=tui", width=760, height=660, min_size=(400, 320), background_color="#0b0e14", hidden=not args.rich_tui, js_api=ChatNavigation())
     quick = webview.create_window("Jaeger Agent — Chat", client.url + inset("/?surface=quick"), width=840, height=760, min_size=(390, 420), background_color="#111722", hidden=True, js_api=ChatNavigation())
+    floating = webview.create_window("Jaeger Agent — Floating Input", client.url + "/?surface=floating",
+                                    width=720, height=150, min_size=(360, 132), hidden=True, frameless=True,
+                                    easy_drag=False, resizable=False, on_top=True, transparent=True, js_api=ChatNavigation())
     native = []
     native_error = [""]
     quitting = False
@@ -136,6 +162,7 @@ def main(argv=None):
         window.destroy()
         rich.destroy()
         quick.destroy()
+        floating.destroy()
         if sys.platform == "darwin":
             import AppKit
             from PyObjCTools import AppHelper
@@ -167,7 +194,7 @@ def main(argv=None):
                         import traceback
                         traceback.print_exc()
                 try:
-                    native.append(install(window, client, quit_app, rich, quick))
+                    native.append(install(window, client, quit_app, rich, quick, floating))
                     native_error[0] = ""
                     logger.info("Native menu created; checking macOS attachment")
                     from .native_window import present
@@ -198,6 +225,15 @@ def main(argv=None):
             return False
         return True
     quick.events.closing += closing_quick
+    def closing_floating():
+        if not quitting:
+            if native:
+                native[0].floating.hide()
+            else:
+                floating.hide()
+            return False
+        return True
+    floating.events.closing += closing_floating
     if sys.platform == "darwin":
         signal.signal(signal.SIGTERM, lambda *_: quit_app())
     # pywebview.start's callback runs before Cocoa creates the windows and its

@@ -4,10 +4,11 @@ import AppKit
 
 
 class NativePreferences:
-    def __init__(self, window, quick_ask):
-        self.window, self.quick_ask = window, quick_ask
+    def __init__(self, window, quick_ask, floating_input):
+        self.window = window
+        self.shortcuts = {"quick_ask_hotkey": quick_ask, "floating_input_hotkey": floating_input}
         self.previous = {}
-        self.global_monitor = self.local_monitor = None
+        self.monitors = {}
 
     def apply(self, values):
         if values == self.previous:
@@ -20,40 +21,36 @@ class NativePreferences:
             )
         if values.get("window_on_top", False) != self.previous.get("window_on_top"):
             self.window.on_top = values.get("window_on_top", False)
-        hotkey = values.get("quick_ask_hotkey", "off")
-        if hotkey != self.previous.get("quick_ask_hotkey"):
-            for token in (self.global_monitor, self.local_monitor):
-                if token is not None:
-                    AppKit.NSEvent.removeMonitor_(token)
-            self.global_monitor = self.local_monitor = None
-            if hotkey != "off":
-                code = {"ctrl-opt-j": 38, "ctrl-opt-k": 40, "ctrl-opt-space": 49}[hotkey]
-                mask = AppKit.NSEventModifierFlagControl | AppKit.NSEventModifierFlagOption
-                relevant = (
-                    mask | AppKit.NSEventModifierFlagCommand | AppKit.NSEventModifierFlagShift
-                )
-
-                def matches(event):
-                    return (
-                        event.keyCode() == code
-                        and event.modifierFlags() & relevant == mask
-                        and not event.isARepeat()
-                    )
-
-                def global_key(event):
-                    if matches(event):
-                        self.quick_ask()
-
-                def local_key(event):
-                    if matches(event):
-                        self.quick_ask()
-                        return None
-                    return event
-
-                self.global_monitor = AppKit.NSEvent.addGlobalMonitorForEventsMatchingMask_handler_(
-                    AppKit.NSEventMaskKeyDown, global_key
-                )
-                self.local_monitor = AppKit.NSEvent.addLocalMonitorForEventsMatchingMask_handler_(
-                    AppKit.NSEventMaskKeyDown, local_key
-                )
+        for key, callback in self.shortcuts.items():
+            hotkey = values.get(key, "off")
+            if hotkey != self.previous.get(key):
+                self._shortcut(key, hotkey, callback)
         self.previous = dict(values)
+
+    def _shortcut(self, key, hotkey, callback):
+        for token in self.monitors.pop(key, ()):
+            if token is not None:
+                AppKit.NSEvent.removeMonitor_(token)
+        if hotkey == "off":
+            return
+        code = {"ctrl-opt-j": 38, "ctrl-opt-k": 40, "ctrl-opt-space": 49}[hotkey]
+        mask = AppKit.NSEventModifierFlagControl | AppKit.NSEventModifierFlagOption
+        relevant = mask | AppKit.NSEventModifierFlagCommand | AppKit.NSEventModifierFlagShift
+
+        def matches(event):
+            return event.keyCode() == code and event.modifierFlags() & relevant == mask and not event.isARepeat()
+
+        def global_key(event):
+            if matches(event):
+                callback()
+
+        def local_key(event):
+            if matches(event):
+                callback()
+                return None
+            return event
+
+        self.monitors[key] = (
+            AppKit.NSEvent.addGlobalMonitorForEventsMatchingMask_handler_(AppKit.NSEventMaskKeyDown, global_key),
+            AppKit.NSEvent.addLocalMonitorForEventsMatchingMask_handler_(AppKit.NSEventMaskKeyDown, local_key),
+        )
