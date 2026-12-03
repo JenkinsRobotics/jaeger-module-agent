@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import { api } from "../api";
 import {SettingsPage} from '../SettingsPage';
-import {FIELD_COPY,SCHEMA_PAGES} from './catalog';
+import {FIELD_COPY,OPTION_COPY,SCHEMA_PAGES} from './catalog';
 import './controls.css';
 type Values=Record<string,Record<string,unknown>>;
 type Property={type?:string;title?:string;description?:string;enum?:string[];minimum?:number;maximum?:number;minLength?:number;maxLength?:number;pattern?:string;anyOf?:Property[]};
@@ -26,7 +26,7 @@ export function SchemaSettings({page}:{page:string}){
    const change=(value:unknown)=>{setNotice('');setValues({...values,[cfg.section]:{...values[cfg.section],[key]:value}});};
    return <div className="setting-row" key={key}><div><label htmlFor={id}>{label}</label>{hint&&<p id={id+'-hint'}>{hint}</p>}</div>
     {p.type==='boolean'?<input id={id} role="switch" aria-describedby={hint?id+'-hint':undefined} type="checkbox" checked={!!v} onChange={e=>change(e.target.checked)} />:
-     p.enum?<select id={id} value={String(v)} onChange={e=>change(e.target.value)}>{p.enum.map(option=><option key={option}>{option}</option>)}</select>:
+     p.enum?<select id={id} value={String(v)} onChange={e=>change(e.target.value)}>{p.enum.map(option=><option key={option} value={option}>{(key.startsWith('menu_')&&OPTION_COPY[option])||option}</option>)}</select>:
      <input id={id} aria-describedby={hint?id+'-hint':undefined} type={p.type==='number'||p.type==='integer'?'number':key==='accent'?'color':'text'} min={p.minimum} max={p.maximum} step={p.type==='integer'?1:'any'} minLength={p.minLength} maxLength={p.maxLength} pattern={p.pattern} value={String(v??'')} onChange={e=>change(p.type==='number'||p.type==='integer'?e.target.value===''?'':Number(e.target.value):e.target.value)} />}
    </div>;
   })}</form>}

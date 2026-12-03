@@ -14,7 +14,9 @@ def current_work(app):
         state, label, detail = "standby", "Standing by", "Ready for your next task."
         if app.closed:
             state, label, detail = "offline", "Offline", "The agent is stopped."
-        elif app.status in {"starting", "switching"}:
+        elif app.status == "switching":
+            state, label, detail = "starting", "Switching conversation", "Loading another conversation."
+        elif app.status == "starting":
             state, label, detail = "starting", "Starting", "Preparing the agent."
         elif app.status == "error":
             state, label, detail = (

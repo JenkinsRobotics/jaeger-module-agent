@@ -61,6 +61,11 @@ export function MenubarPage(props: PageProps) {
           loads. Right-click always opens the classic menu. Quick Ask, task
           status, model, device and Stop use this robot’s primary agent.
         </p>
+        <p>
+          The text beside the icon (status, name, queue, CPU or none), the
+          orange “Needs you” highlight and its notification are chosen in
+          Settings → Mac app.
+        </p>
         <NativeMenuStatus />
         <p>
           Lilith compact shows the agent portrait, live status and quick

@@ -9,6 +9,9 @@ def answer(screen, method, path, body):
         return 200, {"cards": app.work_board.snapshot(), "items": app.work_index.snapshot(),
                      "cadence": app.cadence.snapshot(), "deepthink": app.deepthink.snapshot(),
                      "dispatch": app.dispatcher.snapshot(), "reviews": app.work_metrics.reviews()}
+    if method == "GET" and path == "/api/work/current":   # small enough for the menu bar to ask every few seconds
+        from ..work_status import current_work
+        return 200, current_work(app)
     if path == '/api/work/metrics' and method in {'GET', 'POST'}:
         return 200, app.work_metrics.snapshot((body or {}).get('hours', 24))
     if method != "POST":

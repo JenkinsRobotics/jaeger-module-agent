@@ -28,6 +28,9 @@ class AgentMenu(AppKit.NSObject):
         self.appearance = {}
         self.tasks = []
         self.device = {}
+        self.current = {}
+        self.needed = ""          # the needs-you sentence already notified, so each is announced once
+        self.name = str(getattr(window, "title", "") or "Jaeger Agent")
         self.polling = False
         self.health = {"menu_ready": False, "error": "Waiting for macOS to attach the menu item"}
         from .native_preferences import NativePreferences
@@ -36,8 +39,8 @@ class AgentMenu(AppKit.NSObject):
         self.item.button().setTarget_(self)
         self.item.button().setAction_("clicked:")
         self.item.button().sendActionOn_(AppKit.NSEventMaskLeftMouseUp | AppKit.NSEventMaskRightMouseUp)
-        self.item.button().setToolTip_("Jaeger Agent")
-        self.item.button().setAccessibilityLabel_("Jaeger Agent control center")
+        self.item.button().setToolTip_(self.name)
+        self.item.button().setAccessibilityLabel_(self.name + " control center")
         # Stay visible even while the service or telemetry is still connecting.
         icon = AppKit.NSImage.alloc().initWithContentsOfFile_(str(asset_path("legacy", "menu")))
         if icon:
@@ -167,12 +170,14 @@ class AgentMenu(AppKit.NSObject):
             item.setRepresentedObject_(value)
             item.setEnabled_(value is not None)
             self.menu.addItem_(item)
-        add("Open Jaeger Agent", "page:chat")
+        add("Open " + self.name, "page:chat")
         add("Quick Ask…", "quick_ask")
         add("Floating Input…", "floating_input")
         add("Rich TUI", "rich-tui")
         self.menu.addItem_(AppKit.NSMenuItem.separatorItem())
-        add(f"Agent: {self.state.get('status', 'offline')} · {self.state.get('queued', 0)} queued")
+        add(f"{self.current.get('label') or self.state.get('status', 'offline')} · {self.state.get('queued', 0)} queued")
+        if self.needed:
+            add("Needs you: " + self.needed[:70], "page:chat")
         add(f"Model: {self.state.get('model') or 'not configured'}")
         for task in self.tasks[:3]:
             add(f"{task['status']} · {task['task'][:60]}", "page:tasks")
@@ -183,7 +188,7 @@ class AgentMenu(AppKit.NSObject):
         self.menu.addItem_(AppKit.NSMenuItem.separatorItem())
         add("Start / reload agent", "start")
         add("Stop agent work", "stop")
-        add("Quit Jaeger Agent", "quit")
+        add("Quit " + self.name, "quit")
 
     def action_(self, sender):
         action = str(sender.representedObject())
@@ -209,7 +214,7 @@ class AgentMenu(AppKit.NSObject):
     @objc.python_method
     def show_error(self, message):
         alert = AppKit.NSAlert.alloc().init()
-        alert.setMessageText_("Jaeger Agent")
+        alert.setMessageText_(self.name)
         alert.setInformativeText_(message)
         alert.runModal()
 
@@ -235,6 +240,10 @@ class AgentMenu(AppKit.NSObject):
                 settings = self.client.request("/api/settings")
                 device = self.client.request("/api/device")
                 tasks = self.client.request("/api/tasks")
+                try:
+                    current = self.client.request("/api/work/current")
+                except Exception:
+                    current = {}    # a robot screen without the operator has no work status
                 appearance = settings["appearance"]
                 images = {}
                 for slot in ("app", "menu"):
@@ -243,15 +252,15 @@ class AgentMenu(AppKit.NSObject):
                             images[slot] = self.client.icon(slot)
                         except OSError:
                             pass  # Keep the static fallback while the service reconnects.
-                AppHelper.callAfter(self.update, state, appearance, device, tasks, images, settings.get("app", {}))
+                AppHelper.callAfter(self.update, state, appearance, device, tasks, images, settings.get("app", {}), current)
             except Exception:
                 AppHelper.callAfter(self.update, {"status": "offline"}, self.appearance, {}, [])
         threading.Thread(target=poll, daemon=True).start()
 
     @objc.python_method
-    def update(self, state, appearance, device, tasks, images=None, preferences=None):
+    def update(self, state, appearance, device, tasks, images=None, preferences=None, current=None):
         self.polling = False
-        self.state, self.device, self.tasks = state, device, tasks
+        self.state, self.device, self.tasks, self.current = state, device, tasks, current or {}
         if preferences is not None:
             try:
                 self.preferences.apply(preferences)
@@ -280,11 +289,16 @@ class AgentMenu(AppKit.NSObject):
         if icon:
             icon.setSize_((18, 18))
             self.item.button().setImage_(icon)
-        cpu = device.get("cpu_percent")
-        cpu_label = f" {cpu:.0f}%" if isinstance(cpu, (int, float)) and math.isfinite(cpu) else ""
-        self.item.button().setTitle_(cpu_label)
-        self.item.button().setFont_(AppKit.NSFont.monospacedDigitSystemFontOfSize_weight_(11, AppKit.NSFontWeightMedium))
-        self.item.button().setToolTip_(f"Jaeger Agent · {status}" + (f" · CPU{cpu_label}" if cpu_label else ""))
+        from .menu_label import label
+        from .menu_attention import announce, draw
+        app = preferences if preferences is not None else self.preferences.previous
+        text, need, tooltip = label(app.get("menu_text", "status"), self.current, state, device, self.name,
+                                    app.get("menu_attention", True))
+        draw(self.item.button(), text, bool(need) and app.get("menu_attention", True))
+        self.item.button().setToolTip_(tooltip)
+        if need != self.needed and need and app.get("notify_attention", True):
+            announce(self.name, need)
+        self.needed = need
 
 
 def install(window, client, quit_app, rich_window, quick_window, floating_window):
