@@ -1,3 +1,19 @@
+# Release 1.6.2 — December 2, 2026
+
+Menu bar status text with a "Needs you" highlight and notification, a per-app
+name (Settings → Mac app), and closable scheduled reminders: every scheduled
+chat message names its schedule and offers Done and Pause, and the agent marks
+a reminder done when the owner confirms it. See
+[release notes](../../../docs/release_1_6_2.md).
+
+Verification: 1,112 Python tests and 73 UI tests passed; two MCP transport tests
+did not run to a pass here because the `mcp` package is absent from this
+environment. A real local model and a real browser page were driven through a
+repeating reminder: a message typed while the reminder ran was queued and
+answered, "Done… stop reminding me" marked that schedule done, the Done button
+closed the second, and nothing fired in the following 70 seconds. The orange
+"Needs you" state and its notification are unit-tested only.
+
 # Release 1.6.1 — December 2, 2026
 
 Built-in packaged updates: fixed-repository stable tag discovery, a persisted

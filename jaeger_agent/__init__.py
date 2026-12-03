@@ -46,7 +46,7 @@ from jaeger_os.core.tools.tool_registry import (
 )
 from jaeger_os.core.tools.tool_schema import ToolDef, dev_mode_enabled
 
-__version__ = "1.6.1"
+__version__ = "1.6.2"
 
 
 # ── lazy exports (PEP 562) ───────────────────────────────────────────

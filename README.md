@@ -11,7 +11,11 @@ It runs in a browser or its own desktop window with a Dock icon and menu bar.
 Applications such as Mochi and JP01 can still import the headless runtime without
 installing a desktop toolkit. JaegerAI is a reference application, not a dependency.
 
-**Release:** 1.6.1 (December 2, 2026). The release branch is `master`.
+**Release:** 1.6.2 (December 2, 2026). The release branch is `master`.
+
+1.6.2: the menu bar item shows the agent's status and says when a person is
+needed, Settings → Mac app renames the app, and a scheduled reminder can be
+confirmed or paused from the chat. See [1.6.2 notes](docs/release_1_6_2.md).
 
 Settings → Updates checks stable release tags, prepares a packaged update in a
 separate environment, and offers **Restart now**. The old version stays running
