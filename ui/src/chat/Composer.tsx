@@ -103,6 +103,13 @@ export function Composer({
           }
         }}
       />
+      {!command && !!draft.trim() && !["ready", "working"].includes(state.status) && (
+        <div className="composer-command-hint" role="status">
+          {state.status === "starting" || state.status === "switching"
+            ? "The agent is getting ready. Send as soon as it is."
+            : "The agent is not running, so this cannot be sent yet. Start it from the menu."}
+        </div>
+      )}
       {command && (
         <div className="composer-command-hint">
           Commands run locally · /help lists commands · // sends a literal slash

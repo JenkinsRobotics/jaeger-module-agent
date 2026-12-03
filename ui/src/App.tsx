@@ -13,6 +13,7 @@ import { AgentIcon } from "./AgentIcon";
 import { Avatar } from "./Avatar";
 import { type ChatMenu } from "./ChatControls";
 import { Composer } from "./chat/Composer";
+import { ScheduledNote, newestScheduled } from "./chat/ScheduledNote";
 import { ChatWelcome } from "./chat/ChatWelcome";
 import { BodySession } from "./robot/BodySession";
 import type { Config as BodyConfig } from "./robot/agent";
@@ -225,6 +226,7 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
     await api('/api/chat/queue', { id, action, text, session: state.session });
     await refresh();
   };
+  const scheduledControls = newestScheduled(history);
   const chatBusy = changingChat || state.queued > 0 || ["working", "starting", "switching", "connecting", "offline"].includes(state.status);
   const changeChat = (session?: string) => act(async () => {
     setChangingChat(true);
@@ -278,6 +280,7 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
                   {t.outcome !== "completed" && <small>{t.outcome}</small>}
                   <MessageActions text={t.answer || t.error || ""} onRead={state.voice && t.answer ? () => api("/api/read", { text: t.answer }) : undefined} />
                 </div>
+                <ScheduledNote turn={t} controls={scheduledControls.has(t.id)} onChanged={() => void refresh()} />
               </div>
             ))}
             {pending && (

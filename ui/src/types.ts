@@ -102,6 +102,7 @@ export type Turn = {
   answer: string;
   outcome: string;
   error?: string;
+  schedule?: { name: string; status: string; repeats: boolean };
 };
 export type Conversation = { state: State; history: Turn[]; activity: ActivityEvent[]; conversations: ConversationSummary[] };
 export type Tool = {

@@ -12,7 +12,8 @@ Categories:
   • files.py          — file_write, file_read, list_skill_dir  (sandboxed)
   • time_and_math.py  — get_time, calculate, system_status
   • memory.py         — remember, recall, forget, list_facts, search_memory
-  • scheduling.py     — schedule_prompt, list_schedules, cancel_schedule
+  • scheduling.py     — schedule_prompt, list_schedules, cancel_schedule,
+                        complete_schedule
   • web.py            — web_search, get_weather
   • code.py           — run_python
   • speak.py          — speak (text or workspace file), warm_tts
@@ -59,7 +60,7 @@ from .meta import describe_tool, load_tools
 from .memory import forget, list_facts, memory, recall, remember, search_memory
 
 # Scheduling
-from .scheduling import cancel_schedule, list_schedules, schedule_prompt
+from .scheduling import cancel_schedule, complete_schedule, list_schedules, schedule_prompt
 
 # Web
 from .web import get_weather, web_fetch, web_search
@@ -189,7 +190,7 @@ __all__ = [
     # memory
     "remember", "recall", "forget", "list_facts", "search_memory", "memory",
     # scheduling
-    "schedule_prompt", "list_schedules", "cancel_schedule",
+    "schedule_prompt", "list_schedules", "cancel_schedule", "complete_schedule",
     # web
     "web_search", "web_fetch", "get_weather",
     # code

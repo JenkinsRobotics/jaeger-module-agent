@@ -899,6 +899,22 @@ def cancel_schedule(name: str) -> bool:
         return cur.rowcount > 0
 
 
+def complete_schedule(name: str) -> bool:
+    """Mark a schedule as done: the owner confirmed it, so it never fires
+    again. True when it was active or paused before the call."""
+    name = (name or "").strip()
+    if not name:
+        return False
+    from jaeger_agent.memory import sqlite_store
+    with sqlite_store.writer() as conn:
+        cur = conn.execute(
+            "UPDATE schedules SET status = 'done', next_fire_at = NULL "
+            "WHERE schedule_id = ? AND status IN ('active', 'paused')",
+            (name,),
+        )
+        return cur.rowcount > 0
+
+
 def claim_due_schedules(now: Any = None, *, limit: int = -1) -> list[dict[str, Any]]:
     """Atomically claim every schedule whose ``next_fire_at`` is at
     or before ``now``. Recompute next_fire_at + bump last_fired_at

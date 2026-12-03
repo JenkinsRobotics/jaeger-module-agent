@@ -22,7 +22,8 @@ def activity(self):
 
 def conversation(self):
     with self.lock:
-        return {"state": self.snapshot(), "history": self.store.history(self.session),
+        from .schedules import annotate
+        return {"state": self.snapshot(), "history": annotate(self, self.store.history(self.session)),
                 "activity": self.activity(), "conversations": self.store.conversations()}
 
 

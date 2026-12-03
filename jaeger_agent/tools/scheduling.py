@@ -3,6 +3,7 @@
   • schedule_prompt(cron_expr, prompt, name) — add a recurring prompt
   • list_schedules()                         — see what's active
   • cancel_schedule(name)                    — remove one
+  • complete_schedule(name)                  — the owner confirmed it; done
 
 Persisted in <instance>/memory/schedules.jsonl, fired by CronRunner.
 """
@@ -85,6 +86,22 @@ def cancel_schedule(name: str) -> dict[str, Any]:
     return {"cancelled": ok, "name": name}
 
 
+def complete_schedule(name: str) -> dict[str, Any]:
+    """Mark a scheduled reminder as done because the owner confirmed it.
+
+    Not gated: it only stops future runs of one schedule, which is the
+    safe direction, and it is the owner's own confirmation that triggers
+    it. Asking for approval to stop reminding is what kept a reminder
+    looping with no way to close it."""
+    from jaeger_agent.core.runtime_store import TASK_CONTEXT
+    if (TASK_CONTEXT.get() or {}).get("kind") == "scheduled":
+        # A reminder cannot confirm itself: only a later turn from the owner can.
+        return {"completed": False, "name": name,
+                "error": "Deliver the reminder and wait. Only the owner's own reply can confirm it."}
+    ok = mem.complete_schedule(name)
+    return {"completed": ok, "name": name}
+
+
 @register_tool_from_function(name="schedule_prompt")
 def _t_schedule_prompt(cron_expr: str = "", prompt: str = "",
                        name: str | None = None,
@@ -107,3 +124,12 @@ def _t_list_schedules() -> dict:
 def _t_cancel_schedule(name: str) -> dict:
     """Cancel a previously-scheduled prompt by name."""
     return cancel_schedule(name=name)
+
+
+@register_tool_from_function(name="complete_schedule")
+def _t_complete_schedule(name: str) -> dict:
+    """Mark a scheduled reminder done, ONLY after the owner replies to
+    confirm it ("done", "got it", "I did that", "stop reminding me"). Never
+    call it in the turn that delivers the reminder. The name is in the
+    reminder's "[Scheduled: name]" line."""
+    return complete_schedule(name=name)

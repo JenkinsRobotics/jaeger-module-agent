@@ -27,8 +27,8 @@ def save(values):
 
 def change(values):
     status = values.get("status")
-    if status not in {"active", "paused", "cancelled"}:
-        raise ValueError("Choose active, paused or cancelled")
+    if status not in {"active", "paused", "cancelled", "done"}:
+        raise ValueError("Choose active, paused, cancelled or done")
     with sqlite_store.writer() as db:
         row = db.execute("SELECT * FROM schedules WHERE schedule_id = ?", (values.get("name"),)).fetchone()
         if row is None:
@@ -37,6 +37,25 @@ def change(values):
             raise ValueError("Edit the schedule with a new time to run it again")
         db.execute("UPDATE schedules SET status = ? WHERE schedule_id = ?", (status, row["schedule_id"]))
     return {"ok": True}
+
+
+def fired(row):
+    """What the agent is sent when a schedule fires. The name is what lets it,
+    or the person reading the chat, close this schedule afterwards."""
+    return f"[Scheduled: {row['name']}] {row['prompt']}"
+
+
+def annotate(app, turns):
+    """Mark the chat turns a schedule started, so the chat can offer Done and Pause."""
+    fired_by = {t["id"]: t["work_id"] for t in app.store.tasks(kind="scheduled", limit=500) if t.get("work_source") == "schedule"}
+    if not fired_by:
+        return turns
+    rows = {row["name"]: row for row in listing()}
+    out = []
+    for turn in turns:
+        row = rows.get(fired_by.get(turn.get("request_id")))
+        out.append({**turn, "schedule": {"name": row["name"], "status": row["status"], "repeats": row["cron"] != "@once"}} if row else turn)
+    return out
 
 
 def tick(app):
@@ -52,7 +71,7 @@ def tick(app):
         rows = memory.claim_due_schedules(now=claimed_at, limit=1)
         for row in rows:
             try:
-                result = app.submit(row["prompt"], kind="scheduled", work_id=row['name'], work_source='schedule')
+                result = app.submit(fired(row), kind="scheduled", work_id=row['name'], work_source='schedule')
             except Exception:
                 # Restore this claim only; a concurrent edit/cancel must win.
                 with sqlite_store.writer() as db:

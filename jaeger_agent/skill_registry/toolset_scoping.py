@@ -176,6 +176,7 @@ TOOLSETS: dict[str, frozenset[str]] = {
     }),
     "scheduling": frozenset({
         "schedule_prompt", "list_schedules", "cancel_schedule",
+        "complete_schedule",
     }),
     "background": frozenset({
         "start_background", "list_background", "check_background",
@@ -240,7 +241,7 @@ TOOLSET_SUMMARY: dict[str, str] = {
     "memory_granular": "the pre-umbrella remember/recall/forget tools",
     "sessions": "search and inspect canonical conversation history",
     "board": "board_move / board_update / board_delete (board_add + board_view are CORE)",
-    "scheduling": "schedule, list, cancel cron prompts",
+    "scheduling": "schedule, list, cancel, complete cron prompts",
     "background": "long-running background processes; open URLs/apps",
     "identity": "set_name and update_soul — modify the agent's own identity",
     "skills": "reload, package, benchmark skills; deep-think queue",

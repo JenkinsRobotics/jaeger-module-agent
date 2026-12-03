@@ -33,7 +33,7 @@ CAPABILITY_SUMMARY = (
     "  • Files (skills/ sandbox) — write_file, patch, read_file,\n"
     "      append_file, delete_file, list_skill_dir, search_files\n"
     "  • Memory — remember, recall, list_facts, forget, search_memory\n"
-    "  • Schedules — schedule_prompt, list_schedules, cancel_schedule\n"
+    "  • Schedules — schedule_prompt, list_schedules, cancel_schedule, complete_schedule\n"
     "  • Web — web_search, web_extract, get_weather\n"
     "  • Code — run_python, run_in_venv, terminal\n"
     "  • Speech (Kokoro TTS) — text_to_speech (literal text or a workspace file)\n"
