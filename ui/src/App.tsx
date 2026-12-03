@@ -327,7 +327,8 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
   if (isSettingsRoute(route)) content = <SettingsSurface>{content}</SettingsSurface>;
   const sections = buildSections((close, floating) => <ConversationHistory conversations={conversations} selected={state.session} busy={chatBusy} floating={floating} onChanged={setConversations}
     onSelect={id => { close(); void changeChat(id); }} onNew={() => { close(); void changeChat(); }} onClose={close} />);
-  const brand = { name: "Jaeger", suffix: "Agent", mark: `/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}` };
+  const [brandName, ...brandRest] = (state.app_name || "Jaeger Agent").split(" ");
+  const brand = { name: brandName, suffix: brandRest.join(" "), mark: `/api/identity/app.png?icon=${settings?.appearance.app_icon || "legacy"}` };
   const newChat = () => { if (!chatBusy) void changeChat(); };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

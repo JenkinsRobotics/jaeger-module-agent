@@ -42,6 +42,7 @@ class AppSettings(BaseModel):
     quick_ask_hotkey: Literal["off", "ctrl-opt-j", "ctrl-opt-k", "ctrl-opt-space"] = "off"
     floating_input_hotkey: Literal["off", "ctrl-opt-j", "ctrl-opt-k", "ctrl-opt-space"] = "off"
     launch_at_login: bool = False
+    app_name: str = Field(default="", max_length=40)   # empty: the launcher's title, else Jaeger Agent
     menu_text: Literal["status", "name_status", "name", "queue", "cpu", "none"] = "status"
     menu_attention: bool = True
     notify_attention: bool = True

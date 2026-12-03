@@ -34,3 +34,9 @@ def test_the_highlight_can_be_turned_off_and_the_queue_counts_helpers():
 def test_a_failed_start_needs_you_and_an_unreachable_service_reads_offline():
     assert label("status", {}, {"status": "error", "error": "Model file missing"}, {}, "Jaeger Agent")[:2] == ("Needs you", "Model file missing")
     assert label("status", {}, {"status": "offline"}, {}, "Jaeger Agent")[0] == "Offline"
+
+
+def test_the_app_name_setting_is_empty_by_default_and_bounded():
+    assert AppSettings().app_name == ""
+    with pytest.raises(ValueError):
+        AppSettings(app_name="x" * 41)

@@ -75,6 +75,7 @@ export type Settings = {
   integrations: Connection[];
 };
 export type State = {
+  app_name?: string;
   current_request?: string;
   phase?: string;
   chat_queue?: QueuedMessage[];

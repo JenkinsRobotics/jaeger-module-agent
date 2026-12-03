@@ -6,6 +6,7 @@ catalog queries have separate modules. The public Operator API is unchanged.
 from __future__ import annotations
 from collections import deque
 from pathlib import Path
+import os
 import queue
 import threading
 import time
@@ -139,7 +140,8 @@ class Operator:
     def snapshot(self):
         from .avatar_selection import display_name
         with self.lock:
-            return {"application": "jaeger-agent", "state_dir": str(self.root), "ready": self.status == "ready", "status": self.status, "error": self.error,
+            return {"application": "jaeger-agent", "state_dir": str(self.root),
+                    "app_name": self.settings.app.app_name.strip() or os.environ.get("JAEGER_APP_TITLE") or "Jaeger Agent", "ready": self.status == "ready", "status": self.status, "error": self.error,
                     "model": self.settings.agent.model or Path(self.settings.agent.model_path).name,
                     "provider": self.settings.agent.provider, "queued": len(self.requests),
                     "voice": self.engine is not None, "session": self.session,

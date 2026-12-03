@@ -83,6 +83,7 @@ def main(argv=None):
         env.pop("PYTHONHOME", None)
         env.pop("__PYVENV_LAUNCHER__", None)
         env["JAEGER_DESKTOP_PID"] = str(os.getpid())
+        env["JAEGER_APP_TITLE"] = args.title or args.name or "Jaeger Agent"   # the service tells the pages; Settings can rename it
         env["JAEGER_DESKTOP_RESTART_FILE"] = str(root / ".updates/desktop-request.json")
         from .service_process import ServiceProcess
         service = ServiceProcess([args.runtime_python, "-m", "jaeger_agent.ui", "--no-open", "--start",

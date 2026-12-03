@@ -290,6 +290,14 @@ class AgentMenu(AppKit.NSObject):
             icon.setSize_((18, 18))
             self.item.button().setImage_(icon)
         from .menu_label import label
+        name = str(state.get("app_name") or self.name)
+        if name != self.name:   # renamed in Settings: the window and the menus follow without a restart
+            self.name = name
+            try:
+                self.window.set_title(name)
+            except Exception:
+                pass
+            self.item.button().setAccessibilityLabel_(name + " control center")
         from .menu_attention import announce, draw
         app = preferences if preferences is not None else self.preferences.previous
         text, need, tooltip = label(app.get("menu_text", "status"), self.current, state, device, self.name,
