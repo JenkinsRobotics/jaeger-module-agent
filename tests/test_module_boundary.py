@@ -62,7 +62,10 @@ def _iter_imports(path: pathlib.Path):
 
 
 def _package_files() -> list[pathlib.Path]:
-    return [p for p in _PKG.rglob("*.py") if "/skills/" not in str(p)]
+    # Avatar packs are payloads too: a procedural face script is loaded and run by
+    # the animation module (it must subclass its MathScript), never imported by the mind.
+    return [p for p in _PKG.rglob("*.py")
+            if "/skills/" not in str(p) and "/ui/avatars/" not in str(p)]
 
 
 def _app_imports() -> list[tuple[pathlib.Path, int, str]]:
