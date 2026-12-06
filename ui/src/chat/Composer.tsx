@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { api } from "../api";
 import { ChatControls, type ChatMenu } from "../ChatControls";
 import { VoiceButtons } from "../VoiceButtons";
 import type { Settings, State } from "../types";
@@ -52,13 +53,34 @@ export function Composer({
   // File reads and dictation finish asynchronously while the user can type.
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
+  // A pasted or dropped picture rides with the next message, typed or spoken.
+  const [picture, setPicture] = useState("");
+  const attachPicture = (files: FileList | null | undefined) => {
+    const file = [...(files ?? [])].find((f) => f.type.startsWith("image/"));
+    if (!file) return false;
+    void createImageBitmap(file).then((bitmap) => {
+      const scale = Math.min(1, 896 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const image = canvas.toDataURL("image/jpeg", 0.9);
+      return api("/api/chat/image", { image }).then(() => setPicture(image));
+    }).catch((error) => onError(String(error)));
+    return true;
+  };
+  const removePicture = () => { setPicture(""); void api("/api/chat/image", { image: "" }).catch(() => {}); };
+  const sendAll = (steer?: boolean) => { send(steer); setPicture(""); };
   return (
     <form
       className="composer"
       onSubmit={(e) => {
         e.preventDefault();
-        send();
+        sendAll();
       }}
+      onPaste={(e) => { if (attachPicture(e.clipboardData?.files)) e.preventDefault(); }}
+      onDragOver={(e) => { if ([...e.dataTransfer.types].includes("Files")) e.preventDefault(); }}
+      onDrop={(e) => { if (attachPicture(e.dataTransfer.files)) e.preventDefault(); }}
     >
       {completion.menu}
       {editing && (
@@ -66,6 +88,15 @@ export function Composer({
           Editing a previous message · sends as a new turn
           <button type="button" onClick={cancelEdit}>
             Cancel
+          </button>
+        </div>
+      )}
+      {picture && (
+        <div className="chat-edit-note">
+          <img src={picture} alt="Picture for the next message" style={{ height: 48, borderRadius: 6 }} />
+          Goes with your next message, typed or spoken
+          <button type="button" onClick={removePicture}>
+            Remove
           </button>
         </div>
       )}
@@ -99,7 +130,7 @@ export function Composer({
             (settings?.app?.send_with_enter !== false || e.metaKey || e.ctrlKey)
           ) {
             e.preventDefault();
-            send();
+            sendAll();
           }
         }}
       />
@@ -161,7 +192,7 @@ export function Composer({
                 type="button"
                 className="composer-steer"
                 disabled={sending}
-                onClick={() => send(true)}
+                onClick={() => sendAll(true)}
                 title="Apply at the next model step, or queue if the turn has finished"
               >
                 Steer

@@ -30,6 +30,11 @@ class DuplexSettings(BaseModel):
     loudness_milli: int = Field(default=15, ge=1, le=200)
     echo_match_percent: int = Field(default=55, ge=20, le=95)
     hearing_window_s: int = Field(default=30, ge=2, le=30)
+    # Always listening, but after this much quiet a turn must carry her name (or "Jaeger").
+    wake_word: bool = True
+    wake_after_s: int = Field(default=45, ge=5, le=3600)
+    wake_words: str = Field(default="", max_length=200)
+    camera: Literal["off", "asked", "always"] = "asked"
     backchannels: str = Field(default="yeah yes yep yup uh huh mm hmm mhm mmhmm ok okay right sure i see got it oh wow cool nice really", max_length=400)
 
 

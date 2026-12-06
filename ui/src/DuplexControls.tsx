@@ -9,6 +9,7 @@ const DEFAULTS: Options = {method:"dynamic",sustained_ms:260,neural_vad:true,
   echo_guard:true,speculative_hearing:true,aec:true,onset_ms:60,cut_after_ms:900,duck_percent:25,
   end_silence_ms:650,early_end_ms:300,early_decode_ms:100,min_speech_ms:220,start_percent:30,end_percent:30,
   loudness_milli:15,echo_match_percent:55,hearing_window_s:30,
+  wake_word:true,wake_after_s:45,wake_words:"",camera:"asked",
   backchannels:"yeah yes yep yup uh huh mm hmm mhm mmhmm ok okay right sure i see got it oh wow cool nice really"};
 // Every number the listening loop uses: [key, label, unit, min, max, what it trades].
 const KNOBS = [
@@ -72,6 +73,22 @@ export function DuplexControls({voice,disabled=false,advanced=false,onChange}: {
       options.method==="dynamic"?"Lowers its voice when it hears you. Stops after about a second of speech or a recognized request; “yeah” and “uh-huh” let it continue.":
       options.method==="onset"?"Fastest response, but brief sounds can cut it off.":"Requires a longer stretch of speech before cutting playback."}
       {" "}The microphone stays active in every method. “Stop speaking” remains available.</small>
+    <label className="chat-toggle"><span>Need its name after a quiet spell</span><input type="checkbox" checked={options.wake_word}
+      onChange={e=>option({wake_word:e.target.checked})}/></label>
+    {options.wake_word && <>
+      <label>Quiet before the name is needed again<select value={options.wake_after_s} onChange={e=>option({wake_after_s:Number(e.target.value)})}>
+        {Array.from(new Set([15,30,45,90,180,600,options.wake_after_s])).sort((a,b)=>a-b).map(s=><option key={s} value={s}>{s<120?`${s} s`:`${s/60} min`}</option>)}
+      </select></label>
+      <label>Extra names it answers to
+        <input type="text" maxLength={200} placeholder="nova omni" key={options.wake_words} defaultValue={options.wake_words}
+          onBlur={e=>{if(e.target.value!==options.wake_words)option({wake_words:e.target.value});}}/></label>
+      <small>Always listening. Mid-conversation you just talk; after the quiet spell start or end with “Jaeger”, “hey computer” or one of your names. Typing never needs it.</small>
+    </>}
+    <label>Camera<select value={options.camera} onChange={e=>option({camera:e.target.value as Options["camera"]})}>
+      <option value="asked">Looks when you ask (“what do you see?”)</option>
+      <option value="always">Looks on every turn (slower)</option>
+      <option value="off">Off</option>
+    </select></label>
     <details><summary>Compare hearing filters</summary>
       {([['neural_vad','Neural speech detection (off: loudness only)'],['aec','Speaker echo cancellation'],
          ['echo_guard','Matching-waveform echo rejection'],['speculative_hearing','Early transcription']] as const).map(([key,label])=>

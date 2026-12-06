@@ -102,7 +102,15 @@ def _start_runtime(self, *, model_override=None, with_voice=True):
         self.engine.load()
         self.engine.set_barge_mode(v.barge_mode)
         if v.microphone_enabled:
-            self._open_microphone(v.input_device)
+            # Off the startup path: macOS can hold the first open behind its permission prompt, and the
+            # app must be usable (typing, settings) meanwhile.
+            # ponytail: no lock against a shutdown during that prompt; add one if restarts ever race it.
+            def listen(engine=self.engine):
+                try:
+                    if self.engine is engine: self._open_microphone(v.input_device)
+                except Exception as error:
+                    self.emit("status", f"Microphone unavailable: {error}")
+            threading.Thread(target=listen, daemon=True, name="open-microphone").start()
     else:
         # Served models don't generate or spend tokens during warmup.
         self.runtime.warmup(session_key=self.session)
