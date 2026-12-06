@@ -9,7 +9,7 @@ const DEFAULTS: Options = {method:"dynamic",sustained_ms:260,neural_vad:true,
   echo_guard:true,speculative_hearing:true,aec:true,onset_ms:60,cut_after_ms:900,duck_percent:25,
   end_silence_ms:650,early_end_ms:300,early_decode_ms:100,min_speech_ms:220,start_percent:30,end_percent:30,
   loudness_milli:15,echo_match_percent:55,hearing_window_s:30,
-  wake_word:true,wake_after_s:45,wake_words:"",camera:"asked",
+  wake_word:true,wake_after_s:45,wake_words:"",camera:"asked",room_aware:true,
   backchannels:"yeah yes yep yup uh huh mm hmm mhm mmhmm ok okay right sure i see got it oh wow cool nice really"};
 // Every number the listening loop uses: [key, label, unit, min, max, what it trades].
 const KNOBS = [
@@ -84,6 +84,9 @@ export function DuplexControls({voice,disabled=false,advanced=false,onChange}: {
           onBlur={e=>{if(e.target.value!==options.wake_words)option({wake_words:e.target.value});}}/></label>
       <small>Always listening. Mid-conversation you just talk; after the quiet spell start or end with “Jaeger”, “hey computer” or one of your names. Typing never needs it.</small>
     </>}
+    <label className="chat-toggle"><span>Stay quiet when I talk to someone else</span><input type="checkbox" checked={options.room_aware}
+      onChange={e=>option({room_aware:e.target.checked})}/></label>
+    <small>Without its name, it judges whether your words were meant for it, and remembers what it overheard for when you do ask.</small>
     <label>Camera<select value={options.camera} onChange={e=>option({camera:e.target.value as Options["camera"]})}>
       <option value="asked">Looks when you ask (“what do you see?”)</option>
       <option value="always">Looks on every turn (slower)</option>

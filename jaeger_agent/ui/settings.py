@@ -35,6 +35,7 @@ class DuplexSettings(BaseModel):
     wake_after_s: int = Field(default=45, ge=5, le=3600)
     wake_words: str = Field(default="", max_length=200)
     camera: Literal["off", "asked", "always"] = "asked"
+    room_aware: bool = True
     backchannels: str = Field(default="yeah yes yep yup uh huh mm hmm mhm mmhmm ok okay right sure i see got it oh wow cool nice really", max_length=400)
 
 
