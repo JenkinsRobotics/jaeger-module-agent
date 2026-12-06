@@ -5,7 +5,7 @@ import './stream.css';
 
 const RETRY_MS = 1500;
 
-async function* frames(url: string, signal: AbortSignal) {
+export async function* frames(url: string, signal: AbortSignal) {
   const reply = await fetch(url, { signal });
   if (!reply.ok || !reply.body) throw new Error((await reply.json().catch(() => ({}))).error ?? 'There is no stream to show.');
   const reader = reply.body.getReader();

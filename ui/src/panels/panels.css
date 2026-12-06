@@ -1,0 +1,16 @@
+/* The panel menu's rows: a view's name (pressed when shown), then its two move buttons. */
+.panel-choice { display: flex; align-items: center; gap: 2px; }
+.panel-choice .nx-row { flex: 1; min-width: 0; }
+.panel-choice > button:not(.nx-row) { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--aether-color-text-dim); cursor: pointer; --nx-icon: 14px; }
+.panel-choice > button:not(.nx-row):hover:not(:disabled) { background: var(--aether-color-bg-hover); color: var(--aether-color-text); }
+.panel-choice > button:disabled { opacity: .3; cursor: default; }
+.panel-choice > button:focus-visible { outline: 2px solid var(--aether-color-border-focus, var(--aether-color-accent)); outline-offset: -2px; }
+
+/* Rounded panels: each view is a card with a gap around it, as in the Studio. Square (the default) is panes.css. */
+[data-panels="rounded"] .page-body:has(> .panes) { padding: 10px; }
+[data-panels="rounded"] .pane { border: 1px solid var(--aether-color-border-subtle); border-radius: 14px; background: var(--aether-color-bg-panel); overflow: hidden; }
+[data-panels="rounded"] .pane-split { width: 10px; margin: 0; background: none; }
+[data-panels="rounded"] .pane-split:hover, [data-panels="rounded"] .pane-split:active, [data-panels="rounded"] .pane-split:focus-visible { background: linear-gradient(var(--aether-color-accent), var(--aether-color-accent)) center / 2px calc(100% - 28px) no-repeat; }
+@media (max-width: 760px) { [data-panels="rounded"] .panes { gap: 10px; } [data-panels="rounded"] .pane-slot + .pane-slot { border-top: 0; } }
+/* Stacked on a narrow window, any view may now come first: none collapses to nothing. */
+@media (max-width: 760px) { .pane-slot { min-height: 260px; } }

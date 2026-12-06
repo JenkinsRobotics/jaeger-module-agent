@@ -1,27 +1,14 @@
 /** The avatar view's framing and action buttons: how she is seen (turn, whole body, closer), and what this look can be told to do. */
 import { useEffect, useRef, useState } from "react";
-import { api } from "./api";
 import { Icon } from "./app-shell/AppShell";
-
-type View = { turn: number; full: boolean; zoom: number; can?: { turn?: boolean; full?: boolean } };
-type Tools = { view: View | null; offers: Partial<Record<"emotions" | "reactions" | "actions", string[]>> };
+import type { AvatarToolsState, View } from "./useAvatarTools";
 
 const TURNS: [number, string][] = [[0, "Front"], [0.65, "Three-quarter"], [1.5708, "Side"], [3.14159, "Back"]];
 const KINDS = [["emotions", "emotion", "Feelings"], ["reactions", "reaction", "Reactions"], ["actions", "action", "Actions"]] as const;
 
-/** `look` changes when the avatar does, so the buttons are the new look's. */
-export function AvatarTools({ look }: { look: string }) {
-  const [tools, setTools] = useState<Tools>({ view: null, offers: {} });
+export function AvatarTools({ tools }: { tools: AvatarToolsState }) {
   const [open, setOpen] = useState<"" | "framing" | "actions">("");
   const opener = useRef<HTMLButtonElement | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let current = true;
-    const load = () => api<Tools>("/api/avatar/tools").then(next => { if (current) setTools(next); }, () => undefined);
-    void load();
-    const again = setTimeout(load, 4000);        // a live look says what it offers once its page has loaded
-    return () => { current = false; clearTimeout(again); };
-  }, [look]);
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { if (!(e.target as Element).closest?.(".avatar-float")) setOpen(""); };
@@ -29,11 +16,8 @@ export function AvatarTools({ look }: { look: string }) {
     document.addEventListener("keydown", escape); document.addEventListener("pointerdown", away);
     return () => { document.removeEventListener("keydown", escape); document.removeEventListener("pointerdown", away); };
   }, [open]);
-  const view = tools.view;
-  const frame = (change: Partial<View>) => api<View>("/api/avatar/view", change)
-    .then(next => { setError(""); setTools(t => ({ ...t, view: t.view ? { ...t.view, ...next } : t.view })); }, e => setError((e as Error).message));
-  const act = (op: string, value: string) => api<{ ok: boolean; error?: string }>("/api/avatar/act", { op, value })
-    .then(result => setError(result.ok ? "" : result.error || "She could not do that"), e => setError((e as Error).message));
+  const { view, error, act } = tools;
+  const frame = (change: Partial<View>) => tools.frame(change);
   const offered = KINDS.filter(([key]) => tools.offers[key]?.length);
   return <>
     {view ? <button type="button" aria-label="Framing" title="Framing" aria-expanded={open === "framing"} onClick={e => { opener.current = e.currentTarget; setOpen(open === "framing" ? "" : "framing"); }}><Icon name="frame" /></button> : null}

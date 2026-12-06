@@ -9,6 +9,30 @@ from ..core.config import AgentConfig
 from ..core.integrations import Integration
 
 
+class DuplexSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    method: Literal["onset", "sustained", "words", "dynamic"] = "dynamic"
+    sustained_ms: int = Field(default=260, ge=80, le=1200)
+    neural_vad: bool = True
+    echo_guard: bool = True
+    speculative_hearing: bool = True
+    aec: bool = True
+    # Timings and thresholds of the listening loop; the engine holds the same ranges.
+    onset_ms: int = Field(default=60, ge=20, le=400)
+    cut_after_ms: int = Field(default=900, ge=300, le=3000)
+    duck_percent: int = Field(default=25, ge=0, le=100)
+    end_silence_ms: int = Field(default=650, ge=200, le=2000)
+    early_end_ms: int = Field(default=300, ge=100, le=2000)
+    early_decode_ms: int = Field(default=100, ge=40, le=1000)
+    min_speech_ms: int = Field(default=220, ge=60, le=1000)
+    start_percent: int = Field(default=30, ge=5, le=95)
+    end_percent: int = Field(default=30, ge=5, le=95)
+    loudness_milli: int = Field(default=15, ge=1, le=200)
+    echo_match_percent: int = Field(default=55, ge=20, le=95)
+    hearing_window_s: int = Field(default=30, ge=2, le=30)
+    backchannels: str = Field(default="yeah yes yep yup uh huh mm hmm mhm mmhmm ok okay right sure i see got it oh wow cool nice really", max_length=400)
+
+
 class VoiceSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     enabled: bool = False
@@ -18,10 +42,16 @@ class VoiceSettings(BaseModel):
     hearing: str = "base.en"
     input_device: int | str | None = None
     output_device: int | str | None = None
+    # Where the voice goes: this machine's sound card (output_device), a client that plays the audio tap
+    # (GET /api/realtime/audio), or nowhere. The last two keep a speaker's time without making a sound.
+    output: Literal["device", "stream", "none"] = "device"
+    output_latency_ms: float = Field(default=0.0, ge=-500, le=2000)   # how late the speaker is, for the playback position
+    expression_cues: bool = False     # the model may write <emotion:x>, <gesture:x>, <gaze:x>; they go to the body, unspoken
     audio_mode: Literal["plain", "structured", "quasi", "full"] = "structured"
     output_mode: Literal["speech", "dynamic", "mirror"] = "speech"
     wake_required: bool = False
     barge_mode: Literal["stop", "continue"] = "stop"
+    duplex: DuplexSettings = Field(default_factory=DuplexSettings)
     structured_context: bool = True
     vision_enabled: bool = False
     kokoro_language: str = Field(default="a", min_length=1, max_length=16)

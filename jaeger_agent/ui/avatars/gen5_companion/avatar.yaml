@@ -1,0 +1,79 @@
+schema: avatar/v1
+avatar: gen5_companion
+name: Gen5 Companion
+version: 1.0.0
+description: The green Gen5 demo face, with speech-driven mouth, gaze, blinks, nod,
+  wave and shake. Portable procedural avatar; no Gen5 runtime dependency.
+default_profile: companion
+default_representation: green_face
+profiles:
+  companion:
+    card: card.png
+    character:
+      name: Gen5 Companion
+      description: A calm, clear robotics companion.
+      author: Jenkins Robotics
+      license: Apache-2.0
+      identity:
+        voice_id: af_heart
+        role: robotics companion
+        voice_tone: calm and clear
+      prompt:
+        custom_instructions: Be concise and honest. Use tools for requested actions
+          and report only verified outcomes.
+representations:
+  green_face:
+    name: "Green face \xB7 live controls"
+    format: character/v1
+    root: .
+    presentation:
+      kind: procedural
+      render:
+        adapter: math
+        asset: face.py
+        framing: fit
+      expressions:
+        neutral:
+          params:
+            emotion: neutral
+        listening:
+          params:
+            emotion: listening
+        thinking:
+          params:
+            emotion: thinking
+        joy:
+          params:
+            emotion: joy
+        sad:
+          params:
+            emotion: sad
+        surprised:
+          params:
+            emotion: surprised
+        confused:
+          params:
+            emotion: confused
+        sleepy:
+          params:
+            emotion: sleepy
+      default_expression: neutral
+      default_mouth: ''
+      controls:
+        emotions:
+        - neutral
+        - listening
+        - thinking
+        - joy
+        - sad
+        - surprised
+        - confused
+        - sleepy
+        reactions:
+        - blink
+        - wink
+        actions:
+        - nod
+        - wave
+        - shake
+sources: {}

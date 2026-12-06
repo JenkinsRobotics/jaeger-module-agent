@@ -70,6 +70,8 @@ class AudioIO:
     _AGC_TARGET = 0.06
     _AGC_MAX = 12.0
 
+    gain = 1.0
+
     def __init__(self, input_device=None, output_device=None) -> None:
         if pyaec is None:
             raise RuntimeError(
@@ -85,6 +87,7 @@ class AudioIO:
             ) from exc
         self.q: queue.Queue[np.ndarray] = queue.Queue()
         self.paused = False           # contract parity; quasi never pauses
+        self.echo_cancellation = True
         self._play_q: queue.Queue[np.ndarray] = queue.Queue()
         self._current_chunk = np.zeros(0, dtype=np.int16)
         self._mic_pending: list[np.ndarray] = []
@@ -139,6 +142,8 @@ class AudioIO:
             n_filled += take
         self._current_chunk = (np.zeros(0, dtype=np.int16) if self._barged
                                else cur)
+        if self.gain != 1.0:                 # ducked while the person is heard;
+            out = (out * self.gain).astype(np.int16)   # AEC reference below sees the same samples
         outdata[:, 0] = out
         self._playing = (n_filled > 0 or len(cur) > 0
                          or not self._play_q.empty())
@@ -149,6 +154,8 @@ class AudioIO:
         cleaned = self._aec.cancel_echo(
             mic16.astype(np.int16).tolist(),
             ref16.astype(np.int16).tolist())
+        if not self.echo_cancellation:
+            cleaned = mic16.astype(np.int16)
         self._mic_pending.append(np.asarray(cleaned, dtype=np.int16))
         if len(self._mic_pending) >= AEC_FRAMES_PER_VAD:
             bundled = np.concatenate(self._mic_pending[:AEC_FRAMES_PER_VAD])

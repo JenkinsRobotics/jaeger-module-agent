@@ -59,11 +59,14 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=8791)
     ap.add_argument("--state-dir", type=Path, default=Path.home() / ".jaeger/agent")
     ap.add_argument("--runtime-python", default=sys.executable)
+    ap.add_argument("--runtime-factory", default=None, help="Installed backend package.module:factory")
     ap.add_argument("--rich-tui", action="store_true", help="Open the original Rich TUI surface")
     ap.add_argument("--page", choices=sorted(PAGES), default="chat")
     ap.add_argument("--project", type=Path, default=None, help="A robot project's folder: its packs, assets and avatar.toml (project.py)")
     ap.add_argument("--name", default=None, help="The robot's name in a new state folder, and the windows' title unless --title is given")
     ap.add_argument("--title", default=None, help="The windows' title, for an app whose name is not its robot's")
+    ap.add_argument("--ui", type=Path, default=None, help="Serve an app's own build of the pages from this folder")
+    ap.add_argument("--routes", action="append", default=[], metavar="MODULE", help="A module with the app's own routes; may be given again")
     args = ap.parse_args(argv)
     import webview  # optional desktop extra; never imported by embedded runtime
     webview.settings["ALLOW_DOWNLOADS"] = True  # Workspace exports use the native save dialog.
@@ -88,8 +91,11 @@ def main(argv=None):
         from .service_process import ServiceProcess
         service = ServiceProcess([args.runtime_python, "-m", "jaeger_agent.ui", "--no-open", "--start",
                                   "--port", str(args.port), "--state-dir", str(root),
+                                   *(["--runtime-factory", args.runtime_factory] if args.runtime_factory else []),
                                    *(["--project", str(args.project.expanduser().resolve())] if args.project else []),
-                                   *(["--name", args.name] if args.name else [])],
+                                   *(["--name", args.name] if args.name else []),
+                                   *(["--ui", str(args.ui.expanduser().resolve())] if args.ui else []),
+                                   *[part for name in args.routes for part in ("--routes", name)]],
                                  env, log, client, root, logger)
         service.start()
     def inset(path):   # on macOS the page draws under the title bar (titlebar.py)

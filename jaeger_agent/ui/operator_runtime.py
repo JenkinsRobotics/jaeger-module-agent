@@ -49,9 +49,12 @@ def _start_runtime(self, *, model_override=None, with_voice=True):
             raise RuntimeError("Voice must run on the owning process's main thread; use python -m jaeger_agent.ui")
         from ..core.engine import GemmaMultimodal
         from ..core.config import MultimodalConfig
-        from ..core.audio import Speaker
+        from ..core.audio import Silent, Speaker
+        import json
         v = voice_settings
         def event(e):
+            if e.kind == "realtime":     # its own stream (GET /api/realtime/events); the pages' /events is as it was
+                return self.realtime.write(f"data: {json.dumps({'type': e.text, **e.data}, default=str)}\n\n".encode())
             if e.kind == "audio":
                 return  # audio plays on this robot; never duplicate it in the operator browser
             if e.kind in {"mic", "voiced"}:
@@ -82,14 +85,20 @@ def _start_runtime(self, *, model_override=None, with_voice=True):
         defaults = MultimodalConfig()
         from ..core import context
         context.STRUCTURED_CONTEXT = v.structured_context
-        self.engine = GemmaMultimodal(runtime=self.runtime, on_event=event, want_vision=v.vision_enabled,
+        engine_factory = getattr(self.runtime, "create_multimodal_engine", GemmaMultimodal)
+        self.engine = engine_factory(runtime=self.runtime, on_event=event, want_vision=v.vision_enabled,
             config=MultimodalConfig(output_mode=mode, wake_required=v.wake_required,
                 audio_mode=v.audio_mode, kokoro_language=v.kokoro_language,
                 silero_model_path=v.silero_model_path or defaults.silero_model_path,
                 vision_mmproj_path=v.vision_mmproj_path or defaults.vision_mmproj_path,
                 session_key=self.session, stt_model=v.hearing, kokoro_voice=v.voice,
-                input_device=v.input_device, output_device=v.output_device),
-            output_mode=mode, outputs=[Speaker(v.output_device), self.avatar])
+                input_device=v.input_device, output_device=v.output_device,
+                output_latency_ms=v.output_latency_ms, expression_cues=v.expression_cues),
+            output_mode=mode, play=v.output == "device",
+            outputs=[Speaker(v.output_device) if v.output == "device" else Silent(), self.avatar])
+        self.engine.timeline.tap = self.tap
+        if callable(getattr(self.engine, "configure_duplex", None)):
+            self.engine.configure_duplex(v.duplex.model_dump())
         self.engine.load()
         self.engine.set_barge_mode(v.barge_mode)
         if v.microphone_enabled:
@@ -126,6 +135,10 @@ def _shutdown_runtime(self):
 
 
 def _open_microphone(self, device):
+    open_capture = getattr(self.engine, "open_microphone", None)
+    if callable(open_capture):
+        self.microphone = open_capture(device)
+        return
     import sounddevice
     frames = queue.Queue(maxsize=32)
     self.audio_stop.clear()

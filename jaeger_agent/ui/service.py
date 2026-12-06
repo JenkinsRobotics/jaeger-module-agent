@@ -62,6 +62,13 @@ class Operator:
         from .deepthink import DeepThink
         self.deepthink = DeepThink(self)
         self.events = deque(maxlen=1000)
+        from ..core.timeline import Feed, frame
+        # The realtime contract's two streams. They belong to the service, so a reader stays connected while the
+        # voice engine is started again.
+        self.realtime = Feed(b": keepalive\n\n")
+        self.tap = Feed(frame({"type": "keepalive"}))
+        self.clips: dict[str, dict] = {}      # ready sound waiting for its turn to be played (operator_jobs.play)
+        self.progress = ""                    # the last thing start-up said it was doing
         self.event_id = 0
         self.listeners = set()
         self.jobs = queue.Queue(maxsize=16)
@@ -88,6 +95,8 @@ class Operator:
         with self.lock:
             if event == 'approval':
                 self.work_metrics.sample()
+            if event == 'status':
+                self.progress = str(text)
             if event == 'state' and text in {'thinking', 'speaking', 'listening'}:
                 self.phase = text
             elif event == 'user':
@@ -215,6 +224,10 @@ class Operator:
 
     def perform(self, script):
         return operator_jobs.perform(self, script)
+
+
+    def play(self, **clip):
+        return operator_jobs.play(self, **clip)
 
 
     def stop(self):

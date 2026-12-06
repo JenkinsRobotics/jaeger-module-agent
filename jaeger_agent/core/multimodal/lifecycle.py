@@ -66,6 +66,16 @@ def switch_session(self, session_key: str, extra_prompt: str = "", *,
                 self.node_llm.load(None, self._say, system_prompt=self._system_prompt())
 
 
+def set_voice(self, voice: str) -> None:
+    """Speak as ``voice`` from now on, between turns. ``provider:voice`` names another voice system: only the voice
+    part is opened again, and the model, hearing and conversation stay as they are. A voice that cannot be opened
+    raises and the one before it stays."""
+    with self._floor:
+        self.node_tts.set_voice(voice)
+        self.tts = self.node_tts.tts
+    self._emit("session", "Voice", voice)
+
+
 def observe(self, events):
     """Send model/tool activity to the host's event observer before loading."""
     self.node_llm.runtime.start(events=events)
@@ -125,6 +135,7 @@ def report(self) -> dict:
 def force_listen(self) -> None:
     """Cut current playback/generation and return the floor to input."""
     self._force_listen_evt.set()
+    self.timeline.cut()               # said before anything else: a mouth closes now
     runtime = getattr(self.node_llm, "runtime", None)
     interrupt = getattr(runtime, "interrupt", None)
     if callable(interrupt):

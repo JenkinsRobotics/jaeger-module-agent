@@ -13,6 +13,12 @@ from jaeger_agent.core.policy import KOKORO_LANG, KOKORO_VOICE, TTS_RATE
 SHORT_CLIP_CHARS = 12
 
 
+def _named(voice: str) -> tuple[str, str]:
+    """``provider:voice`` as its two parts; a plain voice has no provider (the slot's own module)."""
+    provider, colon, name = voice.partition(":")
+    return (provider, name) if colon else ("", voice)
+
+
 class MouthKokoro:
     def __init__(self) -> None:
         self.tts = None
@@ -21,22 +27,31 @@ class MouthKokoro:
         self._opened = KOKORO_VOICE         # the voice the module was opened with: its own default
         self._short: dict[tuple, list] = {} # short clips by (voice, feeling, text), kept once made: "Oh," is instant the second time
         self._acts = False                  # the module's synth takes a feeling
+        self.provider = ""                  # which voice system is open: "" is the slot's own module
+        self._language = KOKORO_LANG
 
     def load(self, say=print, *, voice: str = KOKORO_VOICE,
              language: str = KOKORO_LANG) -> None:
         from jaeger_agent.core.parts import open_part
 
         say("loading voice…")
-        self.voice = self._opened = voice
-        self._short = {}
+        provider, name = _named(voice)
         try:
-            self.tts, info = open_part("tts", "open_voice", voice=voice, language=language)
+            tts, info = open_part("tts", "open_voice", provider=provider, voice=name, language=language)
         except SystemExit as exc:
             # A language-asset downloader calling sys.exit would end the
             # host's boot thread without reporting anything.
             raise RuntimeError("the voice module could not be initialized") from exc
-        self.info = {**info, "model": voice}
+        # Only now is the voice before it let go: one that failed to open leaves it speaking.
+        old, self.tts = self.tts, tts
+        self.provider, self._language = provider, language
+        self.voice = self._opened = name
+        self._short = {}
+        self.info = {**info, "model": name, **({"provider": provider} if provider else {})}
         self._acts = "feeling" in inspect.signature(self.tts.synth).parameters
+        close = getattr(old, "close", None)
+        if callable(close) and old is not tts:
+            close()
 
     def sounds(self) -> list:
         """The sounds that are not words (laugh, giggle...) the voice module has real recordings of in the voice now set,
@@ -51,9 +66,14 @@ class MouthKokoro:
 
     def set_voice(self, voice: str) -> None:
         """Speak as ``voice`` from now on — another character has the floor.
-        The module stays loaded; only the voice it is asked for changes."""
-        self.voice = voice
-        self.info = {**self.info, "model": voice}
+        The module stays loaded; only the voice it is asked for changes. A voice
+        of another provider (``provider:voice``) opens that voice system in its
+        place: the one part, nothing else."""
+        provider, name = _named(voice)
+        if provider != self.provider:
+            return self.load(lambda _msg: None, voice=voice, language=self._language)
+        self.voice = name
+        self.info = {**self.info, "model": name}
 
     def synth(self, text: str, *, voice: str | None = None, feeling: str = ""):
         """Yield float32 mono chunks at the module's sample rate, in the set
@@ -63,6 +83,11 @@ class MouthKokoro:
         body shows: "joy", "sad"); it goes to a module whose ``synth`` takes
         one, and what it does with the name is the module's and the
         character's business. Other modules read the line as before."""
+        if voice:                           # a line's own voice is one of the open provider's
+            provider, name = _named(voice)
+            if provider and provider != self.provider:
+                raise ValueError(f"The '{provider}' voice system is not the one that is open")
+            voice = name
         voice = voice or self.voice
         feeling = feeling if self._acts else ""
         key = (voice, feeling, text)

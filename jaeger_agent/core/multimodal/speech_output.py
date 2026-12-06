@@ -8,13 +8,14 @@ import queue
 import threading
 import time
 import numpy as np
-from .. import scene
+from .. import outputs, scene
 from ..context import (
     SELF_ECHO_WINDOW_S,
     TurnAnnotator,
     _SELF_VOICE,
 )
 from ..policy import (
+    FRAME_MS,
     SAMPLE_RATE,
     TTS_RATE,
 )
@@ -53,6 +54,40 @@ def read_aloud(self, text: str) -> None:
             self._emit("state", "listening")
 
 
+def play_audio(self, sound, rate: int, *, marks=(), cues=(), text: str = "") -> None:
+    """Ready sound through the same mouth as her own voice: the same outputs, the same realtime events, and it
+    stops when she is cut. ``sound`` is mono float32 at ``rate`` Hz (brought to the voice's own rate here);
+    ``marks`` are its lip marks ``[start_s, end_s, kind]`` and ``cues`` its moves
+    ``{"at": seconds, "call": {...}}``, both from the sound's start; ``text`` is what it says, for captions.
+    No model, no tools, and the conversation is not changed."""
+    clip = np.asarray(sound, dtype=np.float32).reshape(-1)
+    own = self.sample_rate
+    if rate != own and len(clip):
+        try:
+            from scipy.signal import resample_poly
+        except ImportError as exc:
+            raise RuntimeError(
+                f"scipy is required to play {rate} Hz sound through a {own} Hz voice; install jaeger-agent[multimodal]"
+            ) from exc
+        clip = resample_poly(clip, own, rate).astype(np.float32)
+    if not len(clip):
+        raise ValueError("There is no sound to play")
+    clip = clip.view(scene.Clip)
+    clip.marks, clip.cues, clip.text = [list(mark) for mark in marks], list(cues), text
+    with self._turn(), self._respond_lock:
+        self._force_listen_evt.clear()
+        self._emit("state", "speaking")
+        try:
+            self._speak([clip])
+        finally:
+            self._emit("state", "listening")
+
+
+def _said(line) -> str:
+    """The words of a thing to voice; ready sound says what it was given as its text."""
+    return getattr(line, "text", "") if isinstance(line, np.ndarray) else str(line)
+
+
 def feel(self, feeling: str) -> None:
     """How she feels, for the rest of this turn. A body's tool says it when
     the body has taken the feeling, and the voice is told with every line
@@ -73,9 +108,11 @@ def _voice(self, text: str):
 def _sound_of(self, line):
     """A line's sound from the voice, chunk by chunk; a scene's line whole,
     with its cues on it."""
+    if isinstance(line, np.ndarray):      # ready sound (play_audio): it is its own one chunk
+        return [line]
     if isinstance(line, scene.Line):
         for cue in line.cues:             # a feeling set before the line is the line's; one put on a word is a move
-            if cue.get("emotion") and not cue.get("on"):
+            if cue.get("emotion") and not cue.get("on") and not cue.get("share"):
                 self.feel(cue["emotion"])
         return scene.voiced(line, self._voice, self.sample_rate)
     return self._voice(line)
@@ -124,6 +161,8 @@ def _speak_duplex(self, sentences) -> None:
                     and monitor.feed(fr)):
                 io.interrupt_playback()
                 state["barged"] = True
+                loud = [is_loud for is_loud, _ in monitor._recent]     # from their first loud frame to the cut
+                self.timeline.cut("barge", (len(loud) - loud.index(True)) * FRAME_MS)
 
     w = threading.Thread(target=_watch, daemon=True)
     w.start()
@@ -131,18 +170,21 @@ def _speak_duplex(self, sentences) -> None:
         for text in sentences:
             if state["barged"] or self._force_listen_evt.is_set():
                 break
-            self._last_spoken = f"{self._last_spoken} {text}".strip()
+            said = _said(text)
+            self._last_spoken = f"{self._last_spoken} {said}".strip()
             for chunk24 in self._sound_of(text):
                 if state["barged"] or self._force_listen_evt.is_set():
                     break
                 self._first_audio()
                 played.append(chunk24)
                 self._sounded += len(chunk24) / rate
-                self._emit("audio", text, chunk24)
+                self._emit("audio", said, chunk24)
                 if self.play:
                     io.play_chunk(chunk24, rate)
                 for out in self.outputs:
                     out.play(chunk24, rate)
+                if not (state["barged"] or self._force_listen_evt.is_set()):
+                    self.timeline.chunk(said, chunk24, rate)
         while (self.play and io.is_playing() and not state["barged"]
                and not self._force_listen_evt.is_set()):
             time.sleep(0.02)
@@ -150,6 +192,7 @@ def _speak_duplex(self, sentences) -> None:
     finally:
         state["stop"] = True
         w.join(timeout=0.5)
+        self.timeline.end()
         if played:
             try:
                 from scipy.signal import resample_poly
@@ -189,6 +232,8 @@ def _speak(self, text) -> None:
     if not text or self._force_listen_evt.is_set() or self._gone():
         return
     sentences = [text] if isinstance(text, str) else text
+    # A sentence's expression cues leave its words here and ride on its sound (outputs.cued).
+    sentences = (outputs.cued(line) if type(line) is str else line for line in sentences)
     if self._io is not None:
         return self._speak_duplex(sentences)
     self._last_spoken = ""
@@ -202,15 +247,20 @@ def _speak(self, text) -> None:
         for sentence in sentences:
             if self._force_listen_evt.is_set():
                 break
-            self._last_spoken = f"{self._last_spoken} {sentence}".strip()
+            said = _said(sentence)
+            self._last_spoken = f"{self._last_spoken} {said}".strip()
             for chunk in self._sound_of(sentence):
                 if self._force_listen_evt.is_set():
                     break
                 self._first_audio()
                 self._sounded += len(chunk) / rate
-                self._emit("audio", sentence, chunk)
+                self._emit("audio", said, chunk)
                 for out in self.outputs:
+                    if self._force_listen_evt.is_set():
+                        break             # cut while the chunk before was being heard: this one is not started
                     out.play(chunk, rate)
+                if not self._force_listen_evt.is_set():
+                    self.timeline.chunk(said, chunk, rate)    # now, as the output takes it: the events keep its clock
                 started = True
         if started and self.outputs:
             for out in self.outputs:
@@ -223,5 +273,6 @@ def _speak(self, text) -> None:
             self._pre.clear()
             self._residue = np.zeros(0, dtype=np.float32)
             self.drain_input()
+        self.timeline.end()
         self.speaking.clear()
         self._last_spoken_at = time.time()

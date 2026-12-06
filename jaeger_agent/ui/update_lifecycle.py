@@ -16,10 +16,12 @@ def server_command(args, root):
     for flag in ("no_open", "start"):
         if getattr(args, flag, False):
             command.append("--" + flag.replace("_", "-"))
-    for name in ("model", "hearing", "project", "name"):
-        value = getattr(args, name, None)
+    for name in ("model", "hearing", "project", "name", "ui", "runtime-factory"):
+        value = getattr(args, name.replace("-", "_"), None)
         if value:
             command.extend(["--" + name, str(value)])
+    for name in getattr(args, "routes", None) or []:
+        command.extend(["--routes", name])
     return command
 
 
@@ -39,10 +41,12 @@ def desktop_command(args, root, title):
         "--page",
         "updates",
     ]
-    for name in ("project", "name"):
-        value = getattr(args, name, None)
+    for name in ("project", "name", "ui", "runtime-factory"):
+        value = getattr(args, name.replace("-", "_"), None)
         if value:
             command.extend(["--" + name, str(value)])
+    for name in getattr(args, "routes", None) or []:
+        command.extend(["--routes", name])
     if args.rich_tui:
         command.append("--rich-tui")
     return command

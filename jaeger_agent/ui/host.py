@@ -224,13 +224,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self.trusted(mutation=True):
             return
         try:
+            from . import routes
+            path = urlsplit(self.path).path
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= MAX_BODY:
+            if not 0 < length <= routes.limit(path, MAX_BODY):   # a route may take more than the rest (routes.LIMITS)
                 return self.reply(413, {"error": "Invalid request size"})
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError("Expected a JSON object")
-            path = urlsplit(self.path).path
             if self.route('POST', path, data):
                 return
             if self.app is None:
@@ -317,6 +318,20 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(500, {"error": str(exc)[:500]})
 
 
+def use_ui(folder):
+    """Serve an app's own build of the pages from `folder` instead of the bundled one. Its `identity/` folder, if it
+    has one with an icons.json, is where the app and menu bar icons come from."""
+    global STATIC
+    folder = Path(folder).expanduser().resolve()
+    if not (folder / "index.html").is_file():
+        raise ValueError(f"No index.html in {folder}")
+    STATIC = folder
+    if (folder / "identity/icons.json").is_file():
+        from . import identity
+        identity.ASSETS = folder / "identity"
+        identity.catalog.cache_clear()
+
+
 def create_server(operator, port=8791, *, screen=None):
     server = OperatorHTTPServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
@@ -334,15 +349,27 @@ def main(argv=None):
     ap.add_argument("--state-dir", type=Path, default=Path.home() / ".jaeger/agent")
     ap.add_argument("--no-open", action="store_true")
     ap.add_argument("--start", action="store_true", help="Start the configured model immediately")
+    ap.add_argument("--runtime-factory", default=None, help="Installed backend package.module:factory; retains the standard Operator and UI")
     ap.add_argument("--model", default=None, help="Override the configured provider model id")
     ap.add_argument("--hearing", default=None, help="Override the configured speech recognition model")
     ap.add_argument("--project", type=Path, default=None, help="A robot project's folder: its packs, assets and avatar.toml (project.py)")
     ap.add_argument("--name", default=None, help="The robot's name in a new state folder")
+    ap.add_argument("--ui", type=Path, default=None, help="Serve an app's own build of the pages from this folder")
+    ap.add_argument("--routes", action="append", default=[], metavar="MODULE",
+                    help="An importable module with the app's own routes (routes/__init__.py); may be given again")
     args = ap.parse_args(argv)
+    if args.ui:
+        use_ui(args.ui)                 # before settings are read: they name icons from it
+    for name in args.routes:
+        import importlib
+        from . import routes
+        routes.register(importlib.import_module(name))
     if args.project:
         from .project import seed
         seed(args.state_dir, args.project, args.name)
-    operator = Operator(args.state_dir, background=False)
+    from ..core.node import resolve_runtime_factory
+    factory = resolve_runtime_factory(args.runtime_factory) if args.runtime_factory else None
+    operator = Operator(args.state_dir, background=False, runtime_factory=factory)
     operator.project = args.project.expanduser().resolve() if args.project else None
     if args.model:
         operator.settings.agent.model = args.model

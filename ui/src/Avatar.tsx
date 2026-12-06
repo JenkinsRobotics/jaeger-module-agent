@@ -1,8 +1,12 @@
 import { popOutAvatar } from "./robot/pages/outputs/virtualDisplays";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "./app-shell/AppShell";
 import { AvatarTools } from "./AvatarTools";
+import { AvatarViews } from "./AvatarViews";
+import { AvatarLooks } from "./AvatarLooks";
+import { AvatarRecord } from "./AvatarRecord";
+import { useAvatarTools } from "./useAvatarTools";
 import { api } from "./api";
 export type AvatarSettings = {
   enabled: boolean;
@@ -54,6 +58,8 @@ export function Avatar({
   const [saving, setSaving] = useState(false);
   const [setup, setSetup] = useState(false);
   const [error, setError] = useState("");
+  const tools = useAvatarTools(`${settings.pack}/${settings.representation}/${view.url}`);
+  const panel = useRef<HTMLElement>(null);
   useEffect(() => { if (!setup) setDraft(settings); }, [settings, setup]);
   useEffect(() => {
     let active = true;
@@ -90,7 +96,7 @@ export function Avatar({
     } finally { setSaving(false); }
   }
   return (
-    <section className="avatar-panel" aria-label="Avatar view">
+    <section ref={panel} className="avatar-panel" aria-label="Avatar view" style={{ "--avatar-ratio": settings.width / settings.height || 1 } as CSSProperties}>
       {setup && (
         <fieldset disabled={saving} className="avatar-setup" style={{border:0, margin:0}}>
           <label>
@@ -125,7 +131,7 @@ export function Avatar({
           <label>Output size
             <select aria-label="Avatar output resolution" value={`${draft.width}x${draft.height}`}
               onChange={(e) => { const [width,height] = e.target.value.split("x").map(Number); setDraft({ ...draft, width, height }); }}>
-              {["64x64","128x128","256x256","512x512","480x320","640x480","1280x720"].map(size => <option key={size} value={size}>{size.replace("x", " × ")}</option>)}
+              {["64x64","128x128","256x256","512x512","480x320","640x480","1280x720","720x1280"].map(size => <option key={size} value={size}>{size.replace("x", " × ")}</option>)}
               <option value={`${draft.width}x${draft.height}`}>Current: {draft.width} × {draft.height}</option>
             </select>
           </label>
@@ -138,7 +144,16 @@ export function Avatar({
         </fieldset>
       )}
       {view.url && !saving ? (
-        <iframe title="Avatar renderer" src={view.renderer_url || view.url} />
+        <>
+          <iframe title="Avatar renderer" src={view.renderer_url || view.url} />
+          {/* On the view itself, as in the Studio: the whole screen for her, and how she is turned. */}
+          {document.fullscreenEnabled ? <button type="button" className="avatar-stream" title="Only the avatar, on the whole screen (Esc leaves)"
+            onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : panel.current?.requestFullscreen())}>Stream mode</button> : null}
+          <div className="avatar-controls">
+            <AvatarLooks pack={view.catalog.find(p => p.id === settings.pack)} current={settings.representation} busy={saving} onChoose={representation => void save({ ...settings, representation })} />
+            <AvatarViews tools={tools} />
+          </div>
+        </>
       ) : (
         <div className="avatar-empty">
           <p>
@@ -153,7 +168,8 @@ export function Avatar({
       <div className="avatar-float" role="toolbar" aria-label="Avatar view controls">
         {view.url && !popped ? <button type="button" aria-label="Pop out the avatar as a display window" title="Pop out as a display window"
           onClick={() => void popOutAvatar()}><Icon name="window" /></button> : null}
-        <AvatarTools look={`${settings.pack}/${settings.representation}/${view.url}`} />
+        <AvatarTools tools={tools} />
+        {view.url ? <AvatarRecord name={settings.pack} /> : null}
         {extra}
         <button type="button" aria-label="Configure avatar" title="Avatar settings" aria-expanded={setup} disabled={saving} onClick={() => {setDraft(settings); setSetup(!setup);}}><Icon name="settings" /></button>
         {onClose ? <button type="button" aria-label="Close the avatar view" title="Close the avatar view" onClick={onClose}><Icon name="close" /></button> : null}

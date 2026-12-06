@@ -25,6 +25,21 @@ def patch(app, values):
             current[section].update(fields)
         candidate = config.Settings.model_validate(current)
         hot = set(changes) <= {"app", "automation"}
+        # The voice alone, while the voice engine runs: only the voice part opens again (operator_jobs.set_voice),
+        # on the thread that owns it. Nothing else is restarted and no other change is refused meanwhile.
+        if changes == {"voice": {"voice": candidate.voice.voice}} and app.engine is not None:
+            previous = app.settings.voice.voice
+            import queue
+            import threading
+            try:
+                app.jobs.put_nowait(("voice", "", previous, threading.Event()))
+            except queue.Full:
+                from .service import BusyError
+                raise BusyError("The task queue is full") from None
+            config.save(app.settings_path, candidate)
+            app.settings = candidate
+            app.emit("settings")
+            return {"settings": app.settings.model_dump(), "restarted": False, "voice": "switching"}
         if hot:
             if candidate.app.launch_at_login != app.settings.app.launch_at_login:
                 from .login_item import configure

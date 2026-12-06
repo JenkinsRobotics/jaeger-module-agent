@@ -1,0 +1,14 @@
+.duplex-controls { min-width: 0; margin: 12px 0; padding: 12px; border: 1px solid var(--border, #d4ded9); border-radius: 10px; display: grid; gap: 10px; }
+.duplex-controls legend { padding: 0 5px; font-size: 12px; font-weight: 600; }
+.duplex-controls > label:not(.chat-toggle) { display: grid; gap: 5px; font-size: 12px; }
+.duplex-controls select { width: 100%; min-width: 0; }
+.duplex-controls small { display: block; line-height: 1.45; font-size: 11px; opacity: .78; }
+.duplex-controls summary { cursor: pointer; font-size: 12px; }
+.duplex-controls details .chat-toggle { margin: 10px 0; }
+.duplex-controls .chat-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
+.duplex-controls input[type=checkbox] { flex-shrink: 0; }
+.duplex-knobs { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border, #d4ded9); font-size: 12px; }
+.duplex-knobs label { display: grid; grid-template-columns: 1fr 84px 44px; align-items: center; gap: 8px; }
+.duplex-knobs input { width: 100%; min-width: 0; text-align: right; }
+.duplex-knobs em { font-style: normal; opacity: .7; }
+.duplex-controls textarea { width: 100%; min-width: 0; resize: vertical; }

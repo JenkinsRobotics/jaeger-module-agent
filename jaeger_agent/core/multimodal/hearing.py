@@ -13,6 +13,7 @@ from ..context import (
     is_stock_hallucination,
 )
 from ..policy import (
+    FRAME_MS,
     SILERO_CLOSE_P,
     SILERO_OPEN_P,
     closes_conversation,
@@ -127,6 +128,8 @@ def _push_frame(self, frame: np.ndarray) -> None:
 
 
 def _drop_phrase(self) -> None:
+    if self._in_speech:
+        self.timeline.user_end(False, self._silent * FRAME_MS)
     if self._early is not None:
         self._early[0].cancel()
         self._early[1].set()
@@ -164,6 +167,7 @@ def _finish_phrase(self) -> None:
     listens while she thinks) gives the turn a thread of its own and goes
     on hearing, so a person can go on, or cut in."""
     audio = np.concatenate(self._frames)
+    self.timeline.user_end(True, self._silent * FRAME_MS)
     self._in_speech = False
     self._frames = []
     self._voiced = self._silent = 0

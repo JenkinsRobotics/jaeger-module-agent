@@ -57,6 +57,39 @@ def perform(self, script):
     return self.submit(script, kind='scene')
 
 
+def play(self, *, sound, rate, marks=(), cues=(), text=""):
+    """Ready sound through the agent's mouth, in its turn like anything else she says. Stop cuts it."""
+    if self.engine is None:
+        raise BusyError("Turn voice on before playing sound")
+    with self.lock:                   # the worker takes this lock before it looks for the clip
+        result = self.submit(text.strip() or "[audio]", kind="play")
+        self.clips[result["request_id"]] = dict(sound=sound, rate=rate, marks=marks, cues=cues, text=text)
+    return result
+
+
+def set_voice(self, previous):
+    """The saved voice, on the thread that owns the voice (this one). Only the voice part opens again. A voice that
+    cannot be opened leaves the one before it speaking, and the setting goes back to it."""
+    if self.engine is None:
+        return
+    from . import settings
+    from .avatar_selection import runtime_settings
+    import json
+    from ..core.timeline import CONTRACT, now_ms
+    wanted, error = self.settings.voice.voice, ""
+    try:
+        self.engine.set_voice(runtime_settings(self.settings)[1].voice)
+    except Exception as exc:
+        error = str(exc)[:500]
+        with self.lock:
+            self.settings.voice.voice = previous
+            settings.save(self.settings_path, self.settings)
+        self.emit("settings")
+    self.emit("voice", "failed" if error else "ready", {"voice": wanted, "error": error})
+    self.realtime.write(("data: " + json.dumps({"type": "voice.changed", "v": CONTRACT, "t_ms": now_ms(), "voice": wanted,
+                                                "ok": not error, "error": error}) + "\n\n").encode())
+
+
 def stop(self):
     with self.lock:
         # Stop must not cause idle cadence to immediately queue more work.
@@ -113,6 +146,8 @@ def _work(self):
         try:
             if kind == "start":
                 self._start_runtime()
+            elif kind == "voice":
+                set_voice(self, text)
             elif cancel.is_set():
                 if not task or task['status'] != 'steered':
                     self.store.task(rid, "operator", text, "interrupted", "Cancelled before execution")
@@ -125,12 +160,15 @@ def _work(self):
                 self._switch_conversation(text)
             elif kind == "delete":
                 self._delete_conversation(text)
-            elif kind == "read":
+            elif kind in ("read", "play"):
                 self.status = "working"
                 self.store.task(rid, "operator", text, "running")
                 self.work_metrics.sample()
                 with turn_cancellation(cancel):
-                    self.engine.read_aloud(text)
+                    if kind == "play":
+                        self.engine.play_audio(**self.clips.pop(rid))
+                    else:
+                        self.engine.read_aloud(text)
                 self.store.task(rid, "operator", text, "interrupted" if cancel.is_set() else "completed")
             else:
                 self.status = "working"
@@ -179,9 +217,10 @@ def _work(self):
         finally:
             with self.lock:
                 self.requests.pop(rid, None)
+                self.clips.pop(rid, None)
                 if kind == 'turn':
                     self.chat_steers.clear()
-                if kind in {"turn", "scheduled", "scene", "cue", "read", "switch", "delete", "deepthink", "channel", "helper_followup"} and self.runtime:
+                if kind in {"turn", "scheduled", "scene", "cue", "read", "play", "switch", "delete", "deepthink", "channel", "helper_followup"} and self.runtime:
                     self.status = "working" if self.requests else "ready"
                 self.current_request = ""
                 self.work_metrics.sample()

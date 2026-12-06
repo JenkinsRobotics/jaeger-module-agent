@@ -145,6 +145,40 @@ _STAGE = re.compile(r"\*\*(.+?)\*\*|\*(?=\S)[^*\n]{0,80}?(?<=\S)\*")
 _STAGE_ARRIVING = re.compile(r"\*(?=\S)[^*\n]{0,80}\Z")   # one still being written
 
 
+# The expression channel (MultimodalConfig.expression_cues): a cue the model writes into its reply. It is taken out
+# of the words and kept, in a form nothing else here reads as a tag, until the sentence is voiced (:func:`cued`).
+EXPRESSION_PROMPT = (
+    "\nYou can show how you feel and move while you speak: write <emotion:NAME>, <gesture:NAME> or <gaze:NAME> "
+    "at the place in your reply where it happens. These are never read aloud.")
+_CUE_TAG = re.compile(r"<\s*(emotion|gesture|gaze)\s*:\s*([\w-]{1,40})\s*/?>", re.IGNORECASE)
+_CUE = re.compile(r"\u27e6(emotion|gesture|gaze):([\w-]{1,40})\u27e7")
+_CUE_CALLS = {"emotion": "emotion", "gesture": "action", "gaze": "look"}   # as the body's avatar tool names them
+
+
+def _kept_cues(text: str) -> str:
+    return _CUE_TAG.sub(lambda m: f" \u27e6{m.group(1).lower()}:{m.group(2)}\u27e7 ", text)
+
+
+def cued(text: str):
+    """A sentence with its kept cues taken out of its words and put on it: a :class:`.scene.Line` whose cues land
+    at their place in the sound (a feeling written first is the whole line's, and goes to the voice). A sentence
+    that kept none comes back as it is."""
+    if "\u27e6" not in text:
+        return text
+    from .scene import TAIL_S, Line
+
+    words, found, last = "", [], 0
+    for cue in _CUE.finditer(text):
+        words += text[last:cue.start()]
+        last = cue.end()
+        found.append((_CUE_CALLS[cue.group(1)], cue.group(2), len(" ".join(words.split()))))
+    words = " ".join((words + text[last:]).split())
+    # ponytail: a cue's moment is the share of the letters before it, as a scene's "on <word>" is; the voice's own
+    # word timings if a move is seen to land off its place.
+    cues = [{key: value, **({"share": round(at / len(words), 3)} if at and words else {})} for key, value, at in found]
+    return Line(words, cues) if words else Line("", cues, wait=TAIL_S)
+
+
 def _unstaged(text: str) -> str:
     return _STAGE.sub(lambda m: m.group(1) or " ", text)
 
@@ -159,10 +193,12 @@ def decide_output(
     mode: OutputMode,
     input_modality: Literal["text", "speech"],
     reply: str,
+    cues: bool = False,
 ) -> OutputDecision:
-    """Resolve a typed model choice or one configured compatibility policy."""
+    """Resolve a typed model choice or one configured compatibility policy. ``cues`` keeps the reply's expression
+    cues in what is spoken, for :func:`cued` to place."""
     decision = _decide_output(mode=mode, input_modality=input_modality, reply=reply)
-    spoken = _speakable(decision.speech_text)
+    spoken = _speakable(_kept_cues(decision.speech_text) if cues else decision.speech_text)
     if spoken == " ".join(decision.speech_text.split()):
         return decision
     return OutputDecision(decision.display_text, spoken, decision.channels, decision.source)
@@ -216,7 +252,8 @@ class StreamedSpeech:
     reply — :meth:`rest` says what of it has not been spoken yet.
     """
 
-    def __init__(self, *, mode: OutputMode, input_modality: str) -> None:
+    def __init__(self, *, mode: OutputMode, input_modality: str, cues: bool = False) -> None:
+        self._cues = cues               # keep the reply's expression cues with their sentences
         self._model_chooses = mode == "dynamic"
         # what happens to text that carries no directive — same as decide_output
         self._on = mode == "speech" or (
@@ -228,6 +265,8 @@ class StreamedSpeech:
 
     def feed(self, piece: str) -> list[str]:
         self._buf = _unstaged(self._buf + piece)
+        if self._cues:
+            self._buf = _kept_cues(self._buf)
         out: list[str] = []
         arriving = len(self._buf) + 1   # where a tag that is still arriving starts, if one is
         while True:
@@ -345,6 +384,8 @@ class StreamedSpeech:
 
 __all__ = [
     "DYNAMIC_OUTPUT_PROMPT",
+    "EXPRESSION_PROMPT",
+    "cued",
     "OutputDecision",
     "OutputMode",
     "StreamedSpeech",

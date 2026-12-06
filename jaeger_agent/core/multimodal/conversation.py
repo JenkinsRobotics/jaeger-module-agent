@@ -18,7 +18,7 @@ from ..context import (
 )
 from ..events import _TurnShim
 from ..outputs import (
-    DYNAMIC_OUTPUT_PROMPT, StreamedSpeech, decide_output,
+    DYNAMIC_OUTPUT_PROMPT, EXPRESSION_PROMPT, StreamedSpeech, decide_output,
     multimodal_output_scope,
 )
 from ..policy import (
@@ -291,7 +291,8 @@ def _respond_locked(
     speaker: threading.Thread | None = None
     stream = None
     if getattr(self.node_llm, "streams", False) and self.config.output_mode != "text":
-        stream = StreamedSpeech(mode=self.config.output_mode, input_modality=modality)
+        stream = StreamedSpeech(mode=self.config.output_mode, input_modality=modality,
+                                cues=self.config.expression_cues)
 
     started = False
 
@@ -326,7 +327,8 @@ def _respond_locked(
         self._emit("state", "listening")
         return
     decision = decide_output(
-        mode=self.config.output_mode, input_modality=modality, reply=reply)
+        mode=self.config.output_mode, input_modality=modality, reply=reply,
+        cues=self.config.expression_cues)
     self._remember(command, reply)
     self._emit("latency", "Reply ready", (time.perf_counter() - t_end) * 1000)
     self._emit(
@@ -377,6 +379,8 @@ def _system_prompt(self) -> str:
         system = f"{system}\n{self.extra_prompt}"
     if self.config.output_mode == "dynamic":
         system = f"{system}{DYNAMIC_OUTPUT_PROMPT}"
+    if self.config.expression_cues:
+        system = f"{system}{EXPRESSION_PROMPT}"
     sounds = getattr(self.node_tts, "sounds", lambda: [])()
     if sounds:                        # the voice plays a real recording for each: a laugh that is a laugh, not the word
         tags = ", ".join(f"[{s}]" for s in sounds[:8])

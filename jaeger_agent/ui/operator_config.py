@@ -54,21 +54,31 @@ def configure_chat(self, values):
     if not values or set(values) - {"agent", "voice"}:
         raise ValueError("Expected agent or voice settings")
     with self.lock:
-        self._idle()
+        duplex_hot = (set(values)=={"voice"} and isinstance(values["voice"],dict) and bool(values["voice"])
+                      and set(values["voice"]) <= {"barge_mode", "duplex"}
+                      and callable(getattr(self.engine,"configure_duplex",None)))
+        if not duplex_hot:
+            self._idle()
         data = self.settings.model_dump()
         for section, patch in values.items():
             if not isinstance(patch, dict):
                 raise ValueError("Expected a settings object")
+            patch=dict(patch)
+            if section=="voice" and isinstance(patch.get("duplex"),dict):
+                patch["duplex"]={**data["voice"]["duplex"],**patch["duplex"]}
             data[section].update(patch)
         if values.get("voice", {}).get("speak_replies") is True:
             data["voice"]["enabled"] = True
         settings = config.Settings.model_validate(data)
-        hot = (set(values) == {"voice"} and set(values["voice"]) == {"speak_replies"}
+        hot = duplex_hot or (set(values) == {"voice"} and set(values["voice"]) == {"speak_replies"}
                and (self.engine is not None or not settings.voice.speak_replies))
         if hot:
+            if duplex_hot:
+                self.engine.configure_duplex(settings.voice.duplex.model_dump())
+                self.engine.set_barge_mode(settings.voice.barge_mode)
             config.save(self.settings_path, settings)
             self.settings = settings
-            if self.engine:
+            if self.engine and not duplex_hot:
                 self.engine.config = self.engine.config.model_copy(update={
                     "output_mode": settings.voice.output_mode if settings.voice.speak_replies else "text"})
     if not hot:

@@ -17,6 +17,10 @@ installing a desktop toolkit. JaegerAI is a reference application, not a depende
 needed, Settings → Mac app renames the app, and a scheduled reminder can be
 confirmed or paused from the chat. See [1.6.2 notes](docs/release_1_6_2.md).
 
+Not yet released: a [realtime contract](docs/realtime_contract.md) for apps and
+bodies that follow a live conversation (events on one clock, voice providers,
+audio tap, app routes). See the [1.7.0 notes](docs/release_1_7_0.md).
+
 Settings → Updates checks stable release tags, prepares a packaged update in a
 separate environment, and offers **Restart now**. The old version stays running
 until restart; failed preparation leaves it unchanged. Automatic discovery can

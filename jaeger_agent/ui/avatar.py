@@ -18,6 +18,7 @@ class AvatarView:
         self.url = self.renderer_url = self.error = ""
         self.lock = threading.RLock()
         self.latest_frame = None
+        self.latest_at = 0.0                # when it was drawn, on the audio clock (core/timeline.py)
         self.thumbnail_at = 0.0
         self.thumbnail_png = None
 
@@ -82,6 +83,8 @@ class AvatarView:
                                 # Atomic reference swap; do not block renderer shutdown
                                 # on the configuration lock held by configure().
                                 if self.body is body:
+                                    from ..core.timeline import now_ms
+                                    self.latest_at = now_ms()
                                     self.latest_frame = frame
                         self.preview = threading.Thread(target=read_preview, daemon=True, name="avatar-preview")
                         self.preview.start()

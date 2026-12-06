@@ -219,9 +219,11 @@ def _cues(line: Line, seconds: float) -> list[dict]:
     # ponytail: a word's moment is the share of the letters before it; the
     # voice module's own word timings if a move is seen to land off its word.
     def at(cue: dict) -> float:
+        if cue.get("share"):              # an expression cue: its place is already a share of the line
+            return round(seconds * cue["share"], 3)
         return round(seconds * line.lower().index(str(cue["on"]).lower()) / len(line), 3) if cue.get("on") else 0
 
-    timed = [{"at": at(cue), "call": {k: v for k, v in cue.items() if k != "on"}} for cue in line.cues]
+    timed = [{"at": at(cue), "call": {k: v for k, v in cue.items() if k not in ("on", "share")}} for cue in line.cues]
     return sorted(timed, key=lambda cue: cue["at"])
 
 

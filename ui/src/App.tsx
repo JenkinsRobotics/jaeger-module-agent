@@ -25,6 +25,8 @@ import { ContextMenu, ContextRing, contextUsed } from "./ContextMenu";
 import { ConversationHistory, type ConversationSummary } from "./ConversationHistory";
 import { MessageActions } from "./MessageActions";
 import { Panes } from "./Panes";
+import { usePanelLayout } from "./panels/layout";
+import { PanelMenu } from "./panels/PanelMenu";
 import { ReplyMarkdown } from "./ReplyMarkdown";
 import { Scheduled } from "./Scheduled";
 import { Workspace } from "./Workspace";
@@ -243,6 +245,7 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
   const toggleTray = () => { setTrayOpen(!trayOpen); localStorage.setItem("agent-tray-open", trayOpen ? "0" : "1"); };
   const [workspaceVisible, setWorkspaceVisible] = useState(() => localStorage.getItem("agent-workspace-visible") === "1");
   const toggleWorkspace = () => { setWorkspaceVisible(!workspaceVisible); localStorage.setItem("agent-workspace-visible", workspaceVisible ? "0" : "1"); };
+  const panelLayout = usePanelLayout(["chat", "avatar", "workspace", "activity"]);
   const toggleActivity = () => { setActivityVisible(!activityVisible); localStorage.setItem("agent-activity-visible", activityVisible ? "0" : "1"); };
   const openMain = (page: string) => {
     const bridge = (window as unknown as { pywebview?: { api?: { open_page: (page: string) => Promise<void> } } }).pywebview?.api;
@@ -304,7 +307,7 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
         </section>
       </>);
       // The page's views, side by side. The conversation is always there; the others are opened from the header's +.
-      return <Panes id={compact ? "chat-window" : "chat"} panes={[
+      return <Panes id={compact ? "chat-window" : "chat"} panes={([
         { id: "chat", title: "Conversation", content: chat },
         ...(avatarVisible && settings ? [{
           id: "avatar", title: "Avatar", content:
@@ -312,7 +315,7 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
         }] : []),
         ...(!compact && workspaceVisible ? [{ id: "workspace", title: "Workspace", content: <Workspace tick={`${state.status}${state.queued}`} /> }] : []),
         ...(activityVisible ? [{ id: "activity", title: "Activity", content: <Activity events={feed} /> }] : []),
-      ]} />;
+      ]).sort((a, b) => panelLayout.order.indexOf(a.id) - panelLayout.order.indexOf(b.id))} />;
     })();
   if (page === "workspace") content = <Panes id="workspace" panes={[{ id: "workspace", title: "Workspace", content: <Workspace tick={`${state.status}${state.queued}`} /> }]} />;
   if (page === 'efficiency') content = <Efficiency/>;
@@ -389,6 +392,12 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
           <Row item={{ id: "view-activity", label: "Activity", icon: "workflow", pressed: activityVisible, onSelect: () => { location.hash = "chat"; setPage("chat"); toggleActivity(); } }} />
         </>,
         bottom: { open: trayOpen, onToggle: toggleTray, label: trayOpen ? "Hide the bottom tray" : "Show the bottom tray" },
+        layoutMenu: () => <PanelMenu look={panelLayout.look} setLook={panelLayout.setLook} move={panelLayout.move}
+          panels={[{ id: "chat", title: "Conversation", icon: "comment", shown: true },
+            { id: "avatar", title: "Avatar", icon: "character", shown: avatarVisible, toggle: toggleAvatar },
+            { id: "workspace", title: "Workspace", icon: "folder", shown: workspaceVisible, toggle: toggleWorkspace },
+            { id: "activity", title: "Activity", icon: "workflow", shown: activityVisible, toggle: toggleActivity },
+          ].sort((a, b) => panelLayout.order.indexOf(a.id) - panelLayout.order.indexOf(b.id))} />,
         right: page === "chat" ? { open: activityVisible, onToggle: toggleActivity, label: activityVisible ? "Hide activity" : "Show activity" } : undefined,
       }}
       menus={menus}

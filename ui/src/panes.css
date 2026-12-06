@@ -74,3 +74,19 @@
 .operator-page .chat-tab > [role=tab] { flex: 1; height: 33px; text-align: left; }
 .operator-page .chat-tab-new { align-self: center; margin: 0 6px; }
 .operator-page .chat-tab-new:disabled { opacity: .4; cursor: default; }
+/* The avatar fills its pane: the picture covers it (cropped at the sides or the foot, never letterboxed) at the size the
+   output is drawn. The buttons on it are the Studio's: stream mode at the top, how she is turned down the right edge. */
+.pane-body > .avatar-panel { container-type: size; overflow: hidden; }
+.pane-body > .avatar-panel > iframe { position: absolute; top: 0; left: 50%; flex: none; min-height: 0; transform: translateX(-50%);
+  width: max(100cqw, calc(100cqh * var(--avatar-ratio, 1))); height: max(100cqh, calc(100cqw / var(--avatar-ratio, 1))); }
+.operator-page .avatar-stream { min-height: 30px; padding: 4px 10px; border: 1px solid #ffffff22; border-radius: 8px; background: rgba(10, 12, 20, .55);
+  backdrop-filter: blur(8px); color: #fff; font: 12.5px var(--aether-font-family, inherit); cursor: pointer; box-shadow: none; }
+.operator-page .avatar-stream { position: absolute; top: 12px; right: 12px; z-index: 3; }
+/* The folded controls (looks, turning) sit down the right edge, each one icon until opened. */
+.avatar-controls { position: absolute; top: 56px; right: 12px; z-index: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; max-height: calc(100% - 130px); overflow: auto; scrollbar-width: none; }
+.avatar-panel:fullscreen .avatar-float, .avatar-panel:fullscreen .avatar-stream { display: none; }
+/* Record, in the floating bar: a red dot; while recording a square and the time. */
+.operator-page .avatar-float .avatar-record { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.avatar-record i { width: 12px; height: 12px; border-radius: 50%; background: #ff5a5f; }
+.operator-page .avatar-float .avatar-record[aria-pressed="true"] { width: auto; padding: 0 10px; border-radius: 999px; background: #ff5a5f22; color: var(--aether-color-text); font: 12px var(--aether-font-family, inherit); }
+.avatar-record[aria-pressed="true"] i { border-radius: 2px; }

@@ -255,6 +255,25 @@ class MultimodalConfig(BaseModel):
         json_schema_extra=_setting("multimodal"),
         description="Kokoro voice used for agent speech.",
     )
+    output_latency_ms: float = Field(
+        0.0,
+        ge=-500,
+        le=2000,
+        json_schema_extra=_setting("multimodal", advanced=True),
+        description=(
+            "How much later than it is handed over the sound leaves the speaker. "
+            "The realtime events' playback position and play_at_ms are moved by it; "
+            "raise it if an avatar's lips run ahead of the sound."
+        ),
+    )
+    expression_cues: bool = Field(
+        False,
+        json_schema_extra=_setting("multimodal"),
+        description=(
+            "Let the model write <emotion:NAME>, <gesture:NAME> and <gaze:NAME> in its "
+            "reply. They are not spoken; each is sent to the body at its place in the sound."
+        ),
+    )
     kokoro_language: str = Field(
         "a",
         json_schema_extra=_setting("multimodal", advanced=True),

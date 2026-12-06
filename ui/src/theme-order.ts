@@ -32,3 +32,4 @@ import "./chat/work.css";
 import "./agent-icon.css";
 import "./menu/compact.css";
 import "./floating/floating.css";
+import "./panels/panels.css";

@@ -64,6 +64,12 @@ export type Settings = {
     hearing: string;
     input_device: string | number | null;
     output_device: string | number | null;
+    barge_mode?: "stop" | "continue";
+    duplex?: {method: "onset" | "sustained" | "words" | "dynamic"; sustained_ms: number; neural_vad: boolean;
+      echo_guard: boolean; speculative_hearing: boolean; aec: boolean;
+      onset_ms: number; cut_after_ms: number; duck_percent: number; end_silence_ms: number; early_end_ms: number;
+      early_decode_ms: number; min_speech_ms: number; start_percent: number; end_percent: number;
+      loudness_milli: number; echo_match_percent: number; hearing_window_s: number; backchannels: string};
   };
   avatar: AvatarSettings;
   appearance: {

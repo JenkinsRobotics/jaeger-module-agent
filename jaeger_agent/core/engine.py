@@ -24,6 +24,7 @@ from .context import (
     TurnAnnotator,
 )
 from .events import Event
+from .timeline import Timeline
 from .outputs import (
     OutputMode, multimodal_output_scope,
 )
@@ -106,6 +107,11 @@ class GemmaMultimodal:
             self.config = self.config.model_copy(update={"output_mode": "speech"})
         audio_mode = audio_mode or self.config.audio_mode
         self.on_event = on_event or (lambda ev: None)
+        # The same conversation as ``realtime`` events on one clock, for whoever follows it (core/timeline.py).
+        self.timeline = Timeline(
+            lambda kind, data: self.on_event(Event("realtime", kind, data)),
+            lambda: {"mode": self.audio_mode, "voice": getattr(self.node_tts, "voice", "")},
+            self.config.output_latency_ms)
         # Half is the DEFAULT and the name of the file, because it is the mode
         # that needs no echo canceller. Setting this False leaves the mic open
         # so you can interrupt, and leans on the self-echo guard below — which
@@ -231,6 +237,9 @@ class GemmaMultimodal:
 
     def _emit(self, kind: str, text: str = "", data=None) -> None:
         self.on_event(Event(kind, text, data))
+        timeline = getattr(self, "timeline", None)
+        if timeline is not None:
+            timeline.saw(kind, text, data)
 
 
     @contextmanager
@@ -485,6 +494,14 @@ class GemmaMultimodal:
 
     def read_aloud(self, text: str) -> None:
         return speech_output.read_aloud(self, text)
+
+
+    def play_audio(self, sound, rate: int, *, marks=(), cues=(), text: str = "") -> None:
+        return speech_output.play_audio(self, sound, rate, marks=marks, cues=cues, text=text)
+
+
+    def set_voice(self, voice: str) -> None:
+        return lifecycle.set_voice(self, voice)
 
 
     @property

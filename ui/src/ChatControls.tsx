@@ -3,6 +3,7 @@ import { type AgentSettings, type Model, type Settings, type State, type Tool } 
 import { api } from "./api";
 import { Icon } from "./app-shell/AppShell";
 import { ChatAdd } from "./ChatAdd";
+import { DuplexControls } from "./DuplexControls";
 import { accessLevel, type Access } from "./access";
 
 export type ChatMenu = "" | "add" | "models" | "voice" | "tools" | "permissions";
@@ -89,7 +90,7 @@ export function ChatControls({ settings, state, menu, onMenu, onSaved, onAttach,
           </button>)}</div>
           <button type="button" disabled={loading || saving} onClick={async () => { try { setError(""); setModels(await api<Model[]>("/api/models/discover", {})); } catch(e) { setError((e as Error).message); } }}>Refresh provider models</button>
           <details><summary>Model configuration</summary>
-            <label>Provider<select value={draft.agent.provider} onChange={e => changeAgent({provider:e.target.value, model_path:["llama_cpp","mlx"].includes(e.target.value) ? draft.agent.model_path : ""})}>{["llama_cpp","mlx","openai","ollama","lmstudio","anthropic","gemini"].map(p=><option key={p}>{p}</option>)}</select></label>
+            <label>Provider<select value={draft.agent.provider} onChange={e => changeAgent({provider:e.target.value, model_path:["llama_cpp","mlx"].includes(e.target.value) ? draft.agent.model_path : ""})}>{Array.from(new Set([draft.agent.provider,"llama_cpp","mlx","openai","ollama","lmstudio","anthropic","gemini"])).map(p=><option key={p}>{p}</option>)}</select></label>
             <label>Model ID<input value={draft.agent.model} onChange={e=>changeAgent({model:e.target.value})} /></label>
             <label>Local model path<input value={draft.agent.model_path} onChange={e=>changeAgent({model_path:e.target.value})} /></label>
             <label>Provider endpoint<input value={draft.agent.base_url} onChange={e=>changeAgent({base_url:e.target.value})} /></label>
@@ -99,10 +100,15 @@ export function ChatControls({ settings, state, menu, onMenu, onSaved, onAttach,
           </details>
         </>}
         {menu === "voice" && <>
+          <DuplexControls voice={draft.voice} disabled={saving || loading || state.status==="starting"}
+            onChange={patch=>save({voice:patch})}/>
           <label className="chat-toggle"><span>Speak replies</span><input type="checkbox" checked={draft.voice.enabled && draft.voice.speak_replies !== false} disabled={blocked} onChange={e=>save({voice:{speak_replies:e.target.checked}})} /></label>
           <details><summary>Voice & microphone settings</summary>
           <label>Voice<input list="chat-voices" value={draft.voice.voice} onChange={e=>changeVoice({voice:e.target.value})} /></label>
-          <datalist id="chat-voices">{["af_heart","af_bella","af_nicole","af_sarah","af_sky","am_adam","am_michael","bf_emma","bf_isabella","bm_george","bm_lewis"].map(v=><option key={v} value={v}/>)}</datalist>
+          <datalist id="chat-voices">{["af_heart","af_bella","af_nicole","af_sarah","af_sky","am_adam","am_michael","bf_emma","bf_isabella","bm_george","bm_lewis"].map(v=><option key={v} value={v}/>)}
+            {draft.agent.provider==="omni-mlx" && <><option value="chatterbox:af_heart">Chatterbox Turbo</option><option value="instrument-free:af_heart">Kokoro → instrument, free layout (experimental)</option><option value="instrument-fixed:af_heart">Kokoro → instrument, fixed layout (experimental)</option></>}
+          </datalist>
+          {draft.voice.voice.startsWith('instrument-') && <small>Reference resynthesis: Kokoro generates the words, then the instrument reconstructs its audio from controls. No AudioCore checkpoint is used.</small>}
           <label className="chat-toggle"><span>Live microphone</span><input type="checkbox" checked={draft.voice.microphone_enabled} onChange={e=>changeVoice({microphone_enabled:e.target.checked})} /></label>
           <button type="button" className="primary" disabled={blocked} onClick={()=>save({voice:{enabled:true,voice:draft.voice.voice,microphone_enabled:draft.voice.microphone_enabled}})}>Apply voice settings</button>
           </details>
