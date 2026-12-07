@@ -84,7 +84,12 @@ _LLAMA_DEFAULTS: dict[str, Any] = {
     "n_batch": 512,
     "n_ubatch": 512,
     "flash_attn": True,
-    "swa_full": False,
+    # Keep the whole sliding-window cache. With it trimmed (False), rolling the
+    # prompt cache back after a longer chat left Gemma reading a damaged cache:
+    # every later new chat answered the tool descriptions instead of the user
+    # (measured 2026-12-07: 43 of 81 corpus cases, and "4+4" -> "12" in
+    # scripts/check_cache_rollback.py; correct with True).
+    "swa_full": True,
     "verbose": False,
 }
 
