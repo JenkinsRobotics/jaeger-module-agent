@@ -53,7 +53,7 @@ export function usePackLibrary() {
     setChanging(true);
     setNote("Activating avatar…");
     try {
-      const selected = await call<{ profile?: string }>(
+      const selected = await call<{ profile?: string; remembered?: boolean }>(
         `packs/${look.pack}/activate`,
         { look: look.key, ...options },
       );
@@ -61,12 +61,13 @@ export function usePackLibrary() {
       setWorn(name);
       const profile = selected.profile ?? options.profile ?? "";
       setSelectedProfile(profile);
-      if (options.make_default) {
+      const kept = selected.remembered ?? !!options.make_default;
+      if (kept) {
         setDefaultAvatar(name);
         setDefaultProfile(profile);
       }
       setNote(
-        `${name} is active${options.make_default ? " and saved as your startup default" : " for this session"}. Character, traits, preferred voice and appearance follow this pack.`,
+        `${name} is active${kept ? " and saved as your startup default" : " for this session"}. Character, traits, preferred voice and appearance follow this pack.`,
       );
     } catch (e) {
       setNote(said(e));

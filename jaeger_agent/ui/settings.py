@@ -74,6 +74,7 @@ class AppSettings(BaseModel):
     send_with_enter: bool = True
     show_chat_activity: bool = False
     open_on_avatar: bool = False         # first launch shows the avatar panel instead of the conversation
+    remember_avatar: bool = True         # Activate also saves the avatar as the startup default
     suggest_next_message: bool = False   # one extra model request after each reply (next_prompt.py)
     notify_tasks: bool = False
     show_dock_icon: bool = True

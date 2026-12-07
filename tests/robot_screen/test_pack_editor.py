@@ -169,6 +169,7 @@ def test_whole_avatar_selection_composes_persona_voice_and_keeps_instance_state(
     host.choice = SimpleNamespace(body_request=lambda *_: None)
     host.sync_avatar = lambda *_: None
     try:
+        op.settings.app.remember_avatar = False  # session-only activation
         select(host, "orbs", {"profile": profile})
         agent, voice = runtime_settings(op.settings)
         assert (
@@ -184,6 +185,10 @@ def test_whole_avatar_selection_composes_persona_voice_and_keeps_instance_state(
         select(host, "orbs", {"profile": profile, "make_default": True})
         saved = settings.load(op.settings_path)
         assert saved.avatar_default.pack == "orbs" and saved.avatar_default.apply_persona
+        op.settings.app.remember_avatar = True  # the default: Activate alone is remembered
+        op.settings.avatar_default.pack = "jaeger"
+        assert select(host, "orbs", {"profile": profile})["remembered"]
+        assert settings.load(op.settings_path).avatar_default.pack == "orbs"
         with pytest.raises(pack_document.Conflict):
             select(host, "orbs", {"revision": "stale"})
     finally:

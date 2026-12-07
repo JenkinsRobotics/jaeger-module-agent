@@ -89,7 +89,7 @@ def select(screen, pack, values):
         if look:
             screen.choice.body_request(f"{pack}/{look}", screen.settings["stream"])
         runtime_settings(candidate)  # validate before saving or touching the current avatar
-        if values.get("make_default") is True:
+        if values.get("make_default") is True or candidate.app.remember_avatar:
             candidate.avatar_default = candidate.avatar.model_copy(deep=True)
         # Selecting a pack does not implicitly start a stopped language model.
         was_running = app.runtime is not None
@@ -106,4 +106,5 @@ def select(screen, pack, values):
             "profile": profile,
             "look": look,
             "default": candidate.avatar_default.pack,
+            "remembered": candidate.avatar_default == candidate.avatar,
         }

@@ -39,7 +39,7 @@ export function settingsTarget(page:string){return SETTINGS_SHARED_PAGES.include
 export const isSettingsRoute=(page:string)=>page==='settings-home'||page in SETTINGS_ALIASES||SETTINGS_ITEMS.some(s=>s.id===page);
 
 export const SCHEMA_PAGES: Record<string,{title:string;hint:string;section:string;fields:string[]}> = {
-  preferences:{title:'General',hint:'Preferences shared by this robot’s desktop and chat windows.',section:'app',fields:['theme','text_size','reduce_motion','send_with_enter','show_chat_activity','suggest_next_message','notify_tasks']},
+  preferences:{title:'General',hint:'Preferences shared by this robot’s desktop and chat windows.',section:'app',fields:['theme','text_size','reduce_motion','send_with_enter','show_chat_activity','remember_avatar','suggest_next_message','notify_tasks']},
   'desktop-settings':{title:'Mac app',hint:'Applied by the native Jaeger Agent app. Global shortcuts require Accessibility or Input Monitoring permission in macOS System Settings.',section:'app',fields:['app_name','menu_text','menu_attention','notify_attention','show_dock_icon','window_on_top','quick_ask_hotkey','floating_input_hotkey','launch_at_login']},
   'runtime-settings':{title:'Agent runtime',hint:'The primary agent’s execution limits and model behavior. Changes apply when idle.',section:'agent',fields:['temperature','timeout_s','gpu_layers','ctx','max_tokens','max_iterations','max_tool_calls','turn_timeout_s','turn_token_budget','context_protection','prune_stale_results','tools_enabled','read_only_tools','persist_sessions','record_history']},
   'audio-settings':{title:'Audio & perception',hint:'Advanced controls from the multimodal runtime. Enable voice on the Voice page to use them.',section:'voice',fields:['audio_mode','output_mode','wake_required','barge_mode','expression_cues','structured_context','vision_enabled','kokoro_language','silero_model_path','vision_mmproj_path']},
@@ -47,6 +47,7 @@ export const SCHEMA_PAGES: Record<string,{title:string;hint:string;section:strin
 };
 export const FIELD_COPY:Record<string,[string,string?]> = {
   show_chat_activity:['Show tool activity in chat','Show expandable tools, commands and file changes inside each reply. The Activity side panel remains available.'],
+  remember_avatar:['Remember the active avatar','Activating an avatar also makes it the one this app starts with. When off, Activate lasts until restart and “Make default” on the Character page sets the startup avatar.'],
   suggest_next_message:['Suggest a next message','After each reply, offer one message you might send next; click it or press Tab in an empty message box to use it. Costs one extra model request per reply, and on a local model the following reply may start a little slower.'],
   theme:['Theme'],text_size:['Text size'],reduce_motion:['Reduce interface motion'],send_with_enter:['Enter sends a message','When off, use ⌘/Ctrl+Enter. Shift+Enter always adds a line.'],notify_tasks:['Notify when a task finishes','Uses system notifications when this window is in the background. Your browser or macOS may request permission.'],
   app_name:['App name','Shown in the sidebar, the window title and the menu bar. Empty uses the name this app was started with. The Dock label is set by macOS from the installed app.'],

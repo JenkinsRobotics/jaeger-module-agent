@@ -73,8 +73,9 @@ export function CharacterLooks({
       </div>
       <p className="character-hint">
         Preview has its own player. Activation applies this appearance with the
-        selected character and preferred voice. Make default keeps the selection
-        for future launches.
+        selected character and preferred voice, and keeps it for future
+        launches unless “Remember the active avatar” is off in General
+        settings.
       </p>
       {!look?.body && (
         <p>{look?.reason || "This pack has no playable appearance."}</p>
