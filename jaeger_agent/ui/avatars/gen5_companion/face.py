@@ -6,17 +6,23 @@ No demo imports: the shared player supplies expiring controls and mouth poses.
 import math
 import numpy as np
 from PIL import Image, ImageDraw
-from jaeger_animation.adapters.math_adapter import MathScript
+try:
+    # The base every pack script uses: an alias the animation module installs while it loads this file.
+    from plugin_core.mochi_animations import Animation
+except ImportError:  # read outside the animation module
+    class Animation:
+        def __init__(self, w, h): self.w, self.h = w, h
+        def on_event(self, event, **kwargs): ...
 
 
-class Companion(MathScript):
+class Companion(Animation):
     def on_enter(self, emotion='neutral', **kwargs):
         self.emotion=emotion; self.state_param={}; self.mouth_param={}
         self.action_seq=0; self.action_started=0
         self.reaction_seq=0; self.reaction_started=0
 
     def render_into(self, t, frame_rgb):
-        w,h=self.width,self.height; scale=min(w/400,h/300)*2
+        w,h=self.w,self.h; scale=min(w/400,h/300)*2
         state=self.state_param or {}; mouth=self.mouth_param or {}
         emotion=state.get('emotion',self.emotion)
         if state.get('act_seq',0)!=self.action_seq:
