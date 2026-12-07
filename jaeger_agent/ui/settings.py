@@ -11,7 +11,7 @@ from ..core.integrations import Integration
 
 class DuplexSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    method: Literal["onset", "sustained", "words", "dynamic"] = "dynamic"
+    method: Literal["onset", "sustained", "words", "dynamic"] = "words"   # safe with loudspeakers; dynamic and onset suit headphones
     sustained_ms: int = Field(default=260, ge=80, le=1200)
     neural_vad: bool = True
     echo_guard: bool = True

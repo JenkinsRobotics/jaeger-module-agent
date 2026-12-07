@@ -204,3 +204,13 @@ test("background helpers remain running after the primary turn finishes", () => 
   expect(turns(events)[0]).toMatchObject({ status: "Finished" });
   expect(turns(events)[0].steps[1]).toMatchObject({ status: "completed" });
 });
+
+test("the hearing section lists what was heard and says whether a conversation is open", () => {
+  const { rerender } = render(<Activity events={[]} micOn nameNeeded conversationUntil={Date.now() + 30000}
+    hearing={[{ at: Date.now(), text: "Heard “where are my shoes”, not answered: my name was not said" }]} />);
+  expect(screen.getByText(/not answered: my name was not said/)).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toMatch(/In a conversation.*another (30|29) s/);
+  rerender(<Activity events={[]} micOn nameNeeded hearing={[]} />);
+  expect(screen.getByRole("status").textContent).toMatch(/Not in a conversation: say its name/);
+  expect(screen.getByText(/Nothing heard yet/)).toBeTruthy();
+});

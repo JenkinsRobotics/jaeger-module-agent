@@ -5,7 +5,7 @@ import type { Settings } from "./types";
 
 type Voice = Settings["voice"];
 type Options = NonNullable<Voice["duplex"]>;
-const DEFAULTS: Options = {method:"dynamic",sustained_ms:260,neural_vad:true,
+const DEFAULTS: Options = {method:"words",sustained_ms:260,neural_vad:true,
   echo_guard:true,speculative_hearing:true,aec:true,onset_ms:60,cut_after_ms:900,duck_percent:25,
   end_silence_ms:650,early_end_ms:300,early_decode_ms:100,min_speech_ms:220,start_percent:30,end_percent:30,
   loudness_milli:15,echo_match_percent:55,hearing_window_s:30,
@@ -69,7 +69,7 @@ export function DuplexControls({voice,disabled=false,advanced=false,onChange}: {
         {Array.from(new Set([120,260,400,600,options.sustained_ms])).sort((a,b)=>a-b).map(ms=><option key={ms} value={ms}>{ms} ms</option>)}
       </select></label>}
     <small>{voice.barge_mode==="continue"?"Replies finish; your words are retained for the next turn.":
-      options.method==="words"?"Cuts only after words pass the noise, echo and wake checks; slower to react.":
+      options.method==="words"?"Stops when it recognizes your words. Slower to react, but its own voice from loudspeakers and room noise cannot cut it off. Use this without headphones.":
       options.method==="dynamic"?"Lowers its voice when it hears you. Stops after about a second of speech or a recognized request; “yeah” and “uh-huh” let it continue.":
       options.method==="onset"?"Fastest response, but brief sounds can cut it off.":"Requires a longer stretch of speech before cutting playback."}
       {" "}The microphone stays active in every method. “Stop speaking” remains available.</small>

@@ -110,6 +110,8 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [heard, setHeard] = useState("");   // the microphone's last catch, shown even when it was not answered
+  const [hearing, setHearing] = useState<{ at: number; text: string }[]>([]);
+  const [conversationUntil, setConversationUntil] = useState(0);   // epoch ms; until then no name is needed
 
   const bottom = useRef<HTMLDivElement>(null);
   const act = async (fn: () => Promise<unknown>, message = "") => {
@@ -175,7 +177,11 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
         setPending((p) => (p ? { ...p, answer: e.text } : p));
       if (e.event === "error") setError(e.text);
       const caught = heardLine(e);
-      if (caught !== undefined) setHeard(caught);
+      if (caught !== undefined) {
+        setHeard(caught);
+        if (e.event !== "state" || e.text !== "hearing you") setHearing(h => [{ at: Date.now(), text: caught }, ...h].slice(0, 30));
+      }
+      if (e.event === "followup") setConversationUntil(Number(e.data) * 1000 || 0);
       if (e.event === "queue" || e.event === "user" || e.event === "state") void api<State>('/api/state').then(setState).catch(() => {});
       if (e.event === "settings" || e.event === "appearance") void api<Settings>("/api/settings").then(setSettings).catch(() => { });
       if (e.event === "done") {
@@ -331,7 +337,7 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
             <Avatar settings={settings.avatar} onSettings={(avatar) => setSettings({ ...settings, avatar })} onClose={toggleAvatar} />
         }] : []),
         ...(!compact && workspaceVisible ? [{ id: "workspace", title: "Workspace", content: <Workspace tick={`${state.status}${state.queued}`} /> }] : []),
-        ...(activityVisible ? [{ id: "activity", title: "Activity", content: <Activity events={feed} /> }] : []),
+        ...(activityVisible ? [{ id: "activity", title: "Activity", content: <Activity events={feed} hearing={hearing} conversationUntil={conversationUntil} nameNeeded={!!settings?.voice?.duplex?.wake_word} micOn={!!settings?.voice?.microphone_enabled} /> }] : []),
       ]).sort((a, b) => panelLayout.order.indexOf(a.id) - panelLayout.order.indexOf(b.id))} />;
     })();
   if (page === "workspace") content = <Panes id="workspace" panes={[{ id: "workspace", title: "Workspace", content: <Workspace tick={`${state.status}${state.queued}`} /> }]} />;

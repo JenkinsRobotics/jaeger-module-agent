@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StepList } from "./activity/StepList";
 import {
   matches,
@@ -9,7 +9,38 @@ import {
 } from "./activity/model";
 export type { ActivityEvent } from "./activity/model";
 
-export function Activity({ events }: { events: ActivityEvent[] }) {
+export type Heard = { at: number; text: string };
+
+/** What the microphone caught, what became of it, and whether a conversation is open. */
+function Hearing({ hearing, conversationUntil, nameNeeded, micOn }: { hearing: Heard[]; conversationUntil: number; nameNeeded: boolean; micOn: boolean }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (conversationUntil <= Date.now()) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [conversationUntil]);
+  const left = Math.ceil((conversationUntil - Math.max(now, Date.now())) / 1000);
+  const state = !micOn ? "Microphone off"
+    : left > 0 ? `In a conversation: it answers without its name for another ${left} s`
+    : nameNeeded ? "Not in a conversation: say its name to start one"
+    : "Not in a conversation: it judges whether what it hears is meant for it";
+  return (
+    <details className="activity-turn" open>
+      <summary><span>Hearing</span><small role="status">{state}</small></summary>
+      <div>
+        {!hearing.length && <p className="dim">Nothing heard yet since this window opened.</p>}
+        {hearing.map((h) => (
+          <p className="dim" key={h.at + h.text}>
+            {new Date(h.at).toLocaleTimeString()} · {h.text}
+          </p>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+export function Activity({ events, hearing, conversationUntil = 0, nameNeeded = false, micOn = false }: {
+  events: ActivityEvent[]; hearing?: Heard[]; conversationUntil?: number; nameNeeded?: boolean; micOn?: boolean }) {
   const [filter, setFilter] = useState<Filter>("All"),
     [query, setQuery] = useState("");
   const groups = useMemo(() => turns(events), [events]);
@@ -42,6 +73,7 @@ export function Activity({ events }: { events: ActivityEvent[] }) {
           ))}
         </select>
       </div>
+      {hearing && <Hearing hearing={hearing} conversationUntil={conversationUntil} nameNeeded={nameNeeded} micOn={micOn} />}
       <div className="activity-tree" aria-label="Agent activity">
         {!visible.length && (
           <p className="dim">

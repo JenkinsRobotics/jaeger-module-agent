@@ -33,5 +33,5 @@ test('settings page exposes every timing knob and saves a valid edit',async()=>{
   fireEvent.focusOut(field,{target:{value:'5'}});           // out of range: put back, not saved
   expect(field.value).toBe('650');expect(save).not.toHaveBeenCalled();
   fireEvent.focusOut(field,{target:{value:'500'}});
-  await waitFor(()=>expect(save).toHaveBeenCalledWith({duplex:expect.objectContaining({end_silence_ms:500,method:'dynamic'})}));
+  await waitFor(()=>expect(save).toHaveBeenCalledWith({duplex:expect.objectContaining({end_silence_ms:500,method:'words'})}));
 });
