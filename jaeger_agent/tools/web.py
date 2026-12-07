@@ -17,7 +17,8 @@ Backend order (most preferred first):
   3. ``ddg_html``            — direct scrape of html.duckduckgo.com
                                 using only ``requests`` (a hard dep)
                                 plus stdlib HTML parser. No extra deps.
-  4. ``wikipedia_api``       — last-resort factual fallback against
+  4. ``bing_rss``            — Bing's keyless RSS feed (``web_bing.py``)
+  5. ``wikipedia_api``       — last-resort factual fallback against
                                 en.wikipedia.org's public API. Only
                                 useful for knowledge queries, not
                                 news / time-sensitive lookups, but
@@ -40,6 +41,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from jaeger_os.core.tools.tool_registry import register_tool_from_function
 from jaeger_agent.util.tool_interrupt import is_interrupted
+from .web_bing import search_bing_rss
 
 
 # ── Shared result shape ─────────────────────────────────────────────
@@ -279,6 +281,7 @@ _BACKENDS: list[tuple[str, Callable[[str, int], list[_Result]]]] = [
     ("ddgs", _backend_ddgs),
     ("duckduckgo_search", _backend_duckduckgo_legacy),
     ("ddg_html", _backend_ddg_html),
+    ("bing_rss", search_bing_rss),  # before Wikipedia: a general engine
     ("wikipedia_api", _backend_wikipedia),
 ]
 

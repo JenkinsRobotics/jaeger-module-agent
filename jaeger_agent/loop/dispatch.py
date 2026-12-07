@@ -14,6 +14,7 @@ from jaeger_agent.loop.loop_backstop import (
     semantic_failure_signature,
 )
 from jaeger_agent.schemas.message_types import ToolCall
+from jaeger_agent.util.untrusted_result import is_untrusted_tool, protect_tool_result
 from .support import _stringify, _merge_guidance, _MUTATION_TOOLS, _hash_result
 
 def _dispatch_one_tool(self, tc: ToolCall) -> None:
@@ -403,9 +404,20 @@ def _finish_dispatch(self, prep: dict[str, Any], content: Any) -> None:
     if warning:
         content = _merge_guidance(content, warning)
 
+    # Outside text (web, browser, connected servers) reaches the model as
+    # labelled data. Our own loop-guard guidance stays outside that block,
+    # or the label would tell the model to ignore it.
+    # ponytail: guidance merged into a plain-string result stays inside the
+    # block; the untrusted tools all return dicts today.
+    own_guidance = ""
+    if (is_untrusted_tool(name) and isinstance(content, dict)
+            and content.get("loop_guard")):
+        own_guidance = "\n\n" + str(content["loop_guard"])
+        content = {k: v for k, v in content.items() if k != "loop_guard"}
+    text = content if isinstance(content, str) else _stringify(content)
     self._append_message({
         "role": "tool",
         "tool_call_id": call_id,
         "name": name,
-        "content": content if isinstance(content, str) else _stringify(content),
+        "content": protect_tool_result(name, text) + own_guidance,
     })

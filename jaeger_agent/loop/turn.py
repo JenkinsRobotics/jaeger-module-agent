@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Any
 from jaeger_agent.core.cancellation import current_cancellation
 from jaeger_agent.loop.interrupt import AgentInterrupted
-from jaeger_agent.loop import verify_gate
+from jaeger_agent.loop import turn_hints, verify_gate
 from jaeger_agent.loop.loop_backstop import (
     call_signature,
     loop_halt_reason,
@@ -93,10 +93,14 @@ def run_turn(self, user_message: str, *, content: Any = None) -> str:
         except Exception:  # noqa: BLE001 — a host hook must not break a turn
             pass
 
-    self._append_message({
+    # ponytail: hints ride on a text message only; a turn with attached
+    # content (image, audio) gets none. Add a text part if that matters.
+    hint = turn_hints.hint_for_turn(self, user_message) if content is None else ""
+    user_msg = {
         "role": "user",
-        "content": user_message if content is None else content,
-    })
+        "content": user_message + hint if content is None else content,
+    }
+    self._append_message(user_msg)
     self._turn_active = True
     try:
         return self._run_turn_inner(user_message)
@@ -143,6 +147,7 @@ def run_turn(self, user_message: str, *, content: Any = None) -> str:
         self._append_message({"role": "assistant", "content": note[:500]})
         raise
     finally:
+        turn_hints.after_turn(self, user_message, user_msg, hint)
         with self._steer_lock:
             self._turn_active = False
             # A receipt-bearing host owns a normal queued fallback for guidance

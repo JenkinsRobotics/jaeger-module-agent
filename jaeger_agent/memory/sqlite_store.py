@@ -274,7 +274,9 @@ _SCHEMA_STATEMENTS: tuple[str, ...] = (
         status          TEXT NOT NULL DEFAULT 'active',
         session_key     TEXT,
         created_at      TEXT NOT NULL,
-        last_fired_at   TEXT
+        last_fired_at   TEXT,
+        missed_runs     TEXT NOT NULL DEFAULT '',
+        catch_up_count  INTEGER NOT NULL DEFAULT 0
     )""",
     "CREATE INDEX IF NOT EXISTS idx_schedules_status ON schedules (status, next_fire_at)",
 
@@ -401,6 +403,18 @@ def _migrate_facts_table(conn: sqlite3.Connection) -> None:
         raise
 
 
+def _migrate_schedules_table(conn: sqlite3.Connection) -> None:
+    """Add the missed-run policy columns (see ``memory/missed_runs.py``) to a
+    ``schedules`` table created before they existed. Additive: existing rows
+    keep everything and take the defaults, which mean "fire once, late" —
+    the behaviour they already had. A no-op once the columns exist."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(schedules)").fetchall()}
+    if "missed_runs" not in cols:
+        conn.execute("ALTER TABLE schedules ADD COLUMN missed_runs TEXT NOT NULL DEFAULT ''")
+    if "catch_up_count" not in cols:
+        conn.execute("ALTER TABLE schedules ADD COLUMN catch_up_count INTEGER NOT NULL DEFAULT 0")
+
+
 def _ensure_schema(conn: sqlite3.Connection) -> None:
     """Create / migrate the schema to ``SCHEMA_VERSION``.
 
@@ -426,6 +440,7 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
     # old table lacks. No-op on a fresh DB or one already at v2.
     _migrate_facts_table(conn)
     cur.executescript("BEGIN; " + "; ".join(_SCHEMA_STATEMENTS) + "; COMMIT;")
+    _migrate_schedules_table(conn)
 
     row = conn.execute(
         "SELECT version FROM schema_version WHERE id = 1"

@@ -331,7 +331,7 @@ def _one_model_step(self) -> Message:
                 }.get(kind, 0)
                 if attempt < cap and not self._interrupt_event.is_set():
                     attempt += 1
-                    delay = _retry_delay(kind, attempt)
+                    delay = _retry_delay(kind, attempt, exc)
                     self.callbacks.on_thinking(
                         f"[adapter {adapter.describe()} "
                         f"{kind.lower().replace('_', ' ')} — retry "

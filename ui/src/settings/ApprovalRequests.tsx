@@ -7,6 +7,7 @@ type Request = {
   summary: string;
   tier: string;
   expires_at: number;
+  always?: string; // what "Always allow" would cover; empty when this action is asked every time
 };
 export function ApprovalRequests() {
   const [rows, setRows] = useState<Request[]>([]),
@@ -30,10 +31,10 @@ export function ApprovalRequests() {
   }, []);
   const row = rows[0];
   if (!row) return null;
-  async function answer(approved: boolean) {
+  async function answer(approved: boolean, always = false) {
     setBusy(true);
     try {
-      await api("/api/permissions/answer", { id: row.id, approved });
+      await api("/api/permissions/answer", { id: row.id, approved, always });
       setRows((s) => s.filter((r) => r.id !== row.id));
       setError("");
     } catch (e) {
@@ -56,7 +57,10 @@ export function ApprovalRequests() {
       </p>
       <pre>{row.summary || "This tool requests an external action."}</pre>
       <p className="muted">
-        {rows.length > 1 ? `${rows.length} requests · ` : ""}One action only.
+        {rows.length > 1 ? `${rows.length} requests · ` : ""}
+        {row.always
+          ? `"Always allow" covers ${row.always} from now on; revoke it in Permissions & safety.`
+          : "One action only."}{" "}
         Unanswered requests expire automatically.
       </p>
       {error && <p role="alert">{error}</p>}
@@ -64,6 +68,11 @@ export function ApprovalRequests() {
         <button disabled={busy} onClick={() => void answer(false)}>
           Deny
         </button>
+        {row.always && (
+          <button disabled={busy} onClick={() => void answer(true, true)}>
+            Always allow
+          </button>
+        )}
         <button disabled={busy} onClick={() => void answer(true)}>
           Approve once
         </button>

@@ -202,6 +202,8 @@ class DefaultAgentRuntime:
     ) -> None:
         self.bus = bus
         self.config = _select_config(config)
+        from ..util import shell_sandbox
+        shell_sandbox.configure(self.config.shell_sandbox)
         # Building an agent is the moment a workspace becomes necessary —
         # ~40 tools resolve paths through it. Doing it here rather than
         # lazily inside _require_layout keeps directory creation out of
@@ -582,6 +584,8 @@ class DefaultAgentRuntime:
         self._closed = True
         for agent in self._sessions.values():
             agent.interrupt()
+        from ..background.pty_sessions import manager as pty_sessions
+        pty_sessions.close_all()  # interactive terminals do not outlive the agent
         if self.helpers:
             self.helpers.close()
         self._sessions.clear()

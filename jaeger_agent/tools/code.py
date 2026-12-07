@@ -7,6 +7,12 @@
                                   tool: tier-4 gated + confirmation +
                                   audit. For git / npm / brew / ffmpeg —
                                   anything the pure-Python tools can't do.
+                                  Confined to the workspace when the
+                                  ``shell_sandbox`` setting is on
+                                  (util/shell_sandbox.py).
+  • run_shell_unsandboxed(command, reason, timeout_s) — the same, outside
+                                  that sandbox: its own approval, asked
+                                  every time, showing the reason.
 """
 
 from __future__ import annotations
@@ -24,6 +30,7 @@ from jaeger_os.core.safety.command_guard import hardline_guard
 from jaeger_os.core.safety.permissions import PermissionTier, requires_tier
 from jaeger_agent.util.tool_permissions import scoped_permission, register_guarded_tool
 from jaeger_agent.util.tool_interrupt import ToolInterrupted, run_interruptible
+from jaeger_agent.util import shell_sandbox
 
 
 def run_python(code: str, timeout_s: float = 10.0) -> dict[str, Any]:
@@ -122,12 +129,34 @@ def run_shell(command: str, timeout_s: float = 60.0) -> dict[str, Any]:
 
     Sandboxing is partial by nature (a shell command can do anything
     the OS lets the user do): the command runs with a fresh tempdir as
-    cwd and a hard timeout, but it is NOT filesystem-confined the way
-    file_write is. Use it deliberately; prefer install_package /
-    run_in_venv / run_python when they can do the job.
+    cwd and a hard timeout, but by default it is NOT filesystem-confined
+    the way file_write is. With the ``shell_sandbox`` setting on it is:
+    writes only to the workspace and that tempdir, no secret stores, no
+    network beyond loopback (see util/shell_sandbox.py). Use it
+    deliberately; prefer install_package / run_in_venv / run_python when
+    they can do the job.
 
     Returns ``{ok, exit_code, stdout, stderr, elapsed_s, timed_out}``.
     """
+    return _shell(command, timeout_s, confined=shell_sandbox.enabled())
+
+
+@hardline_guard("command")
+@scoped_permission(
+    PermissionTier.PRIVILEGED,
+    skill="shell",
+    operation="run_shell_unsandboxed",
+)
+def run_shell_unsandboxed(command: str, reason: str, timeout_s: float = 60.0) -> dict[str, Any]:
+    """Run a shell command outside the shell sandbox. A separate
+    operation so the owner is asked for it by name, with the reason, and
+    so no standing "Always allow" rule for ``run_shell`` covers it."""
+    if not (reason or "").strip():
+        return {"ok": False, "error": "unsandboxed needs a reason the owner can read"}
+    return _shell(command, timeout_s, confined=False, reason=reason.strip())
+
+
+def _shell(command: str, timeout_s: float, *, confined: bool, reason: str = "") -> dict[str, Any]:
     cleaned = (command or "").strip()
     if not cleaned:
         return {"ok": False, "error": "empty command"}
@@ -135,9 +164,11 @@ def run_shell(command: str, timeout_s: float = 60.0) -> dict[str, Any]:
 
     # Audit every shell invocation, even before it runs — the audit log
     # is the tamper-evident record of what the agent was permitted to do.
+    layout = None
     try:
-        _require_layout()
-        _audit("run_shell", {"command": cleaned[:500], "timeout_s": timeout})
+        layout = _require_layout()
+        _audit("run_shell", {"command": cleaned[:500], "timeout_s": timeout,
+                             "sandboxed": confined, **({"reason": reason[:500]} if reason else {})})
     except Exception:  # noqa: BLE001
         pass
 
@@ -146,11 +177,21 @@ def run_shell(command: str, timeout_s: float = 60.0) -> dict[str, Any]:
     timed_out = False
     interrupted = False
     with tempfile.TemporaryDirectory(prefix="jaeger_shell_") as scratch:
+        argv, env = ["/bin/sh", "-c", cleaned], None
+        if confined:
+            roots = [scratch] + ([layout.skills_dir, layout.workspace_dir] if layout else [])
+            secrets = [d for d in [getattr(layout, "credentials_dir", None)] if d]
+            try:
+                argv = shell_sandbox.confine(argv, roots, secrets)
+            except PermissionError as exc:            # cannot confine: refuse, never run unconfined
+                return {"ok": False, "error": str(exc), "command": cleaned}
+            env = {**os.environ, "TMPDIR": scratch}   # the system temp directory is not writable in there
         try:
             proc = run_interruptible(
-                ["/bin/sh", "-c", cleaned],
+                argv,
                 timeout=timeout,
                 cwd=scratch,
+                env=env,
             )
             stdout, stderr, exit_code = proc.stdout, proc.stderr, proc.returncode
         except subprocess.TimeoutExpired as exc:
@@ -172,7 +213,7 @@ def run_shell(command: str, timeout_s: float = 60.0) -> dict[str, Any]:
             return {"ok": False, "error": f"{type(exc).__name__}: {exc}",
                     "command": cleaned}
     elapsed = time.perf_counter() - started
-    return {
+    result = {
         "ok": exit_code == 0 and not timed_out and not interrupted,
         "command": cleaned,
         "exit_code": exit_code,
@@ -182,6 +223,12 @@ def run_shell(command: str, timeout_s: float = 60.0) -> dict[str, Any]:
         "timed_out": timed_out,
         "interrupted": interrupted,
     }
+    if confined:
+        result["sandboxed"] = True
+        if not result["ok"]:
+            result["hint"] = ("This ran in the shell sandbox: writes only to the workspace, no network. If the "
+                              "command truly needs more, call again with unsandboxed=true and a reason.")
+    return result
 
 
 @register_tool_from_function(name="execute_code")
@@ -205,7 +252,7 @@ def _t_execute_code(code: str, timeout_s: float = 10.0) -> dict:
 
 
 @register_guarded_tool(name="terminal", guarded=run_shell, dangerous=True, side_effect="write")
-def _t_terminal(command: str, timeout_s: float = 60.0) -> dict:
+def _t_terminal(command: str, timeout_s: float = 60.0, unsandboxed: bool = False, reason: str = "") -> dict:
     """Run a non-Python command-line program — git, npm, brew,
     ffmpeg. For Python code use execute_code; for files use
     write_file / read_file / list_skill_dir. PRIVILEGED-tier: each
@@ -213,5 +260,9 @@ def _t_terminal(command: str, timeout_s: float = 60.0) -> dict:
     genuinely needs a shell program. Also the tool for system/
     process inspection recipes (ps aux, top, lsof): "what's eating
     my memory/CPU" means RAM/processes — a ps one-liner here, not
-    your own stored memory."""
+    your own stored memory. Only if a result says it ran in the
+    shell sandbox and needs more: repeat with unsandboxed=true and a
+    reason (the user is asked)."""
+    if unsandboxed and shell_sandbox.enabled():
+        return run_shell_unsandboxed(command=command, reason=reason, timeout_s=timeout_s)
     return run_shell(command=command, timeout_s=timeout_s)

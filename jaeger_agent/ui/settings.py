@@ -72,6 +72,7 @@ class AppSettings(BaseModel):
     reduce_motion: bool = False
     send_with_enter: bool = True
     show_chat_activity: bool = False
+    suggest_next_message: bool = False   # one extra model request after each reply (next_prompt.py)
     notify_tasks: bool = False
     show_dock_icon: bool = True
     window_on_top: bool = False

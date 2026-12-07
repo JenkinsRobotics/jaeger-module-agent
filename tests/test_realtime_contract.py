@@ -232,6 +232,23 @@ def test_4_cues_leave_the_words_and_arrive_at_their_place_in_the_sound():
     assert "<gesture:" in engine._system_prompt()                           # the model is told it may
 
 
+def test_4_the_model_is_told_the_moves_this_body_offers():
+    engine, _ = _engine(expression_cues=True)
+    engine.expression_offers = lambda: {"emotions": ["neutral", "joy"], "actions": ["wave"], "reactions": ["nod"]}
+    prompt = engine._system_prompt()
+    assert "emotion: neutral, joy." in prompt and "gesture: wave, nod." in prompt and "gaze: left" in prompt
+    assert outputs.expression_prompt({}) == outputs.EXPRESSION_PROMPT          # a body that has not said: as before
+
+
+def test_4_she_shows_a_listening_face_when_the_person_starts_to_speak():
+    from jaeger_agent.ui.avatar import AvatarView
+    view, sent = AvatarView(settings=None), []
+    view.control = lambda op, value=None, ttl_ms=5000: sent.append((op, value))
+    view.event("state", "hearing you")
+    view.event("state", "thinking")
+    assert sent == [("emotion", "listening"), ("emotion", "thinking")]
+
+
 def test_4_cues_written_while_the_reply_streams_stay_with_their_sentence():
     stream = outputs.StreamedSpeech(mode="speech", input_modality="speech", cues=True)
     said = []

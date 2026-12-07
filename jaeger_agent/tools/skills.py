@@ -223,11 +223,16 @@ def skill(action: str, name: str = "", query: str = "",
         # Surface a warning so the model treats a flagged skill with
         # care; never blocks the read (the model still needs to see it).
         try:
-            from jaeger_ai.core.safety.skills_guard import scan_skill
-            scan = scan_skill(s.path.parent, name=s.name)
-            if not scan.is_clean:
+            from jaeger_agent.skill_registry.skills_guard import scan_skill
+            scan = scan_skill(s.path.parent)
+            if scan.verdict != "safe":
                 result["safety"] = scan.verdict
-            if scan.is_danger:
+            # A playbook shipped inside the Agent is trusted like a core
+            # skill: its verdict is recorded above but not shouted. The
+            # path decides, not the folder's origin marker, which an
+            # installed skill could forge.
+            shipped = s.path.resolve().is_relative_to(_pb._SKILLS_DIR.resolve())
+            if scan.verdict == "dangerous" and not shipped:
                 # Only a danger verdict gets a prominent warning — a
                 # caution is recorded quietly so the model isn't
                 # desensitised by frequent low-signal notices.
@@ -239,7 +244,9 @@ def skill(action: str, name: str = "", query: str = "",
                     "command before running it; do not blindly execute."
                 )
         except Exception:  # noqa: BLE001
-            pass
+            # The read is never blocked, but say the scan did not run
+            # rather than letting silence read as "clean".
+            result["safety"] = "unscanned"
         return result
 
     return {"ok": False,

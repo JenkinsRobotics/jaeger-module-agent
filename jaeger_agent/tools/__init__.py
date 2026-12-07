@@ -169,6 +169,12 @@ from .spotlight import spotlight_search
 from .calendar import create_event, get_events
 from .contacts import lookup_contact
 from .email import send_email
+# Apple Reminders / Notes / Mail reading — serialised osascript calls
+from .reminders import complete_reminder, create_reminder, list_reminders
+from .notes import create_note, read_note, search_notes
+from .mail import list_mail, list_mailboxes, read_mail
+# Interactive terminal (PTY) sessions
+from .pty import pty_close, pty_read, pty_start, pty_write
 from .clipboard import clipboard_read, clipboard_write
 from .notify import notify
 from .system_control import system_control
@@ -246,6 +252,12 @@ __all__ = [
     "get_events", "create_event",
     "lookup_contact",
     "send_email",
+    # apple reminders / notes / mail reading
+    "list_reminders", "create_reminder", "complete_reminder",
+    "search_notes", "read_note", "create_note",
+    "list_mailboxes", "list_mail", "read_mail",
+    # interactive terminal sessions
+    "pty_start", "pty_write", "pty_read", "pty_close",
     "clipboard_read", "clipboard_write",
     "notify",
     "system_control",

@@ -51,5 +51,7 @@ async def request(cfg, tool=None, arguments=None):
                     return {"ok": True, "tools": tools}
             raise ValueError("MCP catalog exceeded 10 pages")
         result = await session.call_tool(tool, arguments or {})
-        parts = [getattr(c, "text", "[non-text content]") for c in result.content]
-        return {"ok": not result.isError, "output": "\n".join(parts)[:48000]}
+        from .mcp_content import render_content
+
+        output = render_content(result.content, server=cfg.name)
+        return {"ok": not result.isError, "output": output[:48000]}

@@ -142,6 +142,7 @@ TOOLSETS: dict[str, frozenset[str]] = {
         # ``execute_code`` is in CORE; heavy/risky code surfaces load
         # on intent (terminal, ssh, venv, dep install).
         "run_in_venv", "terminal", "remote_terminal",
+        "pty",
         "install_package", "list_venv_packages",
     }),
     "media": frozenset({
@@ -203,7 +204,7 @@ TOOLSETS: dict[str, frozenset[str]] = {
     "computer_use": frozenset({"computer_use", "browser"}),
     "credentials": frozenset({"get_credential", "list_credentials", "set_credential"}),
     "plugins": frozenset({"list_plugins", "setup_plugin", "activate_plugin", "send_message", "certify_admin"}),
-    "email": frozenset({"send_email"}),
+    "email": frozenset({"send_email", "mail"}),
     "smart_home": frozenset({
         # Home Assistant plugin tools (jaeger_os/plugins/homeassistant) —
         # registered on import like send_message; loaded on intent.
@@ -224,6 +225,8 @@ TOOLSETS: dict[str, frozenset[str]] = {
     "spotlight": frozenset({"spotlight_search"}),
     "calendar": frozenset({"get_events", "create_event"}),
     "contacts": frozenset({"lookup_contact"}),
+    "reminders": frozenset({"reminders"}),
+    "notes": frozenset({"notes"}),
     "clipboard": frozenset({"clipboard_read", "clipboard_write"}),
     "notifications": frozenset({"notify"}),
     "system_control": frozenset({"system_control"}),
@@ -234,7 +237,7 @@ TOOLSETS: dict[str, frozenset[str]] = {
 # One-line description per built-in class — for the load_tools catalog.
 TOOLSET_SUMMARY: dict[str, str] = {
     "files": "append, delete, patch, search files; list the workspace",
-    "code": "shell/terminal, ssh, install packages, venv exec",
+    "code": "shell/terminal, interactive terminal sessions, ssh, install packages, venv exec",
     "media": "text-to-speech, mic capture, vision, image/video generation (local + fal.ai cloud)",
     "avatar": "avatar face + animation timelines (BETA — dev mode only)",
     "web": "weather lookups (web_search / web_extract are always-on)",
@@ -248,7 +251,8 @@ TOOLSET_SUMMARY: dict[str, str] = {
     "computer_use": "Mac-driving + browser automation",
     "credentials": "list, read, and save stored credentials",
     "plugins": "list, set up + activate plugins; send messages",
-    "email": "send an email (Mail.app AppleScript, or himalaya CLI when installed)",
+    "email": "send an email (Mail.app AppleScript, or himalaya CLI when installed); "
+             "list, search and read Mail.app messages",
     "smart_home": "Home Assistant — list/read smart-home devices, call services",
     "people": "person index — profiles of people you know (name/likes/access)",
     "models": "list/download models; set_mode (normal/high/deep-sleep); "
@@ -259,6 +263,8 @@ TOOLSET_SUMMARY: dict[str, str] = {
     "spotlight": "find files anywhere on the Mac by Spotlight metadata",
     "calendar": "read/create Calendar.app events",
     "contacts": "look up a person's email/phone in Contacts.app",
+    "reminders": "list/create/complete Reminders.app reminders",
+    "notes": "search/read/create Notes.app notes",
     "clipboard": "read/write the system clipboard",
     "notifications": "show a macOS notification banner",
     "system_control": "volume, brightness, dark mode, do-not-disturb, prevent-sleep",

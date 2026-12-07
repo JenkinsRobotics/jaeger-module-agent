@@ -150,6 +150,22 @@ _STAGE_ARRIVING = re.compile(r"\*(?=\S)[^*\n]{0,80}\Z")   # one still being writ
 EXPRESSION_PROMPT = (
     "\nYou can show how you feel and move while you speak: write <emotion:NAME>, <gesture:NAME> or <gaze:NAME> "
     "at the place in your reply where it happens. These are never read aloud.")
+_CUE_NAMES = (("emotion", "emotions"), ("gesture", "actions"), ("gesture", "reactions"))
+
+
+def expression_prompt(offers=None) -> str:
+    """EXPRESSION_PROMPT, with the names this body offers ({emotions, actions, reactions}, as its avatar tool lists
+    them) when it has said: a model left to guess writes names the body refuses."""
+    offers, named = offers or {}, {}
+    for tag, key in _CUE_NAMES:
+        named.setdefault(tag, []).extend(str(n) for n in offers.get(key) or ())
+    # ponytail: the first 24 names of each kind; a body with more needs a way to say which matter
+    lines = [f" {tag}: {', '.join(names[:24])}." for tag, names in named.items() if names]
+    if not lines:
+        return EXPRESSION_PROMPT
+    return EXPRESSION_PROMPT + " Use only these names." + "".join(lines) + " gaze: left, right, up, down, center."
+
+
 _CUE_TAG = re.compile(r"<\s*(emotion|gesture|gaze)\s*:\s*([\w-]{1,40})\s*/?>", re.IGNORECASE)
 _CUE = re.compile(r"\u27e6(emotion|gesture|gaze):([\w-]{1,40})\u27e7")
 _CUE_CALLS = {"emotion": "emotion", "gesture": "action", "gaze": "look"}   # as the body's avatar tool names them
@@ -385,6 +401,7 @@ class StreamedSpeech:
 __all__ = [
     "DYNAMIC_OUTPUT_PROMPT",
     "EXPRESSION_PROMPT",
+    "expression_prompt",
     "cued",
     "OutputDecision",
     "OutputMode",

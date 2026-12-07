@@ -9,7 +9,7 @@ from jaeger_os.core.safety.permissions import PermissionPolicy, PermissionTier, 
 
 # Explicit software operations with argument-aware prompts. Never include
 # hardware or developer overrides, and never replace an embedder's provider.
-DESKTOP_PRIVILEGED = frozenset({("shell", "run_shell"), ("models", "download_model")})
+DESKTOP_PRIVILEGED = frozenset({("shell", "run_shell"), ("shell", "run_shell_unsandboxed"), ("models", "download_model")})
 
 
 def tool_policy(config, approvals=None):

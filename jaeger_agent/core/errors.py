@@ -213,9 +213,13 @@ def retry_call(
             cls = classify_exception(exc)
             if cls not in _RETRYABLE or attempt >= attempts:
                 raise
-            # base * 2^(n-1), ±25% jitter, capped at max_delay.
-            delay = min(max_delay, base_delay * (2 ** (attempt - 1)))
-            delay = max(0.0, delay * (1.0 + random.uniform(-0.25, 0.25)))
+            # The provider's own Retry-After wins; otherwise
+            # base * 2^(n-1), ±25% jitter. Both capped at max_delay.
+            from .retry_after import retry_after_seconds
+            delay = retry_after_seconds(exc, cap=max_delay)
+            if delay is None:
+                delay = min(max_delay, base_delay * (2 ** (attempt - 1)))
+                delay = max(0.0, delay * (1.0 + random.uniform(-0.25, 0.25)))
             if on_retry is not None:
                 try:
                     on_retry(attempt, cls, delay)

@@ -142,6 +142,14 @@ class AgentConfig(BaseModel):
     helper_timeout_s: float = Field(120, ge=1, le=600)
     read_only_tools: bool = Field(default=False, description="Admit only tools explicitly marked read, including newly loaded tools")
     disabled_tools: list[str] = Field(default_factory=list)
+    shell_sandbox: bool = Field(
+        default=False,
+        description=(
+            "Confine terminal commands with the OS sandbox (macOS sandbox-exec): writes only to the "
+            "workspace, no secret stores, no network beyond loopback. On a machine that cannot confine "
+            "a command, the terminal refuses instead of running unconfined."
+        ),
+    )
 
     # ── llama_cpp only ───────────────────────────────────────────────
     # Defaults match jaeger_agent.adapters.local_llama._LLAMA_DEFAULTS,

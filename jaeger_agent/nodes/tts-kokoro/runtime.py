@@ -83,6 +83,8 @@ class MouthKokoro:
         body shows: "joy", "sad"); it goes to a module whose ``synth`` takes
         one, and what it does with the name is the module's and the
         character's business. Other modules read the line as before."""
+        from jaeger_agent.core.speech_text import as_spoken
+        text = as_spoken(text)              # a link, a path or a price as words; the caption keeps what was written
         if voice:                           # a line's own voice is one of the open provider's
             provider, name = _named(voice)
             if provider and provider != self.provider:

@@ -1,4 +1,4 @@
-"""Review the desktop policy and answer a pending request exactly once."""
+"""Review the desktop policy, answer a pending request exactly once, and list or revoke standing rules."""
 
 
 def answer(screen, method, path, body):
@@ -15,5 +15,12 @@ def answer(screen, method, path, body):
             "pending": app.approvals.listing(),
         }
     if method == "POST" and path == "/api/permissions/answer":
-        return 200, app.approvals.decide(body.get("id"), body.get("approved"))
+        return 200, app.approvals.decide(body.get("id"), body.get("approved"), body.get("always", False))
+    rules = app.approvals.rules
+    if method == "GET" and path == "/api/permissions/rules":
+        return 200, {"rules": rules.listing() if rules else []}
+    if method == "POST" and path == "/api/permissions/rules/revoke":
+        if not (rules and rules.revoke(body.get("id"))):
+            return 404, {"error": "That rule was already revoked."}
+        return 200, {"ok": True}
     return None

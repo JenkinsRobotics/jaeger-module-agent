@@ -97,6 +97,7 @@ def _start_runtime(self, *, model_override=None, with_voice=True):
             output_mode=mode, play=v.output == "device",
             outputs=[Speaker(v.output_device) if v.output == "device" else Silent(), self.avatar])
         self.engine.timeline.tap = self.tap
+        self.engine.expression_offers = lambda: self.avatar.tools()["offers"]   # the cue prompt names this look's moves
         if callable(getattr(self.engine, "configure_duplex", None)):
             self.engine.configure_duplex(v.duplex.model_dump())
         self.engine.load()

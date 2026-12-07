@@ -14,7 +14,9 @@ objective success criteria. Stages, all runner-owned:
   3. VERIFY — Phase-1 observable evidence (tool-trace + failure admission)
      PLUS per-task-type programmatic checks: a ``[skill-review:<name>]``
      task must ALSO have recorded a new skill revision (the measured
-     keep-only-if-better loop's receipt). Declarations never count.
+     keep-only-if-better loop's receipt). A task whose description
+     carries a ``DELIVERABLES: {json}`` contract must ALSO have left those
+     files in skills/ (see ``deliverables.py``). Declarations never count.
   4. SETTLE — verified → done (with the evidence); unverified → ONE
      informed, pre-approved retry; a retry that fails again → failed.
 
@@ -109,6 +111,54 @@ def _skill_review_check(layout: Any, description: str) -> (
     return _check
 
 
+_DELIVERABLES_RE = re.compile(r"\bDELIVERABLES:\s*")
+
+
+def _deliverables_check(layout: Any, description: str) -> (
+        Callable[[], tuple[bool, str]] | None):
+    """Per-task verify: ``DELIVERABLES: {"artifacts": [...], "checks":
+    [...]}`` in the description names files, relative to skills/ (where Deep
+    Think work lands), that must exist after the run. Returns None when the
+    task declares none. A contract that does not parse fails the task: it
+    was declared, so it is not skipped."""
+    m = _DELIVERABLES_RE.search(description or "")
+    if not m:
+        return None
+
+    def _check() -> tuple[bool, str]:
+        import json
+        from jaeger_agent.background.deliverables import verify_deliverables
+        try:
+            contract, _ = json.JSONDecoder().raw_decode(description, m.end())
+        except ValueError:
+            return False, "the DELIVERABLES contract is not valid JSON"
+        result = verify_deliverables(layout.skills_dir, contract)
+        if result["status"] != "verified":
+            return False, f"deliverables not verified: {result['error']}"
+        return True, "deliverables verified: " + ", ".join(
+            f"{a['path']} sha256 {a['sha256'][:12]}" for a in result["artifacts"])
+
+    return _check
+
+
+def _all_checks(*checks: Any) -> Callable[[], tuple[bool, str]] | None:
+    """One ``extra_check`` from several: the first failure wins."""
+    armed = [c for c in checks if c is not None]
+    if not armed:
+        return None
+
+    def _check() -> tuple[bool, str]:
+        reasons = []
+        for check in armed:
+            ok, reason = check()
+            if not ok:
+                return False, reason
+            reasons.append(reason)
+        return True, "; ".join(reasons)
+
+    return _check
+
+
 def run_one_task(client: Any, queue: Any, layout: Any, task: Any,
                  run_command_fn: Callable[..., str], *, on_stage=None, check_cancel=None, verify=None) -> str:
     """Drive one Deep Think task through the staged pipeline. Returns the
@@ -132,7 +182,8 @@ def run_one_task(client: Any, queue: Any, layout: Any, task: Any,
     # Arm the per-task-type verifier BEFORE execution — it snapshots the
     # pre-run state (e.g. the latest skill revision) so only receipts
     # produced BY THIS RUN count as evidence.
-    extra = _skill_review_check(layout, description)
+    extra = _all_checks(_skill_review_check(layout, description),
+                        _deliverables_check(layout, description))
 
     # Stage 2 — EXECUTE, plan-informed, in the task's dedicated session.
     prompt = (

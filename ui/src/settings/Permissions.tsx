@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { SettingsPage } from "../SettingsPage";
+import { PermissionRules } from "./PermissionRules";
 type Policy = {
   host_mode: string;
   tools_enabled: boolean;
@@ -45,11 +46,12 @@ export function Permissions() {
         </p>
         <a href="#config-tools">Choose enabled tools and read-only access →</a>
       </section>
+      <PermissionRules />
       <section className="settings-section">
         <h2>External actions</h2>
         <p>
           Integration calls require an enabled connection, a named tool grant
-          and approval for each action. Discord and Slack also require allowed
+          and approval for each action, unless you chose to always allow it. Discord and Slack also require allowed
           channel IDs. Requests appear in this window; denying, cancelling or
           leaving one unanswered prevents execution.
         </p>

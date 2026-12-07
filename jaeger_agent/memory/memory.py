@@ -798,6 +798,7 @@ def _schedule_row_to_dict(row: Any) -> dict[str, Any]:
         "next_run_at": row["next_fire_at"],
         "last_run_at": row["last_fired_at"],
         "cancelled": row["status"] == "cancelled",
+        "missed_runs": row["missed_runs"] or "run_once",
     }
 
 
@@ -805,16 +806,21 @@ ONCE_CRON = "@once"   # sentinel in the cron column: fire once, then done
 
 
 def add_schedule(cron_expr: str, prompt: str, name: str | None = None,
-                 at: str | None = None) -> dict[str, Any]:
+                 at: str | None = None,
+                 missed_runs: str | None = None) -> dict[str, Any]:
     """Register a new scheduled prompt. Same contract as the
     JSONL-era function; returns the row in legacy dict shape.
 
     ``at`` (0.7.2) makes it a ONE-SHOT: an ISO datetime (naive = local
     time) stored as cron ``@once`` — it fires once at that moment and
     the row flips to ``done`` (no yearly cron re-fire, no cleanup
-    prompt needed). ``cron_expr`` is ignored when ``at`` is given."""
+    prompt needed). ``cron_expr`` is ignored when ``at`` is given.
+
+    ``missed_runs`` says what a late claim does (see ``missed_runs.py``).
+    None keeps a replaced schedule's policy; a new one fires once, late."""
     from croniter import croniter
     from jaeger_agent.memory import sqlite_store
+    from jaeger_agent.memory.missed_runs import normalize as _normalize_missed
 
     cron_expr = (cron_expr or "").strip()
     prompt = (prompt or "").strip()
@@ -844,6 +850,8 @@ def add_schedule(cron_expr: str, prompt: str, name: str | None = None,
     name = (name or f"sched_{int(now.timestamp())}").strip()
     created_at = now.isoformat(timespec="seconds")
     next_fire = nxt.astimezone(timezone.utc).isoformat(timespec="seconds")
+    policy = (None if missed_runs is None else
+              _normalize_missed(missed_runs, recurring=cron_expr != ONCE_CRON))
 
     with sqlite_store.writer() as conn:
         # ``schedule_id`` is UNIQUE — re-adding under the same name
@@ -851,15 +859,22 @@ def add_schedule(cron_expr: str, prompt: str, name: str | None = None,
         # where a later row would shadow the earlier one).
         conn.execute(
             "INSERT INTO schedules "
-            "(schedule_id, cron, prompt, next_fire_at, status, created_at) "
-            "VALUES (?, ?, ?, ?, 'active', ?) "
+            "(schedule_id, cron, prompt, next_fire_at, status, created_at, "
+            " missed_runs) "
+            "VALUES (?, ?, ?, ?, 'active', ?, ?) "
             "ON CONFLICT(schedule_id) DO UPDATE SET "
             "  cron = excluded.cron, "
             "  prompt = excluded.prompt, "
             "  next_fire_at = excluded.next_fire_at, "
-            "  status = 'active'",
-            (name, cron_expr, prompt, next_fire, created_at),
+            "  status = 'active', "
+            "  missed_runs = COALESCE(?, schedules.missed_runs), "
+            "  catch_up_count = 0",
+            (name, cron_expr, prompt, next_fire, created_at, policy or "",
+             policy),
         )
+        policy = conn.execute(
+            "SELECT missed_runs FROM schedules WHERE schedule_id = ?", (name,),
+        ).fetchone()["missed_runs"]
     return {
         "name": name,
         "cron": cron_expr,
@@ -868,6 +883,7 @@ def add_schedule(cron_expr: str, prompt: str, name: str | None = None,
         "next_run_at": next_fire,
         "last_run_at": None,
         "cancelled": False,
+        "missed_runs": policy or "run_once",
     }
 
 
@@ -923,9 +939,15 @@ def claim_due_schedules(now: Any = None, *, limit: int = -1) -> list[dict[str, A
 
     Returns the schedule dicts AS THEY WERE before the bump (legacy
     contract — callers want to know which prompt + cron to run).
+
+    A late claim follows the schedule's missed-run policy (see
+    ``missed_runs.py``): fire once (the default), skip the occurrence —
+    it is advanced but not returned — or replay missed occurrences one
+    claim at a time.
     """
     from croniter import croniter
     from jaeger_agent.memory import sqlite_store
+    from jaeger_agent.memory.missed_runs import parse as _missed_policy
 
     now = now or datetime.now(timezone.utc)
     if hasattr(now, "isoformat"):
@@ -941,13 +963,26 @@ def claim_due_schedules(now: Any = None, *, limit: int = -1) -> list[dict[str, A
             "SELECT * FROM schedules "
             "WHERE status = 'active' "
             "  AND next_fire_at IS NOT NULL "
-            "  AND next_fire_at <= ? ORDER BY next_fire_at, id LIMIT ?",
-            (cutoff, limit),
+            "  AND next_fire_at <= ? ORDER BY next_fire_at, id",
+            (cutoff,),
         ).fetchall()
         for row in due_rows:
-            claimed.append(_schedule_row_to_dict(row))
-            fired_at = (now_dt.astimezone(timezone.utc)
-                        .isoformat(timespec="seconds"))
+            # The limit counts schedules that FIRE: a skipped occurrence
+            # must not use up a caller's only slot.
+            if 0 <= limit <= len(claimed):
+                break
+            mode, number = _missed_policy(row["missed_runs"])
+            try:
+                due_dt = datetime.fromisoformat(row["next_fire_at"])
+                late_s = (now_dt - due_dt).total_seconds()
+            except (TypeError, ValueError):  # unreadable or naive due time
+                due_dt, late_s = None, 0.0
+            skipped = mode == "skip" and late_s > number
+            if not skipped:
+                claimed.append(_schedule_row_to_dict(row))
+            # A skipped occurrence did not fire, so it leaves no fire time.
+            fired_at = row["last_fired_at"] if skipped else (
+                now_dt.astimezone(timezone.utc).isoformat(timespec="seconds"))
             if row["cron"] == ONCE_CRON:
                 # One-shot: this fire IS the schedule's whole life —
                 # flip to done, never recompute.
@@ -961,13 +996,21 @@ def claim_due_schedules(now: Any = None, *, limit: int = -1) -> list[dict[str, A
                 # Recompute the next fire in LOCAL wall-clock (matching
                 # add_schedule), then store it back in UTC.
                 nxt = croniter(row["cron"], now_dt.astimezone()).get_next(datetime)
+                catch_up = 0
+                if mode == "catch_up" and due_dt is not None:
+                    # The first late run counts toward the cap; each claim
+                    # queues one missed occurrence, so pause, cancel and
+                    # the caller's limit all still apply between them.
+                    missed = croniter(row["cron"], due_dt.astimezone()).get_next(datetime)
+                    if missed <= now_dt and row["catch_up_count"] + 1 < number:
+                        nxt, catch_up = missed, row["catch_up_count"] + 1
             except Exception:  # noqa: BLE001 — malformed cron, leave alone
                 continue
             conn.execute(
-                "UPDATE schedules SET next_fire_at = ?, last_fired_at = ? "
-                "WHERE id = ?",
+                "UPDATE schedules SET next_fire_at = ?, last_fired_at = ?, "
+                "catch_up_count = ? WHERE id = ?",
                 (nxt.astimezone(timezone.utc).isoformat(timespec="seconds"),
-                 fired_at, row["id"]),
+                 fired_at, catch_up, row["id"]),
             )
     return claimed
 

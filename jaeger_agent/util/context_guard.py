@@ -805,7 +805,8 @@ def _result_stub(tool_name: str, body: str) -> str:
     artifact = ""
     error_line = ""
     try:
-        parsed = json.loads(body)
+        from jaeger_agent.util.untrusted_result import unwrap_tool_result
+        parsed = json.loads(unwrap_tool_result(body))
         if isinstance(parsed, dict):
             if parsed.get("artifact_path"):
                 artifact = f"; full result on disk: {parsed['artifact_path']}"

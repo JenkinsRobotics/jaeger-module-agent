@@ -157,8 +157,10 @@ class AvatarView:
         elif event == "state":
             if text in {"listening", "ready", "stopping", "paused"}:
                 self.stop()
-            elif text in {"thinking", "listening"}:
+            elif text == "thinking":
                 self.control("emotion", text)
+            elif text == "hearing you":             # the person began to speak: she attends, if this look has the face
+                self.control("emotion", "listening")
         elif event == "done":
             self.control("emotion", "neutral")
 

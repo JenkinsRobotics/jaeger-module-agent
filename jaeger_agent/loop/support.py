@@ -137,12 +137,18 @@ def _classify_adapter_error(exc: BaseException) -> str:
         return "unknown"
 
 
-def _retry_delay(kind: str, attempt: int) -> float:
+def _retry_delay(kind: str, attempt: int, exc: BaseException | None = None) -> float:
     """Jittered backoff sized for a VOICE agent — long waits are dead
     air, so the caps are far below Hermes' server-side defaults. Rate
     limits get room to clear (~2-8s); transient blips retry almost
-    immediately (~1-2s)."""
+    immediately (~1-2s). When the provider said how long to wait
+    (Retry-After), that wins, capped at 30s: retrying sooner is refused."""
     from jaeger_agent.util.retry_utils import jittered_backoff
+    if exc is not None:
+        from jaeger_agent.core.retry_after import retry_after_seconds
+        asked = retry_after_seconds(exc)
+        if asked is not None:
+            return asked
     if kind == "rate_limit":
         return jittered_backoff(attempt, base_delay=2.0, max_delay=8.0)
     return jittered_backoff(attempt, base_delay=1.0, max_delay=3.0)

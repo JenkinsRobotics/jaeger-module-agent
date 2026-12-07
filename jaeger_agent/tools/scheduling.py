@@ -25,7 +25,8 @@ from jaeger_os.core.tools.tool_registry import register_tool_from_function
 def schedule_prompt(cron_expr: str = "", prompt: str = "",
                     name: str | None = None,
                     in_minutes: float | None = None,
-                    at: str | None = None) -> dict[str, Any]:
+                    at: str | None = None,
+                    if_missed: str = "") -> dict[str, Any]:
     """Schedule a prompt to fire later — once, or on a recurring cron.
 
     ONE-SHOT ("remind me in 5 minutes" / "at 22:45" / "tomorrow 7am"):
@@ -48,6 +49,10 @@ def schedule_prompt(cron_expr: str = "", prompt: str = "",
 
     The scheduled prompt fires in the same agent loop a fresh user turn
     would; tool results, memory updates, and TTS all behave the same.
+
+    ``if_missed`` covers the agent being off or busy at the due time:
+    empty fires once, late; ``"skip:600"`` drops a run more than 600
+    seconds late; ``"catch_up:3"`` replays up to 3 missed cron runs.
     """
     try:
         if in_minutes is not None:
@@ -56,7 +61,7 @@ def schedule_prompt(cron_expr: str = "", prompt: str = "",
                     + timedelta(minutes=float(in_minutes)))
             at = when.isoformat(timespec="seconds")
         row = mem.add_schedule(cron_expr=cron_expr, prompt=prompt,
-                               name=name, at=at)
+                               name=name, at=at, missed_runs=if_missed)
     except Exception as exc:
         return {"scheduled": False, "error": str(exc)}
     return {"scheduled": True, **row}
@@ -106,12 +111,15 @@ def complete_schedule(name: str) -> dict[str, Any]:
 def _t_schedule_prompt(cron_expr: str = "", prompt: str = "",
                        name: str | None = None,
                        in_minutes: float | None = None,
-                       at: str | None = None) -> dict:
+                       at: str | None = None,
+                       if_missed: str = "") -> dict:
     """Schedule a prompt / reminder / timer. One-shot: in_minutes=N or
     at="ISO time" (fires once, completes itself). Recurring: cron_expr
-    ("30 7 * * *"). Never use cron for one-shot intent."""
+    ("30 7 * * *"). Never use cron for one-shot intent. if_missed:
+    "skip:600" drops a run over 600 s late; "catch_up:3" replays up to
+    3 missed cron runs."""
     return schedule_prompt(cron_expr=cron_expr, prompt=prompt, name=name,
-                           in_minutes=in_minutes, at=at)
+                           in_minutes=in_minutes, at=at, if_missed=if_missed)
 
 
 @register_tool_from_function(name="list_schedules")

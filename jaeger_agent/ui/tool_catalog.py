@@ -11,7 +11,7 @@ GROUPS = (
     ("Web & media", ("web", "media", "browser"), ("ocr", "media_control")),
     ("Skills & learning", ("skills",), ("bench",)),
     ("Computer & applications", ("computer", "host_ui"),
-     ("shortcuts", "spotlight", "calendar", "contacts", "clipboard", "notifications", "system_control")),
+     ("shortcuts", "spotlight", "calendar", "contacts", "reminders", "notes", "clipboard", "notifications", "system_control")),
     ("Robot & avatar", ("avatar",), ("smart_home",)),
     ("Integrations & messaging", ("comm",), ("email",)),
     ("Models & system", ("host", "time", "math", "toolset_mgmt"), ("models",)),

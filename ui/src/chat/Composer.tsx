@@ -26,6 +26,7 @@ export function Composer({
   busyMode,
   recall,
   connectedBody = false,
+  suggestion = "",
 }: {
   draft: string;
   setDraft: (text: string) => void;
@@ -46,8 +47,11 @@ export function Composer({
   busyMode: "queue" | "steer";
   recall: (direction: -1 | 1, draft: string) => string;
   connectedBody?: boolean;
+  suggestion?: string;
 }) {
   const working = state.status === "working";
+  const input = useRef<HTMLTextAreaElement>(null);
+  const offered = !draft && !editing ? suggestion : "";   // fills the box; never sends
   const command = !connectedBody && !!parseCommand(draft);
   const completion = useCommandCompletion(draft, setDraft, !connectedBody);
   // File reads and dictation finish asynchronously while the user can type.
@@ -100,7 +104,20 @@ export function Composer({
           </button>
         </div>
       )}
+      {offered && (
+        <button
+          type="button"
+          className="composer-suggestion"
+          aria-label={`Use suggestion: ${offered}`}
+          title="Click, or press Tab in the empty message box, to use this suggestion"
+          onClick={() => { setDraft(offered); input.current?.focus(); }}
+        >
+          <span>{offered}</span>
+          <kbd>Tab</kbd>
+        </button>
+      )}
       <textarea
+        ref={input}
         {...completion.inputProps}
         rows={2}
         maxLength={connectedBody ? 4000 : 16000}
@@ -113,6 +130,11 @@ export function Composer({
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
+          if (e.key === "Tab" && !e.shiftKey && offered) {
+            e.preventDefault();
+            setDraft(offered);
+            return;
+          }
           if (
             e.altKey &&
             ["ArrowUp", "ArrowDown"].includes(e.key) &&

@@ -18,7 +18,7 @@ from ..context import (
 )
 from ..events import _TurnShim
 from ..outputs import (
-    DYNAMIC_OUTPUT_PROMPT, EXPRESSION_PROMPT, StreamedSpeech, decide_output,
+    DYNAMIC_OUTPUT_PROMPT, StreamedSpeech, expression_prompt, decide_output,
     multimodal_output_scope,
 )
 from ..policy import (
@@ -380,7 +380,8 @@ def _system_prompt(self) -> str:
     if self.config.output_mode == "dynamic":
         system = f"{system}{DYNAMIC_OUTPUT_PROMPT}"
     if self.config.expression_cues:
-        system = f"{system}{EXPRESSION_PROMPT}"
+        offers = getattr(self, "expression_offers", None)      # set by whoever gave this engine a body
+        system = f"{system}{expression_prompt(offers() if callable(offers) else offers)}"
     sounds = getattr(self.node_tts, "sounds", lambda: [])()
     if sounds:                        # the voice plays a real recording for each: a laugh that is a laugh, not the word
         tags = ", ".join(f"[{s}]" for s in sounds[:8])

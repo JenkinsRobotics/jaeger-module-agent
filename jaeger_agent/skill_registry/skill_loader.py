@@ -486,7 +486,7 @@ def skip_fix_hint(skill: "DiscoveredSkill", reason: str, cls: str) -> tuple[str,
     if cls == _SKIP_CLASS_SAFETY:
         return (
             "review the content the safety scanner flagged "
-            "(jaeger_ai/core/safety/skills_guard.py) before re-enabling",
+            "(jaeger_agent/skill_registry/skills_guard.py) before re-enabling",
             [],
         )
     if cls == _SKIP_CLASS_SMOKE_FAIL:
@@ -684,11 +684,20 @@ def load_and_register(
         # verdict blocks an instance-zone skill before its Python is
         # imported; a core/shipped skill is only warned about.
         try:
-            from jaeger_ai.core.safety.skills_guard import scan_skill
-            scan = scan_skill(skill.folder, name=skill.name)
-        except Exception:  # noqa: BLE001
+            from jaeger_agent.skill_registry.skills_guard import scan_skill
+            scan = scan_skill(skill.folder)
+        except Exception as exc:  # noqa: BLE001
             scan = None
-        if scan is not None and scan.is_danger:
+            # Fail closed: a scanner that crashes on hostile input must
+            # not wave an untrusted skill through. Core skills ship with
+            # the Agent, so they still load.
+            if skill.zone != "core":
+                skipped.append((skill, f"safety scan: failed ({type(exc).__name__})"))
+                print(f"[jaeger-skills] {skill.name}_v{skill.version} "
+                      f"({skill.zone}) skipped: safety scan could not run.",
+                      flush=True)
+                continue
+        if scan is not None and scan.verdict == "dangerous":
             if audit:
                 audit("skill_guard_flag", {
                     "skill": skill.name, "version": skill.version,

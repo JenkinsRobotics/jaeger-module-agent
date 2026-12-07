@@ -18,6 +18,7 @@ import { ChatWelcome } from "./chat/ChatWelcome";
 import { BodySession } from "./robot/BodySession";
 import type { Config as BodyConfig } from "./robot/agent";
 import { LiveWork } from "./chat/LiveWork";
+import { useNextPrompt } from "./chat/useNextPrompt";
 import { InlineActivity } from './chat/InlineActivity';
 import { Efficiency } from './work/Efficiency';
 import { ChatTabs } from "./ChatTabs";
@@ -229,6 +230,7 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
     await refresh();
   };
   const scheduledControls = newestScheduled(history);
+  const suggestion = useNextPrompt(state.session, history.at(-1)?.answer || "", state.status === "ready" && !pending && page === "chat", !!settings?.app?.suggest_next_message);
   const chatBusy = changingChat || state.queued > 0 || ["working", "starting", "switching", "connecting", "offline"].includes(state.status);
   const changeChat = (session?: string) => act(async () => {
     setChangingChat(true);
@@ -301,7 +303,7 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
           <LiveWork state={state} events={feed} onQueue={updateQueue} onDetails={() => { setActivityVisible(true); localStorage.setItem('agent-activity-visible', '1'); }} />
           <Composer draft={draft} setDraft={setDraft} editing={editing} cancelEdit={() => { setEditing(false); setDraft(''); }}
             state={state} settings={settings} menu={chatMenu} setMenu={setChatMenu} busy={chatBusy} sending={sending} send={send}
-            commandBusy={commands.busy} busyMode={commands.busyMode} recall={commands.recall}
+            commandBusy={commands.busy} busyMode={commands.busyMode} recall={commands.recall} suggestion={suggestion}
             stop={() => void act(() => api('/api/stop', {}))} onSaved={(next, current) => { setSettings(next); setState(current); }}
             onPage={id => { if (compact) openMain(id); else { location.hash = id; setPage(id); } }} onError={setError} />
         </section>
