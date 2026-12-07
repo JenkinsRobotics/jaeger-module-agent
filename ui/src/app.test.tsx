@@ -17,3 +17,12 @@ describe("the telemetry feed shaping", () => {
     expect(FEED_SKIP.has("tool")).toBe(false);
   });
 });
+
+it("the heard line says what the microphone caught and why it was not answered", async () => {
+  const { heardLine } = await import("./events");
+  expect(heardLine({ event: "live", text: "tell me a joke" })).toBe("Heard “tell me a joke”");
+  expect(heardLine({ event: "overheard", text: "where are my shoes" })).toContain("my name was not said");
+  expect(heardLine({ event: "state", text: "hearing you" })).toBe("Hearing you…");
+  expect(heardLine({ event: "live", text: "" })).toBeUndefined();
+  expect(heardLine({ event: "assistant", text: "hi" })).toBeUndefined();
+});

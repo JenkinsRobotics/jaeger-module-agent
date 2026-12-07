@@ -17,6 +17,7 @@ import { ScheduledNote, newestScheduled } from "./chat/ScheduledNote";
 import { ChatWelcome } from "./chat/ChatWelcome";
 import { BodySession } from "./robot/BodySession";
 import type { Config as BodyConfig } from "./robot/agent";
+import { heardLine } from "./events";
 import { LiveWork } from "./chat/LiveWork";
 import { useNextPrompt } from "./chat/useNextPrompt";
 import { InlineActivity } from './chat/InlineActivity';
@@ -108,6 +109,7 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
   const sendingRef = useRef(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [heard, setHeard] = useState("");   // the microphone's last catch, shown even when it was not answered
 
   const bottom = useRef<HTMLDivElement>(null);
   const act = async (fn: () => Promise<unknown>, message = "") => {
@@ -172,6 +174,8 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
       if (e.event === "assistant")
         setPending((p) => (p ? { ...p, answer: e.text } : p));
       if (e.event === "error") setError(e.text);
+      const caught = heardLine(e);
+      if (caught !== undefined) setHeard(caught);
       if (e.event === "queue" || e.event === "user" || e.event === "state") void api<State>('/api/state').then(setState).catch(() => {});
       if (e.event === "settings" || e.event === "appearance") void api<Settings>("/api/settings").then(setSettings).catch(() => { });
       if (e.event === "done") {
@@ -240,6 +244,16 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
     } finally { setChangingChat(false); }
   });
   const chatTitle = conversations.find(c => c.id === state.session)?.title || "New chat";
+  // The conversation is a panel like the others: it can be closed, and an app can open on its avatar instead.
+  const [chatVisible, setChatVisible] = useState(() => localStorage.getItem("agent-chat-visible") !== "0");
+  const toggleChat = () => { setChatVisible(!chatVisible); localStorage.setItem("agent-chat-visible", chatVisible ? "0" : "1"); };
+  const openOnAvatar = !!settings?.app?.open_on_avatar;
+  useEffect(() => {
+    // First launch only: after that the panels the person left open are the ones they get.
+    if (!openOnAvatar || compact || localStorage.getItem("agent-chat-visible") !== null) return;
+    localStorage.setItem("agent-chat-visible", "0"); localStorage.setItem("agent-avatar-visible", "1");
+    setChatVisible(false); setAvatarVisible(true);
+  }, [openOnAvatar, compact]);
   const toggleAvatar = () => { setAvatarVisible(!avatarVisible); localStorage.setItem("agent-avatar-visible", avatarVisible ? "0" : "1"); };
   // The header's right-panel toggle: the activity panel beside the conversation.
   const [activityVisible, setActivityVisible] = useState(() => localStorage.getItem("agent-activity-visible") === "1");
@@ -300,7 +314,7 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
             <div ref={bottom} />
           </div>
           <CommandResult result={commands.result} busy={commands.busy} onAction={commands.action} onClose={commands.dismiss}/>
-          <LiveWork state={state} events={feed} onQueue={updateQueue} onDetails={() => { setActivityVisible(true); localStorage.setItem('agent-activity-visible', '1'); }} />
+          <LiveWork state={state} events={feed} heard={heard} onQueue={updateQueue} onDetails={() => { setActivityVisible(true); localStorage.setItem('agent-activity-visible', '1'); }} />
           <Composer draft={draft} setDraft={setDraft} editing={editing} cancelEdit={() => { setEditing(false); setDraft(''); }}
             state={state} settings={settings} menu={chatMenu} setMenu={setChatMenu} busy={chatBusy} sending={sending} send={send}
             commandBusy={commands.busy} busyMode={commands.busyMode} recall={commands.recall} suggestion={suggestion}
@@ -308,9 +322,10 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
             onPage={id => { if (compact) openMain(id); else { location.hash = id; setPage(id); } }} onError={setError} />
         </section>
       </>);
-      // The page's views, side by side. The conversation is always there; the others are opened from the header's +.
+      // The page's views, side by side, each opened and closed from the header.
       return <Panes id={compact ? "chat-window" : "chat"} panes={([
-        { id: "chat", title: "Conversation", content: chat },
+        // ponytail: with every panel closed the conversation shows, so the page is never blank.
+        ...(compact || chatVisible || !(avatarVisible || workspaceVisible || activityVisible) ? [{ id: "chat", title: "Conversation", content: chat }] : []),
         ...(avatarVisible && settings ? [{
           id: "avatar", title: "Avatar", content:
             <Avatar settings={settings.avatar} onSettings={(avatar) => setSettings({ ...settings, avatar })} onClose={toggleAvatar} />
@@ -388,14 +403,15 @@ function OperatorApp({ compact = false }: { compact?: boolean }) {
         newMenu: close => <>
           <Row item={{ id: "new-chat", label: "New chat", icon: "edit", disabled: chatBusy, onSelect: () => { close(); location.hash = "chat"; setPage("chat"); newChat(); } }} />
           <span className="nx-sep" />
-          <div className="nx-pop-head">Views beside the conversation</div>
+          <div className="nx-pop-head">Views</div>
+          <Row item={{ id: "view-chat", label: "Conversation", icon: "comment", pressed: chatVisible, onSelect: () => { location.hash = "chat"; setPage("chat"); toggleChat(); } }} />
           <Row item={{ id: "view-avatar", label: "Avatar", icon: "character", pressed: avatarVisible, onSelect: () => { location.hash = "chat"; setPage("chat"); toggleAvatar(); } }} />
           <Row item={{ id: "view-workspace", label: "Workspace", icon: "folder", pressed: workspaceVisible, onSelect: () => { location.hash = "chat"; setPage("chat"); toggleWorkspace(); } }} />
           <Row item={{ id: "view-activity", label: "Activity", icon: "workflow", pressed: activityVisible, onSelect: () => { location.hash = "chat"; setPage("chat"); toggleActivity(); } }} />
         </>,
         bottom: { open: trayOpen, onToggle: toggleTray, label: trayOpen ? "Hide the bottom tray" : "Show the bottom tray" },
         layoutMenu: () => <PanelMenu look={panelLayout.look} setLook={panelLayout.setLook} move={panelLayout.move}
-          panels={[{ id: "chat", title: "Conversation", icon: "comment", shown: true },
+          panels={[{ id: "chat", title: "Conversation", icon: "comment", shown: chatVisible, toggle: toggleChat },
             { id: "avatar", title: "Avatar", icon: "character", shown: avatarVisible, toggle: toggleAvatar },
             { id: "workspace", title: "Workspace", icon: "folder", shown: workspaceVisible, toggle: toggleWorkspace },
             { id: "activity", title: "Activity", icon: "workflow", shown: activityVisible, toggle: toggleActivity },

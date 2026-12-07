@@ -55,10 +55,12 @@ export function workLabel(state: State, events: ActivityEvent[]) {
 export function LiveWork({
   state,
   events,
+  heard,
   onDetails,
   onQueue,
 }: {
   state: State;
+  heard?: string;
   events: ActivityEvent[];
   onDetails: () => void;
   onQueue: (id: string, action: string, text?: string) => Promise<void>;
@@ -83,6 +85,7 @@ export function LiveWork({
           data-active={state.status === "working"}
         />
         {workLabel(state, events)}
+        {heard && <span className="chat-work-heard"> · {heard}</span>}
       </div>
       {count > 0 && (
         <div className="chat-change-summary">

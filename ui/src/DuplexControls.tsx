@@ -9,7 +9,7 @@ const DEFAULTS: Options = {method:"dynamic",sustained_ms:260,neural_vad:true,
   echo_guard:true,speculative_hearing:true,aec:true,onset_ms:60,cut_after_ms:900,duck_percent:25,
   end_silence_ms:650,early_end_ms:300,early_decode_ms:100,min_speech_ms:220,start_percent:30,end_percent:30,
   loudness_milli:15,echo_match_percent:55,hearing_window_s:30,
-  wake_word:true,wake_after_s:45,wake_words:"",camera:"asked",room_aware:true,
+  wake_word:false,wake_after_s:45,wake_words:"",camera:"asked",room_aware:true,
   backchannels:"yeah yes yep yup uh huh mm hmm mhm mmhmm ok okay right sure i see got it oh wow cool nice really"};
 // Every number the listening loop uses: [key, label, unit, min, max, what it trades].
 const KNOBS = [
