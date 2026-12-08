@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- Startup splash, ported from JaegerAI's Swift SplashWindow (2026-07-05). desktop.py fills the
+     __PLACEHOLDERS__ and drives update()/finish() while the agent loads, warms and primes its first turn. -->
+<html><head><meta charset="utf-8"><style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; cursor: default; user-select: none;
+               font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; color: #fff; }
+  .card { position: absolute; inset: 0; border-radius: 18px; overflow: hidden; background: #000 url("__HERO__") center/cover;
+          box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  .shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.28), rgba(0,0,0,.78)); }
+  .panel { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 24px;
+           padding: 24px 30px; background: rgba(0,0,0,.72); }
+  .left { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand img { width: 46px; height: 46px; border-radius: 10px; }
+  .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 1.4px; color: rgba(255,255,255,.65); }
+  .title { font-size: 36px; font-weight: 800; line-height: 1.1; }
+  .headline { font-size: 14px; font-weight: 700; }
+  .detail, .quip { font-size: 12px; color: rgba(255,255,255,.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .quip { font-size: 11px; font-style: italic; color: rgba(255,255,255,.45); transition: opacity .4s; }
+  .bar { width: 310px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .bar div { height: 100%; width: 4%; background: rgb(89,242,179); transition: width .6s ease; }
+  .stages { width: 270px; display: flex; flex-direction: column; gap: 7px; }
+  .stage { display: flex; gap: 9px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: rgba(255,255,255,.22); }
+  .running .dot { background: rgb(115,199,255); box-shadow: 0 0 6px rgb(115,199,255); }
+  .done .dot { background: rgb(89,242,179); }
+  .failed .dot { background: rgb(255,122,107); }
+  .stage b { display: block; font-size: 11px; color: rgba(255,255,255,.42); }
+  .stage:not(.pending) b { color: rgba(255,255,255,.88); }
+  .stage span { display: block; font-size: 10px; color: rgba(255,255,255,.45); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px; }
+</style></head><body class="pywebview-drag-region">
+<div class="card pywebview-drag-region"><div class="shade"></div>
+  <div class="panel">
+    <div class="left">
+      <div class="brand"><img src="__ICON__" onerror="this.remove()" alt="">
+        <div><div class="eyebrow">REAL-WORLD LOCAL AGENTIC AGENT FRAMEWORK</div><div class="title">__TITLE__</div></div></div>
+      <div class="headline" id="headline">Booting</div>
+      <div class="detail" id="detail">Starting the agent service</div>
+      <div class="bar"><div id="bar"></div></div>
+      <div class="quip" id="quip"></div>
+    </div>
+    <div class="stages" id="stages"></div>
+  </div>
+</div>
+<script>
+const QUIPS = ["Calibrating sarcasm servos…", "Warming up the thinking rocks.", "Charging personality capacitors.",
+  "Reticulating splines. Again.", "Teaching sand to think.", "Do robots dream? Checking…", "Aligning giant-robot chakras.",
+  "Oiling the metaphors.", "Counting to one in binary: 1.", "Assembling opinions… 87% done.", "Waking the ghost in the shell.",
+  "Stretching the neural nets.", "Polishing the chrome dome.", "Rebooting my sense of humor.", "Spinning up the fun cortex."];
+const STAGES = [["service", "Agent service"], ["model", "Model"], ["prime", "Warm-up and first-turn prime"]];
+let online = false, quip = Math.floor(Math.random() * QUIPS.length), started = Date.now();
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+function quipTick() { if (!online) { $("quip").textContent = QUIPS[quip++ % QUIPS.length]; } }
+quipTick(); setInterval(quipTick, 4000);
+// state: {stages: {id: [phase, detail]}, headline, detail, progress}
+function update(state) {
+  $("stages").innerHTML = STAGES.map(([id, title]) => {
+    const [phase, detail] = state.stages[id] || ["pending", ""];
+    return `<div class="stage ${phase}"><div class="dot"></div><div><b>${title}</b><span>${esc(detail)}</span></div></div>`;
+  }).join("");
+  $("headline").textContent = state.headline; $("detail").textContent = state.detail;
+  // ponytail: no real percentage from llama.cpp; creep toward 90% over ~2 min so the bar never looks frozen.
+  const creep = 0.9 - 0.6 * Math.exp(-(Date.now() - started) / 60000);
+  $("bar").style.width = (100 * (state.progress ?? creep)) + "%";
+}
+function finish(detail) {
+  online = true; $("headline").textContent = "SYSTEM ONLINE"; $("detail").textContent = detail;
+  $("bar").style.width = "100%"; $("quip").textContent = "All systems nominal.";
+}
+</script></body></html>

@@ -150,12 +150,19 @@ def main(argv=None):
     displays.api = ChatNavigation()
     title = args.title or args.name or "Jaeger Agent"
     window = webview.create_window(title, client.url + inset("/") + "#" + args.page, width=1440, height=960,
-                                   min_size=(680, 500), background_color="#111722", hidden=args.rich_tui, js_api=ChatNavigation())
-    rich = webview.create_window(title + " — Rich TUI", client.url + "/?surface=tui", width=760, height=660, min_size=(400, 320), background_color="#0b0e14", hidden=not args.rich_tui, js_api=ChatNavigation())
+                                   min_size=(680, 500), background_color="#111722", hidden=True, js_api=ChatNavigation())
+    rich = webview.create_window(title + " — Rich TUI", client.url + "/?surface=tui", width=760, height=660, min_size=(400, 320), background_color="#0b0e14", hidden=True, js_api=ChatNavigation())
     quick = webview.create_window(title + " — Chat", client.url + inset("/?surface=quick"), width=840, height=760, min_size=(390, 420), background_color="#111722", hidden=True, js_api=ChatNavigation())
     floating = webview.create_window(title + " — Floating Input", client.url + "/?surface=floating",
                                     width=720, height=112, min_size=(360, 112), hidden=True, frameless=True,
                                     easy_drag=False, resizable=False, on_top=True, transparent=True, js_api=ChatNavigation())
+    # Created after the main window, which stays pywebview's first (application) window.
+    # The app's windows stay hidden until the agent is loaded, warmed and primed (splash.watch).
+    from . import splash as boot_splash
+    splash = webview.create_window(title, html=boot_splash.page(title, client.url + "/api/identity/app.png"),
+                                   width=780, height=540, frameless=True, easy_drag=True, resizable=False,
+                                   on_top=True, transparent=True, background_color="#000000")
+    booted = threading.Event()
     native = []
     native_error = [""]
     quitting = False
@@ -168,6 +175,8 @@ def main(argv=None):
         if native:
             native[0].timer.invalidate()
         displays.close_all()
+        if not booted.is_set():
+            splash.destroy()
         window.destroy()
         rich.destroy()
         quick.destroy()
@@ -201,6 +210,8 @@ def main(argv=None):
 
     restored = []
     def ready():
+        if not booted.is_set():               # a hidden page's load event; the splash's watch calls back when booted
+            return
         if not restored:                      # startup displays open once, when the app's first window is up
             restored.append(True)
             threading.Thread(target=displays.restore, daemon=True, name="display-windows").start()
@@ -268,8 +279,12 @@ def main(argv=None):
     # Retry on page load too; the main-thread attach guard keeps this idempotent.
     window.events.loaded += ready
     rich.events.loaded += ready
+    def show_app():
+        booted.set()
+        (rich if args.rich_tui else window).show()
+        ready()
     try:
-        webview.start()
+        webview.start(boot_splash.watch, (client, splash, show_app))
     finally:
         if service:
             service.close()
