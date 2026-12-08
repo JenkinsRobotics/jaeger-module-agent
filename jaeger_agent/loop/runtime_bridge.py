@@ -196,6 +196,20 @@ def _make_fast_finalize_finalizer(client: Any) -> Any:
     return _finalize
 
 
+def default_stall_s(adapter: Any) -> float:
+    """Seconds without a new token before a model call counts as stalled.
+
+    Reading a prompt makes no tokens, and in-process llama.cpp on Metal can
+    read a long one (a cold load, a fetched web page) for 60-90 s. Stopping
+    that read half way leaves the context broken: 2026-12-07, a corpus run
+    at 30 s stalled on a web page, then failed every later case and crashed.
+    The hang this guards against lasts minutes, so 120 s still catches it.
+    HTTP adapters stream or fail fast, so 30 s suits them."""
+    if adapter.__class__.__name__ in ("LocalLlamaAdapter", "MLXAdapter"):
+        return 120.0
+    return 30.0
+
+
 def build_jaeger_agent(
     client: Any,
     *,
@@ -313,15 +327,7 @@ def build_jaeger_agent(
     # for 60-90s on a cold load of a big model, so the default for
     # the local backend is more generous. The caller can override.
     if stale_call_timeout_s is None:
-        if adapter.__class__.__name__ in ("LocalLlamaAdapter", "MLXAdapter"):
-            # Cold prefill on a 30B Q4 can take ~60s; allow headroom
-            # for an unusual prompt without false-positive stall
-            # alarms during legitimate slow decodes. The pathological
-            # hang we're guarding against is multi-minute, so 120s
-            # catches it cleanly while letting normal work finish.
-            stale_call_timeout_s = 120.0
-        else:
-            stale_call_timeout_s = 30.0
+        stale_call_timeout_s = default_stall_s(adapter)
     agent = JaegerAgent(
         adapter=adapter,
         system_prompt=system_prompt,

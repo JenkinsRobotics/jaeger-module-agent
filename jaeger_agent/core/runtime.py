@@ -350,6 +350,8 @@ class DefaultAgentRuntime:
                 turn_limits=TurnLimits(self.config.max_tool_calls, self.config.turn_timeout_s,
                                        self.config.turn_token_budget),
             )
+            from ..loop.runtime_bridge import default_stall_s
+            agent.stale_call_timeout_s = default_stall_s(self.adapter)
             if self.config.persist_sessions and self.store:
                 agent.messages = self.store.load(session_key)
             if self.store and self.config.persist_sessions:

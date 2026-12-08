@@ -1261,6 +1261,38 @@ def test_a_decode_that_failed_resets_the_model_for_the_next_turn():
     assert other.resets == 0                    # another failure says nothing about what was read
 
 
+def test_a_failed_decode_loads_the_model_again_when_its_file_is_known(tmp_path, monkeypatch):
+    """``reset()`` left the context broken: every later case failed with the
+    same ``-3`` (2026-12-07 corpus run). With a model file, the broken
+    instance is closed and the next call loads a fresh one."""
+    import threading
+
+    class Broken(_SlowLlama):
+        closed = False
+
+        def create_chat_completion(self, **kwargs: Any) -> Any:
+            raise RuntimeError("llama_decode returned -3")
+
+        def close(self) -> None:
+            self.closed = True
+
+    gguf = tmp_path / "m.gguf"
+    gguf.write_bytes(b"")
+    broken = Broken(stops=True)
+    adapter = LocalLlamaAdapter(model_path=gguf)
+    adapter._llama = broken
+    with pytest.raises(RuntimeError, match="llama_decode"):
+        adapter.call({"model": "x", "messages": []}, threading.Event(), stale_timeout=None)
+    assert broken.closed and broken.resets == 0
+    assert adapter._llama is None and adapter._client is None
+
+    loaded = []
+    import llama_cpp
+    monkeypatch.setattr(llama_cpp, "Llama", lambda **kw: loaded.append(kw) or _SlowLlama(stops=True))
+    adapter._ensure_client()
+    assert len(loaded) == 1                     # the next call reads the GGUF again
+
+
 # ── a runaway answer ───────────────────────────────────────────────
 
 def test_a_tool_call_that_never_closed_is_not_part_of_the_words():

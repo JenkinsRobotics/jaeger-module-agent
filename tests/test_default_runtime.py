@@ -136,6 +136,18 @@ def test_runtime_runs_a_turn_with_an_injected_adapter() -> None:
     rt.close()
 
 
+def test_a_local_model_gets_the_long_stall_limit(tmp_path) -> None:
+    """Reading a long prompt makes no tokens. At 30 s a local model's prompt
+    read was cut half way and every later call failed (2026-12-07)."""
+    gguf = tmp_path / "fake.gguf"
+    gguf.write_bytes(b"not really weights")
+    local = DefaultAgentRuntime(config={}, adapter=build_adapter(AgentConfig(model_path=str(gguf))))
+    hosted = DefaultAgentRuntime(config={}, adapter=ScriptedAdapter())
+    assert local.agent_for("s").stale_call_timeout_s == 120.0
+    assert hosted.agent_for("s").stale_call_timeout_s == 30.0
+    hosted.close()
+
+
 def test_chatbot_toggle_keeps_runtime_history_but_exposes_no_tools() -> None:
     adapter = ScriptedAdapter()
     rt = DefaultAgentRuntime(config={"tools_enabled": False}, adapter=adapter)

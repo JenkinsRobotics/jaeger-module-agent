@@ -873,17 +873,29 @@ class LocalLlamaAdapter(OpenAIAdapter):
             # returned -3`` after a reply of one stray word). What the model
             # has read is then unusable, and every later turn failed the same
             # way until a restart. This turn is lost; the next starts clean.
+            # ``reset()`` is not enough here: it only rewinds the token count,
+            # and the context itself stays broken (2026-12-07, corpus run: a
+            # 30 s stall, then ``llama_decode returned -3`` on all 14 later
+            # cases). Load the model again instead, when its file is known.
             if "llama_decode" in str(exc):
-                self._reset_after_abort()
+                self._reset_after_abort(reload=True)
             raise
 
-    def _reset_after_abort(self) -> None:
+    def _reset_after_abort(self, *, reload: bool = False) -> None:
         """Bring the shared llama-cpp instance back to a clean state
         after an aborted decode. Best-effort: ``reset()`` clears the KV
-        cache + token count; if the instance is wedged beyond that, drop
-        it so the next call rebuilds from the GGUF (only possible when a
-        ``model_path`` is known)."""
+        cache + token count; if the instance is wedged beyond that, or
+        ``reload`` asks for it, drop it so the next call rebuilds from the
+        GGUF (only possible when a ``model_path`` is known)."""
         llama = self._llama
+        if reload and self.model_path is not None and llama is not None:
+            try:
+                llama.close()           # free its GPU memory before the new one is loaded
+            except Exception:  # noqa: BLE001
+                pass
+            self._llama = None
+            self._client = None
+            return
         try:
             if llama is not None and hasattr(llama, "reset"):
                 llama.reset()

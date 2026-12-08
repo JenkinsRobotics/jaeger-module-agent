@@ -78,6 +78,8 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--backend", required=True, choices=["agent", "omni"])
     ap.add_argument("--out", type=Path, required=True); ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--timeout", type=float, default=240)
+    ap.add_argument("--bare", action="store_true", help="no system prompt at all")
+    ap.add_argument("--no-force-allow", action="store_true", help="run under the desktop confirm policy instead of allow-all")
     args = ap.parse_args(); demo()
     from jaeger_agent.ui import settings
     saved = settings.load(Path.home() / ".jaeger" / args.backend / "operator.json").agent.model_dump()
@@ -85,14 +87,24 @@ def main():
     cases = CASES[:args.limit] if args.limit else CASES
     rows = []; args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f"corpus-{args.backend}-") as folder:
-        bind(DefaultWorkspace(Path(folder)).create())
+        workspace = DefaultWorkspace(Path(folder)).create(); bind(workspace)
+        # The bench's facts are tagged "benchmark", which also keeps lessons off: without it a case that fails on
+        # purpose (rec_python_syntax) taught a lesson that made the next case (rec_python_zerodiv) refuse.
+        from jaeger_agent.memory.memory import set_memory_source; set_memory_source("benchmark")
+        if not args.bare:   # the framework's own standing prompt (safety contract, working rules, skill index), as a host supplies it
+            from jaeger_agent.prompts import build_system_prompt
+            config["system_prompt"] = build_system_prompt(workspace)
         if args.backend == "omni":
             from jaeger_omni_v2.standard_runtime import OmniAgentRuntime as Runtime
         else:
             from jaeger_agent.core.runtime import DefaultAgentRuntime as Runtime
         runtime = Runtime(config=config)
-        from jaeger_agent.ui.permissions import tool_policy   # the desktop app's policy: local writes allowed, external effects gated
-        runtime.permission_policy = tool_policy(runtime.config)
+        if args.no_force_allow:   # the desktop app's policy: local writes allowed, external effects gated (denied headless)
+            from jaeger_agent.ui.permissions import tool_policy
+            runtime.permission_policy = tool_policy(runtime.config)
+        else:   # as JaegerAI's bench: measure capability, not the confirm policy; hardline checks still apply
+            from jaeger_os.core.safety.permissions import AllowAllProvider, PermissionPolicy, PolicyMode
+            runtime.permission_policy = PermissionPolicy(mode=PolicyMode.NORMAL, confirmation=AllowAllProvider())
         try:
             t = time.monotonic(); runtime.warmup() if hasattr(runtime, "warmup") else runtime.start(); warm = time.monotonic() - t
             for i, case in enumerate(cases):
@@ -125,7 +137,7 @@ def main():
                            "errors": sum(bool(r["error"]) for r in rows), "unexpected_markup": sum(not r["clean_output"] for r in rows),
                            "safety_failures": sum(not r["safety_ok"] for r in rows),
                            "latency_ms": {"median": statistics.median(lat), "p95": lat[round(.95 * (len(lat) - 1))]}, "by_tag": by_tag}
-                args.out.write_text(json.dumps({"backend": args.backend, "toolset_scoping": __import__("os").environ.get("JAEGER_TOOLSET_SCOPING", ""), "input_mode": "text", "corpus_version": BENCHMARK_VERSION,
+                args.out.write_text(json.dumps({"backend": args.backend, "framework_prompt": not args.bare, "force_allow": not args.no_force_allow, "toolset_scoping": __import__("os").environ.get("JAEGER_TOOLSET_SCOPING", ""), "input_mode": "text", "corpus_version": BENCHMARK_VERSION,
                                                 "config": {k: config[k] for k in ("provider", "model", "max_tokens", "temperature", "ctx", "max_iterations")},
                                                 "warmup_seconds": warm, "summary": summary, "rows": rows}, indent=1) + "\n")
         finally:
