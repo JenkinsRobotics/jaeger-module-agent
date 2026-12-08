@@ -1,4 +1,4 @@
-# Jaeger Agent 1.7.0 (unreleased) — realtime contract for apps and bodies
+# Jaeger Agent 1.7.0 (December 7, 2026) — realtime contract for apps and bodies
 
 Apps built on the Agent (Jaeger Avatar, Mochi, Jaeger AI) asked for supported
 ways to follow a live conversation and to stop patching internals. This adds
@@ -7,7 +7,13 @@ them as one small versioned contract, **realtime contract 1.0**, described in
 `tests/test_realtime_contract.py`, one test per item. Nothing in it is specific
 to one app, and an app that uses none of it sees 1.6.2 behaviour.
 
-`VERSION` is not bumped and nothing is tagged: that is the release step.
+Also in 1.7.0: the desktop app opens behind a startup splash and shows its
+windows only when the agent reports ready, which is after the model is loaded and
+the first turn's exact prefix is prefilled; a failed llama.cpp decode reloads the
+model instead of leaving every later turn broken; and the agentic corpus
+(`scripts/run_corpus.py`, now with the framework prompt and allow-all permissions
+like JaegerAI's bench) scores **79/81** on gemma-4-E4B, tying the record
+(`benchmark_results/corpus_agent_20261207_prompted.json`).
 
 ## What was asked, item by item
 

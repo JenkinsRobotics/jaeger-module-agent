@@ -1,3 +1,17 @@
+# Release 1.7.0 — December 7, 2026
+
+Realtime contract 1.0 for apps and bodies, a startup splash that holds the
+windows until the agent is warmed and primed, a model reload after a failed
+decode, and the agentic corpus at 79/81 on gemma-4-E4B (ties the record). See
+[release notes](../../../docs/release_1_7_0.md).
+
+Verification: 1,188 Python tests passed; 3 did not pass in this environment for
+missing or mismatched packages (mcp 2.x where the extra pins <2, no mlx_audio).
+The 81-case corpus ran end to end with a real local model: 79/81, 0 errors,
+median 4.4 s. The splash's watch logic is self-checked
+(`python -m jaeger_agent.ui.splash`); the splash window itself was not yet
+watched on screen. No real microphone, speaker or echo canceller was used.
+
 # Release 1.6.2 — December 2, 2026
 
 Menu bar status text with a "Needs you" highlight and notification, a per-app
