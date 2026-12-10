@@ -35,6 +35,8 @@ from .policy import (
     PRE_ROLL_MS,
     SAMPLE_RATE,
     SILENCE_HANGOVER_MS,
+    SILERO_CLOSE_P,
+    SILERO_OPEN_P,
     SileroVad,
 )
 from .runtime_brain import AgentRuntimeBrain as AgentRuntimeBrain
@@ -171,6 +173,7 @@ class GemmaMultimodal:
         self._voiced = self._silent = 0
         self._started = 0.0
         self._hang = max(1, SILENCE_HANGOVER_MS // FRAME_MS)
+        self._open_p, self._close_p = SILERO_OPEN_P, SILERO_CLOSE_P   # speech opens / stays open at this probability
         self._minb = max(1, MIN_SPEECH_MS // FRAME_MS)
         # Hearing starts this many quiet frames in — before the endpoint — and
         # its answer is used only if the quiet holds (see EARLY_DECODE_MS).
@@ -471,6 +474,14 @@ class GemmaMultimodal:
 
     def set_barge_mode(self, mode: str) -> None:
         return lifecycle.set_barge_mode(self, mode)
+
+
+    def configure_duplex(self, options: dict) -> dict:
+        return lifecycle.configure_duplex(self, options)
+
+
+    def duplex_status(self) -> dict:
+        return lifecycle.duplex_status(self)
 
 
     def set_agentic_tools(self, enabled: bool) -> None:

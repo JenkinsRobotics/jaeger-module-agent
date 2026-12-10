@@ -14,8 +14,6 @@ from ..context import (
 )
 from ..policy import (
     FRAME_MS,
-    SILERO_CLOSE_P,
-    SILERO_OPEN_P,
     closes_conversation,
 )
 from . import duplex
@@ -108,7 +106,7 @@ def push_audio(self, frame: np.ndarray) -> None:
 
 def _push_frame(self, frame: np.ndarray) -> None:
     p = self._vad.probability(frame)
-    bar = SILERO_CLOSE_P if self._in_speech else SILERO_OPEN_P
+    bar = self._close_p if self._in_speech else self._open_p
     if p >= bar:
         if not self._in_speech:
             self._in_speech = True

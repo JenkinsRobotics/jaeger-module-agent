@@ -9,7 +9,57 @@ from ..audio import Silent, Speaker
 from ..outputs import (
     multimodal_output_scope,
 )
+from ..policy import (
+    EARLY_DECODE_MS, FRAME_MS, MIN_SPEECH_MS, SILENCE_HANGOVER_MS, SILERO_CLOSE_P, SILERO_OPEN_P,
+)
+from . import duplex
 from .nodes import dxr, AudioIO
+
+# Settings > continuous listening, and where each knob acts. The timing of the turn
+# itself is the duplex modes' own; structured and plain keep their tuned constants.
+EVERY_MODE = ("speculative_hearing", "early_end_ms")
+DUPLEX_MODES = ("method", "sustained_ms", "onset_ms", "cut_after_ms", "duck_percent", "backchannels",
+                "neural_vad", "loudness_milli", "echo_guard", "echo_match_percent", "aec",
+                "end_silence_ms", "early_decode_ms", "min_speech_ms", "start_percent", "end_percent")
+NOT_HERE = ("hearing_window_s", "wake_word", "wake_after_s", "wake_words", "camera", "room_aware")
+
+
+def configure_duplex(self, options: dict) -> dict:
+    """Settings > continuous listening, live: checked whole (ValueError, and
+    nothing changes), then applied. The next reply's interruption uses it."""
+    self._duplex = duplex.validated(dict(options), self._duplex)
+    _apply_duplex(self)
+    return dict(self._duplex)
+
+
+def _apply_duplex(self) -> None:
+    o = self._duplex
+    self._speculative = o["speculative_hearing"]
+    self._early_end_at = max(1, o["early_end_ms"] // FRAME_MS)
+    own_device = self.audio_mode in ("quasi", "full")
+    self._hang = max(1, (o["end_silence_ms"] if own_device else SILENCE_HANGOVER_MS) // FRAME_MS)
+    self._early_at = max(1, (o["early_decode_ms"] if own_device else EARLY_DECODE_MS) // FRAME_MS)
+    self._minb = max(1, (o["min_speech_ms"] if own_device else MIN_SPEECH_MS) // FRAME_MS)
+    self._open_p = o["start_percent"] / 100 if own_device else SILERO_OPEN_P
+    self._close_p = o["end_percent"] / 100 if own_device else SILERO_CLOSE_P
+    if self._io is not None:
+        self._io.echo_cancellation = o["aec"]
+
+
+def duplex_status(self) -> dict:
+    """For Settings' continuous listening panel (GET /api/audio/duplex). ``supported``:
+    this engine has its own echo-cancelling device (quasi/full), so the panel applies."""
+    io = self._io
+    return {
+        "supported": io is not None, "audio_mode": self.audio_mode, "method": self._duplex["method"],
+        "barge_mode": dxr.BARGE_MODE,
+        "microphone_active": io is not None and not self._mic_muted.is_set() and not self._paused.is_set(),
+        "speaking": self.speaking.is_set(), "ducked": io is not None and io.gain < 1.0,
+        "capture_drops": 0, "sequence_gaps": 0, **self._duplex_stats,
+        "options": dict(self._duplex),
+        "applied": list(EVERY_MODE + (DUPLEX_MODES if io is not None else ())),
+        "not_applied": list(NOT_HERE + (() if io is not None else DUPLEX_MODES)),
+    }
 
 def set_paused(self, paused: bool) -> None:
     """Pause or resume input without moving turn policy into a caller."""
@@ -38,12 +88,14 @@ def open_duplex_device(self) -> bool:
         self._agg = None
         if self._outputs_defaulted and self.play:
             self.outputs = [Speaker(self.config.output_device)]
+        _apply_duplex(self)               # structured keeps its own timing
         return False
     self._say(f"opening 48 kHz AEC duplex device ({self.audio_mode} audio_mode)…")
     self._io = AudioIO(self.config.input_device, self.config.output_device).__enter__()
     # The duplex device is her speaker now: a second one on the same sound card would say it all twice.
     # Silent keeps the speaker's time, so the avatar and the realtime events stay in step.
     self.outputs = [Silent() if isinstance(out, Speaker) else out for out in self.outputs]
+    _apply_duplex(self)
     return True
 
 
