@@ -51,6 +51,30 @@ def _preview_pass(self) -> None:
         self._emit("live", text + " \u258c")
 
 
+class _DuplexMicrophone:
+    """The app's handle on a microphone the engine's duplex device already
+    has open: stopping it stops the hearing, not the device (it also speaks)."""
+
+    def __init__(self, engine) -> None:
+        self._engine = engine
+
+    def stop(self) -> None:
+        self._engine._mic_muted.set()
+
+    def close(self) -> None:
+        self._engine._mic_muted.set()
+
+
+def open_microphone(self, device=None):
+    """The microphone, when the engine owns it (quasi/full: the echo
+    canceller must see the mic and the speaker on one clock). ``None``
+    otherwise: the app opens its own and feeds :meth:`push_audio`."""
+    if self._io is None:
+        return None
+    self._mic_muted.clear()
+    return _DuplexMicrophone(self)
+
+
 def push_audio(self, frame: np.ndarray) -> None:
     """One frame in. Endpointing, then the five stages on a full turn."""
     if self._closing or self._paused.is_set():
@@ -213,7 +237,7 @@ def _ear_loop_quasi(self) -> None:
             fr = self._io.q.get(timeout=0.2)
         except queue.Empty:
             continue
-        if self._paused.is_set():
+        if self._paused.is_set() or self._mic_muted.is_set():
             continue
         if self.speaking.is_set():
             continue                    # the speak watcher owns these
@@ -232,6 +256,8 @@ def _ear_loop_full(self) -> None:
     while not self._ear_stop.is_set():
         try:
             fr = self._io.q.get(timeout=0.2)
+            if self._mic_muted.is_set():
+                continue
             f1 = fr.reshape(-1)
             self._emit("mic", data=f1)
             eng.feed(f1)

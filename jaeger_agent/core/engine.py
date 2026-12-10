@@ -135,6 +135,7 @@ class GemmaMultimodal:
         # Where the voice goes (see core/audio.py). The app's list wins; with
         # none given it is this machine's speaker. The echo-cancelling modes
         # play through their own duplex device, so they get no default.
+        self._outputs_defaulted = outputs is None   # a duplex mode that falls back gets the speaker back
         if outputs is None:
             outputs = ([Speaker(self.config.output_device)]
                        if play and audio_mode in ("plain", "structured") else [])
@@ -200,6 +201,8 @@ class GemmaMultimodal:
         self._hold = {"text": "", "deadline": 0.0, "turns": []}
         self._agc = {"peak": 0.0, "noise": 0.02}
         self._io = None
+        self._mic_muted = threading.Event()   # the app closed its microphone; the duplex device stays open to speak
+        self._barge_tail: list = []           # what they said over her when she stopped, heard next
         self._ear_stop = threading.Event()
         self._ear_thread = None
         self._preview_stop = threading.Event()
@@ -302,14 +305,7 @@ class GemmaMultimodal:
         self.stt = self.node_stt.model
         self._vad = SileroVad(self.config.silero_model_path)
 
-        if self.audio_mode in ("quasi", "full"):
-            if dxr.pyaec is None:
-                raise RuntimeError(
-                    "pyaec is required for quasi/full audio_mode; "
-                    "install jaeger-agent[multimodal-duplex]")
-            self._say(f"opening 48 kHz AEC duplex device ({self.audio_mode} audio_mode)…")
-            self._io = AudioIO(self.config.input_device,
-                               self.config.output_device).__enter__()
+        if self.audio_mode in ("quasi", "full") and lifecycle.open_duplex_device(self):
             if self.audio_mode == "full":
                 self._sann = StreamAnnotator()
                 self._seng = IncrementalTranscriber(self.stt)
@@ -372,6 +368,10 @@ class GemmaMultimodal:
 
     def push_audio(self, frame: np.ndarray) -> None:
         return hearing.push_audio(self, frame)
+
+
+    def open_microphone(self, device=None):
+        return hearing.open_microphone(self, device)
 
 
     def _push_frame(self, frame: np.ndarray) -> None:

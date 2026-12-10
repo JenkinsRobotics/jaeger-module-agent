@@ -155,7 +155,7 @@ def _speak_duplex(self, sentences) -> None:
                 f1 = fr.reshape(-1)
                 self._seng.feed(f1)
                 self._sgov.observe(f1)
-            if (not self._closing and not self._paused.is_set()
+            if (not self._closing and not self._paused.is_set() and not self._mic_muted.is_set()
                     and dxr.BARGE_MODE == "stop"
                     and not state["barged"]
                     and monitor.feed(fr)):

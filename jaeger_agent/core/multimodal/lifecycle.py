@@ -5,10 +5,11 @@ Receives the existing engine explicitly; the facade owns resources and locks.
 from __future__ import annotations
 from typing import Any
 import numpy as np
+from ..audio import Silent, Speaker
 from ..outputs import (
     multimodal_output_scope,
 )
-from .nodes import dxr
+from .nodes import dxr, AudioIO
 
 def set_paused(self, paused: bool) -> None:
     """Pause or resume input without moving turn policy into a caller."""
@@ -24,6 +25,26 @@ def set_paused(self, paused: bool) -> None:
         self.drain_input()
         self._paused.clear()
     self._emit("state", "paused" if paused else "listening")
+
+
+def open_duplex_device(self) -> bool:
+    """Open the echo-cancelling 48 kHz device for quasi/full. Without pyaec
+    the voice still starts: it says why, and goes on as structured (closed
+    mic while she speaks, the app's own microphone and speaker)."""
+    if dxr.pyaec is None:
+        self._say(f"{self.audio_mode} audio needs the echo canceller (pyaec), which is not installed: "
+                  "install jaeger-agent[multimodal-duplex]. Using structured audio instead.")
+        self.audio_mode = "structured"
+        self._agg = None
+        if self._outputs_defaulted and self.play:
+            self.outputs = [Speaker(self.config.output_device)]
+        return False
+    self._say(f"opening 48 kHz AEC duplex device ({self.audio_mode} audio_mode)…")
+    self._io = AudioIO(self.config.input_device, self.config.output_device).__enter__()
+    # The duplex device is her speaker now: a second one on the same sound card would say it all twice.
+    # Silent keeps the speaker's time, so the avatar and the realtime events stay in step.
+    self.outputs = [Silent() if isinstance(out, Speaker) else out for out in self.outputs]
+    return True
 
 
 def set_barge_mode(self, mode: str) -> None:
