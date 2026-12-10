@@ -149,3 +149,57 @@ def test_halt_reason_carries_the_last_error():
     identical = loop_halt_reason(4, {"foo|{}": MAX_IDENTICAL_CALLS}, {"foo||boom": 1})
     assert identical.endswith("; last error: foo: boom")
     assert loop_halt_reason(4, {"foo|{}": MAX_IDENTICAL_CALLS}, {}).endswith("4 times")
+
+
+# ── plain-text tool calls the dialects miss ────────────────────────
+
+from jaeger_agent.dialects import extract_tool_calls  # noqa: E402
+from jaeger_agent.dialects.recover import recover_tool_calls  # noqa: E402
+
+_KNOWN = frozenset({"read_file", "get_time"})
+
+
+@pytest.mark.parametrize("text", [
+    'Reading it.\n<tool_call>\n{"name": "read_file", "arguments": {"path": "a.md"}}',
+    'Reading it. [call: read_file(path="a.md")]',
+    '[tool: read_file({"path": "a.md"})]',
+    '```json\n{"read_file": {"path": "a.md"}}\n```',
+    '{"read_file": {"path": "a.md"}}',
+    'Reading it. <read_file path="a.md"/>',
+])
+def test_plain_text_call_shapes_are_recovered(text):
+    calls, rest = recover_tool_calls(text, _KNOWN)
+    assert [(c["name"], c["arguments"]) for c in calls] == [("read_file", {"path": "a.md"})]
+    assert "read_file" not in rest
+
+
+@pytest.mark.parametrize("text", [
+    '<tool_call>\n{"name": "read_file", "arguments": {"path": "a.md", "lim',   # cut off
+    'Try [call: delete_everything(now=1)] someday.',                           # not registered
+    '{"weather": {"city": "Paris"}}',
+    'Use <a href="https://x.y">this link</a>.',
+])
+def test_prose_and_unregistered_names_stay_prose(text):
+    assert recover_tool_calls(text, _KNOWN) == ([], text)
+
+
+def test_gemma4_native_calls_still_parse_and_are_not_recovered_twice():
+    text = '<|tool_call>call:get_time{timezone:<|"|>UTC<|"|>}<tool_call|>'
+    assert [c["name"] for c in extract_tool_calls(text)] == ["get_time"]
+    assert recover_tool_calls(text, _KNOWN)[0] == []
+
+
+def test_recovered_call_dispatches_through_the_loop():
+    got = []
+
+    @register_tool("read_file", "Read.", _ReadArgs)
+    def _read(path: str, limit: int = 10):
+        got.append(path)
+        return {"ok": True}
+
+    agent = JaegerAgent(adapter=_Scripted([
+        {"role": "assistant", "content": "[call: read_file(path='a.md')]"},
+        {"role": "assistant", "content": "done"},
+    ]))
+    assert agent.run_turn("read a.md") == "done"
+    assert got == ["a.md"]
