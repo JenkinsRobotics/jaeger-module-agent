@@ -384,6 +384,11 @@ class SileroVad:
         self._state = np.zeros((2, 1, 128), dtype=np.float32)
         self.last_p = 0.0
 
+    def reset(self) -> None:
+        """Forget the sound before: a new stretch of listening starts clean."""
+        self._state = np.zeros((2, 1, 128), dtype=np.float32)
+        self.last_p = 0.0
+
     def probability(self, frame: np.ndarray) -> float:
         """Return speech probability for one 16 kHz frame.
 

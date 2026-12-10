@@ -14,10 +14,9 @@ from ..context import (
 )
 from ..policy import (
     FRAME_MS,
-    SILERO_CLOSE_P,
-    SILERO_OPEN_P,
     closes_conversation,
 )
+from . import duplex
 from .nodes import _agc_gain, sentence_turn
 
 def _preview_loop(self) -> None:
@@ -49,6 +48,30 @@ def _preview_pass(self) -> None:
         audio, abort=lambda: self._early is not None or not self._in_speech)
     if text and self._in_speech:
         self._emit("live", text + " \u258c")
+
+
+class _DuplexMicrophone:
+    """The app's handle on a microphone the engine's duplex device already
+    has open: stopping it stops the hearing, not the device (it also speaks)."""
+
+    def __init__(self, engine) -> None:
+        self._engine = engine
+
+    def stop(self) -> None:
+        self._engine._mic_muted.set()
+
+    def close(self) -> None:
+        self._engine._mic_muted.set()
+
+
+def open_microphone(self, device=None):
+    """The microphone, when the engine owns it (quasi/full: the echo
+    canceller must see the mic and the speaker on one clock). ``None``
+    otherwise: the app opens its own and feeds :meth:`push_audio`."""
+    if self._io is None:
+        return None
+    self._mic_muted.clear()
+    return _DuplexMicrophone(self)
 
 
 def push_audio(self, frame: np.ndarray) -> None:
@@ -83,7 +106,7 @@ def push_audio(self, frame: np.ndarray) -> None:
 
 def _push_frame(self, frame: np.ndarray) -> None:
     p = self._vad.probability(frame)
-    bar = SILERO_CLOSE_P if self._in_speech else SILERO_OPEN_P
+    bar = self._close_p if self._in_speech else self._open_p
     if p >= bar:
         if not self._in_speech:
             self._in_speech = True
@@ -108,7 +131,7 @@ def _push_frame(self, frame: np.ndarray) -> None:
         return
     self._frames.append(frame)
     self._silent += 1
-    if self._silent == self._early_at and self._voiced >= self._minb:
+    if self._silent == self._early_at and self._voiced >= self._minb and self._speculative:
         unwanted = threading.Event()
         carried, said = list(self._carry), self._speech_n
         # Nobody needs it if they keep talking, in this phrase or a new one.
@@ -116,6 +139,12 @@ def _push_frame(self, frame: np.ndarray) -> None:
             self.node_stt.transcribe, np.concatenate([*carried, *self._frames]),
             abort=lambda: unwanted.is_set() or self._speech_n != said),
             unwanted, len(carried))
+    if (self._early is not None and self._early_end_at <= self._silent < self._hang
+            and self._voiced >= self._minb and _reads_finished(self._early[0])):
+        # The early pass already heard these words, and they read as a finished sentence:
+        # no need to wait out the rest of the quiet (Omni's early end of turn).
+        self._duplex_stats["early_ends"] += 1
+        return self._finish_phrase()
     if self._silent >= self._hang:
         if self._voiced >= self._minb:
             self._finish_phrase()
@@ -125,6 +154,13 @@ def _push_frame(self, frame: np.ndarray) -> None:
             # take in all the quiet up to the next thing said, and hearing
             # makes words up out of a long quiet ("Thank you.").
             self._drop_phrase()
+
+
+def _reads_finished(future) -> bool:
+    """The early pass is back, without failing, and reads as a finished sentence."""
+    if not future.done() or future.cancelled() or future.exception() is not None:
+        return False
+    return duplex.finished_sentence(future.result() or "")
 
 
 def _drop_phrase(self) -> None:
@@ -209,21 +245,30 @@ def end_phrase(self) -> None:
 def _ear_loop_quasi(self) -> None:
     while not self._ear_stop.is_set():
         self._tick_hold()
+        if self._barge_tail and not self.speaking.is_set():
+            # What they said over her, now she has stopped for it: heard first, as one phrase with what follows.
+            tail, self._barge_tail = self._barge_tail, []
+            for f1 in tail:
+                _ear_frame(self, f1)
+            continue
         try:
             fr = self._io.q.get(timeout=0.2)
         except queue.Empty:
             continue
-        if self._paused.is_set():
+        if self._paused.is_set() or self._mic_muted.is_set():
             continue
         if self.speaking.is_set():
             continue                    # the speak watcher owns these
-        f1 = fr.reshape(-1)
-        self._emit("mic", data=f1)
-        self._residue = np.concatenate([self._residue, f1])
-        while self._residue.size >= self.FRAME:
-            piece, self._residue = (self._residue[:self.FRAME],
-                                    self._residue[self.FRAME:])
-            self._push_frame(piece)
+        _ear_frame(self, fr.reshape(-1))
+
+
+def _ear_frame(self, f1: np.ndarray) -> None:
+    self._emit("mic", data=f1)
+    self._residue = np.concatenate([self._residue, f1])
+    while self._residue.size >= self.FRAME:
+        piece, self._residue = (self._residue[:self.FRAME],
+                                self._residue[self.FRAME:])
+        self._push_frame(piece)
 
 
 def _ear_loop_full(self) -> None:
@@ -232,6 +277,8 @@ def _ear_loop_full(self) -> None:
     while not self._ear_stop.is_set():
         try:
             fr = self._io.q.get(timeout=0.2)
+            if self._mic_muted.is_set():
+                continue
             f1 = fr.reshape(-1)
             self._emit("mic", data=f1)
             eng.feed(f1)

@@ -112,6 +112,11 @@ def _start_runtime(self, *, model_override=None, with_voice=True):
                 except Exception as error:
                     self.emit("status", f"Microphone unavailable: {error}")
             threading.Thread(target=listen, daemon=True, name="open-microphone").start()
+        elif callable(getattr(self.engine, "open_microphone", None)):
+            # quasi/full: the duplex device is open to speak; with the microphone off it must not hear.
+            mic = self.engine.open_microphone(v.input_device)
+            if mic is not None:
+                mic.stop()
     else:
         # Served models don't generate or spend tokens during warmup.
         self.runtime.warmup(session_key=self.session)
@@ -145,8 +150,10 @@ def _shutdown_runtime(self):
 
 def _open_microphone(self, device):
     open_capture = getattr(self.engine, "open_microphone", None)
-    if callable(open_capture):
-        self.microphone = open_capture(device)
+    # The engine's own duplex device (quasi/full) already has the microphone: one open, not two.
+    mic = open_capture(device) if callable(open_capture) else None
+    if mic is not None:
+        self.microphone = mic
         return
     import sounddevice
     frames = queue.Queue(maxsize=32)
