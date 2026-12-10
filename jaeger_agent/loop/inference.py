@@ -6,6 +6,7 @@ agent or second runtime owns the turn. Public entry points remain on JaegerAgent
 from __future__ import annotations
 import time
 from typing import Any
+from jaeger_agent.dialects.recover import recover_tool_calls
 from jaeger_agent.loop.interrupt import AgentInterrupted, StaleCallTimeout
 from jaeger_agent.schemas.message_types import Message
 from .support import _looks_like_overflow, _scrub_surrogates_in_messages, _classify_adapter_error, _retry_delay
@@ -172,6 +173,18 @@ def _accumulate_usage(self, raw: Any) -> int:
     return per_call_prompt
 
 
+def _recover_text_calls(self, msg: Message) -> Message:
+    """Promote a plain-text tool call the adapter's dialects missed, when
+    it names a registered tool (see :mod:`jaeger_agent.dialects.recover`)."""
+    text = msg.get("content")
+    if msg.get("tool_calls") or not isinstance(text, str) or msg.get("finish_reason") == "tool_call_cut":
+        return msg
+    calls, rest = recover_tool_calls(text, frozenset(self._dispatch_by_name))
+    if calls:
+        msg = {**msg, "tool_calls": calls, "content": rest or None}
+    return msg
+
+
 def _one_model_step(self) -> Message:
     """Format → call → parse, with classified retry + adapter
     fallback.
@@ -200,7 +213,14 @@ def _one_model_step(self) -> Message:
         # prompt.
         if self.context_guard is None:
             return
-        self.messages = self.context_guard.prune_stale_results(self.messages)
+        # Rewriting old tool results changes the prompt prefix and
+        # throws away llama.cpp's prompt cache, so only prune once the
+        # prompt is past 65% of the window and the room is needed.
+        guard = self.context_guard
+        if guard.budget.prune_stale_results and guard.estimate_messages_tokens(
+            self.messages, system_prompt=self.system_prompt, tools=self.tools,
+        ) >= 0.65 * guard.budget.ctx_window:
+            self.messages = guard.prune_stale_results(self.messages)
         trim = self.context_guard.trim_to_fit(
             self.messages,
             system_prompt=self.system_prompt,
@@ -279,7 +299,7 @@ def _one_model_step(self) -> Message:
                         )
                     except Exception:  # noqa: BLE001 — calibration is best-effort
                         pass
-                return adapter.parse_response(raw)
+                return _recover_text_calls(self, adapter.parse_response(raw))
             except AgentInterrupted:
                 # Interrupt propagates — handled by ``run_turn`` via
                 # the event check at the top of the next iteration.

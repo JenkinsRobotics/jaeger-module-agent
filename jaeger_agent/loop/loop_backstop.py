@@ -133,19 +133,26 @@ def loop_halt_reason(
     runaway-total ceiling. The first match wins so the most diagnostic
     message reaches the operator.
     """
+    # Counts alone don't say what went wrong; name the newest distinct
+    # failure (signature ``tool|target|first error line``) so the halt
+    # message is something an operator or the next turn can act on.
+    last = next(reversed(failure_signatures or {}), None)
+    tail = ""
+    if last:
+        tool, _, error = last.split("|", 2)
+        tail = f"; last error: {tool}: {error}" if error else ""
     for sig, n in (failure_signatures or {}).items():
         if n >= MAX_SEMANTIC_FAILURES:
-            return (
-                f"hit the same {sig.split('|', 1)[0]} failure {n} times"
-            )
+            tool, _, error = sig.split("|", 2)
+            return f"hit the same {tool} failure {n} times: {error}"
     for sig, n in call_signatures.items():
         if n >= MAX_IDENTICAL_CALLS:
             return (
                 f"called {sig.split('|', 1)[0]} with identical "
-                f"arguments {n} times"
+                f"arguments {n} times{tail}"
             )
     if tool_calls_made > MAX_TOOL_CALLS:
-        return f"made {tool_calls_made} tool calls in a single turn"
+        return f"made {tool_calls_made} tool calls in a single turn{tail}"
     return None
 
 
