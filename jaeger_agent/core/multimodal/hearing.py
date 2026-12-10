@@ -18,6 +18,7 @@ from ..policy import (
     SILERO_OPEN_P,
     closes_conversation,
 )
+from . import duplex
 from .nodes import _agc_gain, sentence_turn
 
 def _preview_loop(self) -> None:
@@ -132,7 +133,7 @@ def _push_frame(self, frame: np.ndarray) -> None:
         return
     self._frames.append(frame)
     self._silent += 1
-    if self._silent == self._early_at and self._voiced >= self._minb:
+    if self._silent == self._early_at and self._voiced >= self._minb and self._speculative:
         unwanted = threading.Event()
         carried, said = list(self._carry), self._speech_n
         # Nobody needs it if they keep talking, in this phrase or a new one.
@@ -140,6 +141,12 @@ def _push_frame(self, frame: np.ndarray) -> None:
             self.node_stt.transcribe, np.concatenate([*carried, *self._frames]),
             abort=lambda: unwanted.is_set() or self._speech_n != said),
             unwanted, len(carried))
+    if (self._early is not None and self._early_end_at <= self._silent < self._hang
+            and self._voiced >= self._minb and _reads_finished(self._early[0])):
+        # The early pass already heard these words, and they read as a finished sentence:
+        # no need to wait out the rest of the quiet (Omni's early end of turn).
+        self._duplex_stats["early_ends"] += 1
+        return self._finish_phrase()
     if self._silent >= self._hang:
         if self._voiced >= self._minb:
             self._finish_phrase()
@@ -149,6 +156,13 @@ def _push_frame(self, frame: np.ndarray) -> None:
             # take in all the quiet up to the next thing said, and hearing
             # makes words up out of a long quiet ("Thank you.").
             self._drop_phrase()
+
+
+def _reads_finished(future) -> bool:
+    """The early pass is back, without failing, and reads as a finished sentence."""
+    if not future.done() or future.cancelled() or future.exception() is not None:
+        return False
+    return duplex.finished_sentence(future.result() or "")
 
 
 def _drop_phrase(self) -> None:

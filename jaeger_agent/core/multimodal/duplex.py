@@ -13,7 +13,7 @@ from collections import deque
 
 import numpy as np
 
-from ..policy import SAMPLE_RATE
+from ..policy import _BRACKETED_RE, _DANGLING, SAMPLE_RATE
 
 # Every knob of the listening loop, as ui/settings.py DuplexSettings holds it: name -> (default, min, max).
 KNOBS = {
@@ -100,6 +100,19 @@ def matches_own_voice(pcm, reference: np.ndarray, threshold: float) -> bool:
     corr = correlate(reference, signal, mode="valid", method="fft")
     score = np.max(np.abs(corr) / np.sqrt(np.maximum(variance, 1e-12) * power))
     return bool(score >= threshold)
+
+
+def finished_sentence(text: str) -> bool:
+    """Does an early transcript read as a finished sentence, so the turn can end before the full quiet?
+
+    Conservative: it must end in . ? or ! (not "..."), and its last word must
+    not leave the clause open ("I want to.", "and the.": Whisper puts a
+    full stop on a pause, too)."""
+    t = _BRACKETED_RE.sub("", text or "").strip().rstrip(" \"'")
+    if not t.endswith((".", "?", "!")) or t.endswith(("...", "\u2026")):
+        return False
+    words = re.findall(r"[a-z0-9']+", t.lower())
+    return bool(words) and words[-1] not in _DANGLING
 
 
 def _norm(text: str) -> str:

@@ -176,6 +176,9 @@ class GemmaMultimodal:
         # its answer is used only if the quiet holds (see EARLY_DECODE_MS).
         self._early_at = EARLY_DECODE_MS // FRAME_MS
         self._early = None            # (pending words, "nobody needs this" flag)
+        self._speculative = True      # the early pass is on (Settings: early transcription)
+        # Once the early pass reads as a finished sentence, this much quiet ends the turn (Settings: early_end_ms).
+        self._early_end_at = max(1, duplex.DEFAULTS["early_end_ms"] // FRAME_MS)
         self._decoder = ThreadPoolExecutor(1, thread_name_prefix="hearing")
 
         self.speaking = threading.Event()
@@ -206,7 +209,7 @@ class GemmaMultimodal:
         # How a voice over hers is judged (Settings > continuous listening; see configure_duplex).
         self._duplex = dict(duplex.DEFAULTS)
         self._duplex_stats = {"packets": 0, "interruptions": 0, "echo_cuts_blocked": 0,
-                              "ducks": 0, "backchannels": 0}
+                              "ducks": 0, "backchannels": 0, "early_ends": 0}
         self._echo_ref = np.zeros(0, dtype=np.float32)   # her recent sound, for the echo guard
         self._barge_vad = None                # a detector of its own: the speak watcher's thread is not the ear's
         self._ear_stop = threading.Event()
