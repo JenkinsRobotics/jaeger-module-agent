@@ -120,3 +120,20 @@ def test_missing_required_argument_names_it_and_the_accepted_ones():
     row = _tool_row(agent)
     assert "missing required argument(s) for read_file: path" in row
     assert "Accepted arguments: path, limit" in row
+
+
+# ── prompt cache: prune stale results only under pressure ──────────
+
+
+@pytest.mark.parametrize("ctx_window, pruned", [(65_536, False), (13_000, True)])
+def test_stale_results_are_pruned_only_past_65_percent_of_the_window(tmp_path, ctx_window, pruned):
+    from jaeger_agent.util.context_guard import ContextBudget, ContextGuard
+    guard = ContextGuard(ContextBudget(
+        ctx_window=ctx_window, artifact_dir=tmp_path, prune_stale_results=True))
+    agent = JaegerAgent(adapter=_Scripted([{"role": "assistant", "content": "ok"}]),
+                        context_guard=guard)
+    agent.messages = [{"role": "tool", "name": "read", "tool_call_id": str(i),
+                       "content": str(i) * 4000} for i in range(7)]
+    agent.run_turn("go on")
+    first = next(m for m in agent.messages if m.get("tool_call_id") == "0")
+    assert ("[earlier tool output:" in first["content"]) is pruned

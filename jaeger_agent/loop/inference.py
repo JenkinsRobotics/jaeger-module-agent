@@ -200,7 +200,14 @@ def _one_model_step(self) -> Message:
         # prompt.
         if self.context_guard is None:
             return
-        self.messages = self.context_guard.prune_stale_results(self.messages)
+        # Rewriting old tool results changes the prompt prefix and
+        # throws away llama.cpp's prompt cache, so only prune once the
+        # prompt is past 65% of the window and the room is needed.
+        guard = self.context_guard
+        if guard.budget.prune_stale_results and guard.estimate_messages_tokens(
+            self.messages, system_prompt=self.system_prompt, tools=self.tools,
+        ) >= 0.65 * guard.budget.ctx_window:
+            self.messages = guard.prune_stale_results(self.messages)
         trim = self.context_guard.trim_to_fit(
             self.messages,
             system_prompt=self.system_prompt,
