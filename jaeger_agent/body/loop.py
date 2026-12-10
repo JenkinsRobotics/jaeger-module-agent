@@ -295,7 +295,7 @@ def main():
     # Robots get the complete registry by default. Opt into the shorter scoped
     # list explicitly when startup cost matters more than the full catalog.
     os.environ.setdefault('JAEGER_TOOLSET_SCOPING', '0')
-    os.environ.setdefault('JAEGER_FULL_TOOLS', '1' if os.environ['JAEGER_TOOLSET_SCOPING'] != '1' else '0')
+    os.environ.setdefault('JAEGER_FULL_TOOLS', '1' if os.environ['JAEGER_TOOLSET_SCOPING'] not in ('1', 'route') else '0')
     wire = os.fdopen(os.dup(1), 'w')                         # the app's pipe; everything else that prints goes to the log
     os.dup2(2, 1); sys.stdout = sys.stderr
     lock = threading.Lock()
@@ -360,7 +360,7 @@ def main():
     engine.manner = how(start)
     engine.load()                                            # on this, the main thread: the MLX voice crashes at exit otherwise
     if loop.examples: engine.prime(loop.examples)            # the conversation it starts in; each later one is shown them as it opens
-    loop.extra = {'tool_list': 'every tool' if os.environ.get('JAEGER_FULL_TOOLS') == '1' or os.environ['JAEGER_TOOLSET_SCOPING'] != '1' else 'short list',
+    loop.extra = {'tool_list': 'every tool' if os.environ.get('JAEGER_FULL_TOOLS') == '1' or os.environ['JAEGER_TOOLSET_SCOPING'] not in ('1', 'route') else 'short list',
                   'load_s': round(time.time() - began, 1), 'models': {c.path.stem: str(c.path) for c in LLMS.values() if c.present}}
     emit({'ready': True, 'schema': schema(), 'model': name, 'report': loop.report()})
 

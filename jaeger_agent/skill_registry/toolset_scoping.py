@@ -42,6 +42,9 @@ def _scoping_enabled() -> bool:
     auto-load-on-intent (a follow-up that picks toolsets without an
     explicit meta-step) lands and re-bench shows no regression.
 
+    ``JAEGER_TOOLSET_SCOPING=route`` is that follow-up, pending the A/B:
+    scoping plus prompt routing (``toolset_routing.py``).
+
     ``JAEGER_TOOLSET_SCOPING=1`` enables it for context-tight runs
     (small ctx windows, tight budgets); ``JAEGER_FULL_TOOLS=1`` is
     redundant in the OFF default but still honoured as a kill-switch."""
@@ -50,7 +53,8 @@ def _scoping_enabled() -> bool:
     ):
         return False
     val = os.environ.get("JAEGER_TOOLSET_SCOPING", "0").strip().lower()
-    return val in ("1", "true", "yes", "on")
+    # ``route`` = scoping + prompt routing (toolset_routing.py).
+    return val in ("1", "true", "yes", "on", "route")
 
 
 # CORE — always visible when scoping is on. Umbrellas where they route
