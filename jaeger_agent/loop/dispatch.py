@@ -13,6 +13,7 @@ from jaeger_agent.loop.loop_backstop import (
     loop_warning,
     semantic_failure_signature,
 )
+from jaeger_agent.loop.arg_repair import missing_args_error, repair_tool_args, unknown_tool_error
 from jaeger_agent.schemas.message_types import ToolCall
 from jaeger_agent.util.untrusted_result import is_untrusted_tool, protect_tool_result
 from .support import _stringify, _merge_guidance, _MUTATION_TOOLS, _hash_result
@@ -148,6 +149,13 @@ def _dispatch_parallel(self, tool_calls: list[ToolCall]) -> None:
             })
 
 
+def _schema_of(tool_def: Any) -> dict[str, Any] | None:
+    try:
+        return tool_def.args_model.model_json_schema()
+    except Exception:  # noqa: BLE001 — no schema, no repair
+        return None
+
+
 def _prepare_dispatch(self, tc: ToolCall) -> dict[str, Any]:
     """Serial pre-dispatch step: name normalisation, backstop
     pre-count for write-side tools, start callback, pre-dispatch
@@ -183,6 +191,15 @@ def _prepare_dispatch(self, tc: ToolCall) -> dict[str, Any]:
         except Exception:  # noqa: BLE001
             pass
 
+    # Repair argument drift against the tool's own schema (aliases,
+    # wrappers, a lone value) before anything counts or validates it.
+    tool_def = dispatch_map.get(name)
+    schema = _schema_of(tool_def)
+    if schema and isinstance(args, dict):
+        args = repair_tool_args(args, schema)
+        if args != tc.get("arguments"):
+            tc["arguments"] = args  # type: ignore[typeddict-item]
+
     # Backstop bookkeeping. Write-side tools are counted *before*
     # dispatch so a tight loop trips the ceiling immediately rather
     # than after one extra wasted call. READ tools defer to the
@@ -191,7 +208,6 @@ def _prepare_dispatch(self, tc: ToolCall) -> dict[str, Any]:
     # legitimate polling, not a loop, so only a same-result repeat
     # counts.
     sig = call_signature(name, args)
-    tool_def = dispatch_map.get(name)
     is_read_tool = (
         tool_def is not None
         and getattr(tool_def, "side_effect", "") == "read"
@@ -216,6 +232,7 @@ def _prepare_dispatch(self, tc: ToolCall) -> dict[str, Any]:
         "call_id": call_id,
         "sig": sig,
         "tool_def": tool_def,
+        "schema": schema,
         "is_read": is_read_tool,
         "guidance": guidance,
         "started": started,
@@ -236,14 +253,11 @@ def _execute_prepared(self, prep: dict[str, Any]) -> Any:
     try:
         tool_def = prep["tool_def"]
         if tool_def is None:
-            content: Any = {
-                "ok": False,
-                "error": f"unknown tool {name!r}",
-                "error_type": "unknown_tool",
-                "retryable": False,
-            }
+            content: Any = unknown_tool_error(name, list(self._dispatch_by_name))
         else:
-            content = tool_def.dispatch(args)
+            content = (
+                missing_args_error(name, args, prep["schema"]) if prep.get("schema") else None
+            ) or tool_def.dispatch(args)
     except Exception as exc:  # noqa: BLE001 — surfaced to the model
         # Tag safety/permission failures distinctly so the model
         # (and the latency log) can tell "retry with different
