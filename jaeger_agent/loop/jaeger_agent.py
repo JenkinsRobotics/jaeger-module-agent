@@ -24,6 +24,7 @@ from typing import Callable
 from jaeger_agent.adapters.base import ProviderAdapter
 from jaeger_agent.core.cancellation import bind_turn_cancellation
 from jaeger_agent.loop.callbacks import AgentCallbacks
+from jaeger_agent.loop.convergence import TurnConvergence
 from jaeger_agent.schemas.message_types import Message, ToolCall
 from jaeger_os.core.tools.tool_registry import get_tools
 from jaeger_os.core.tools.tool_schema import ToolDef
@@ -253,6 +254,8 @@ class JaegerAgent:
         self._turn_tool_successes: set[str] = set()
         self._verify_nudge_used = False
         self._pending_nudge_text: str | None = None
+        # Edit→run and requested-file tracking (loop/convergence.py).
+        self._convergence = TurnConvergence()
 
         # Diagnostic surface — populated by the most recent ``run_turn``.
         # ``last_halt_reason`` is None on a clean finish; a string when

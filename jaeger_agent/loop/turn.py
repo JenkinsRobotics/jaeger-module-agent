@@ -8,6 +8,7 @@ from typing import Any
 from jaeger_agent.core.cancellation import current_cancellation
 from jaeger_agent.loop.interrupt import AgentInterrupted
 from jaeger_agent.loop import turn_hints, verify_gate
+from jaeger_agent.loop.convergence import TurnConvergence
 from jaeger_agent.loop.loop_backstop import (
     call_signature,
     loop_halt_reason,
@@ -65,6 +66,7 @@ def run_turn(self, user_message: str, *, content: Any = None) -> str:
     self._pending_nudge_text = None
     self._turn_tool_successes.clear()
     self._verify_nudge_used = False
+    self._convergence = TurnConvergence(user_message)
     self._failed_mutations.clear()
     self.last_halt_reason = None
     self.last_iteration_count = 0
@@ -261,21 +263,24 @@ def _run_turn_inner(self, user_message: str) -> str:
             # ONE soft nudge per turn. If the model still answers the
             # same way after the nudge, its answer stands — the gate
             # informs, it never denies.
-            if (not self._verify_nudge_used
-                    and verify_gate.gate_enabled()):
-                nudge = verify_gate.verify_final(
+            # Then the convergence finish checks (untested code edit,
+            # a named file never made) — each also at most once.
+            if verify_gate.gate_enabled():
+                names = {getattr(t, "name", "") for t in (self._all_tools or [])}
+                nudge = None if self._verify_nudge_used else verify_gate.verify_final(
                     final_text,
                     self._turn_tool_successes,
-                    {getattr(t, "name", "") for t in (self._all_tools or [])},
+                    names,
                     user_prompt=user_message,
                 )
+                self._verify_nudge_used |= nudge is not None
+                nudge = nudge or self._convergence.finish_nudge(names)
                 if nudge is not None:
-                    self._verify_nudge_used = True
                     self._nudge_pending = True
                     self._pending_nudge_text = nudge
                     self._append_message({"role": "user", "content": nudge})
                     self.callbacks.on_thinking(
-                        "[verify gate: plan/claim without action — "
+                        "[verify gate: answer not backed by action — "
                         "nudging once]"
                     )
                     continue

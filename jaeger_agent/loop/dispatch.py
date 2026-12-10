@@ -392,6 +392,12 @@ def _finish_dispatch(self, prep: dict[str, Any], content: Any) -> None:
             self._read_result_hashes[sig] = result_hash
             self._call_signature_counts[sig] = 1
 
+    # Convergence stalls (reads without acting, edits without a run,
+    # failing commands in a row) — one in-band warning each per turn.
+    stall = self._convergence.record(name, args, _ok, is_read_tool)
+    if stall:
+        content = _merge_guidance(content, stall)
+
     # Warn-before-halt: when this call is one step from tripping
     # the backstop, ride guidance on the result so the model can
     # change course instead of dying at the halt. Never blocks.
