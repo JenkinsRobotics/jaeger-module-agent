@@ -6,6 +6,7 @@ import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+from jaeger_agent.loop.convergence import TurnConvergence
 from jaeger_agent.loop.dispatch import _finish_dispatch
 from jaeger_agent.util.context_guard import _result_stub
 from jaeger_agent.util.untrusted_result import (
@@ -26,6 +27,7 @@ def _finish(name, content, warn=False):
         # One short of the identical-call ceiling makes the loop guard speak.
         _call_signature_counts={sig: 2} if warn else {},
         _read_result_hashes={}, _append_message=appended.append,
+        _convergence=TurnConvergence(),
     )
     _finish_dispatch(agent, {
         "name": name, "args": {}, "call_id": "c1", "sig": sig, "is_read": False,

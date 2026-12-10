@@ -18,6 +18,11 @@ from jaeger_agent.schemas.message_types import ToolCall
 from jaeger_agent.util.untrusted_result import is_untrusted_tool, protect_tool_result
 from .support import _stringify, _merge_guidance, _MUTATION_TOOLS, _hash_result
 
+# Catalog lookups carry no side_effect tag but change nothing; plan mode
+# would otherwise hide the tools the model needs to plan with.
+_PLAN_MODE_ALLOWED = frozenset({"describe_tool", "list_tools", "load_tools"})
+
+
 def _dispatch_one_tool(self, tc: ToolCall) -> None:
     """Validate, dispatch, append result. Captures both validation
     failures (Pydantic) and tool-raised exceptions as tool-result
@@ -254,6 +259,13 @@ def _execute_prepared(self, prep: dict[str, Any]) -> Any:
         tool_def = prep["tool_def"]
         if tool_def is None:
             content: Any = unknown_tool_error(name, list(self._dispatch_by_name))
+        elif (getattr(self, "plan_mode", False) and name not in _PLAN_MODE_ALLOWED
+              and getattr(tool_def, "side_effect", "") != "read"):
+            content = {"ok": False, "error_type": "plan_mode", "retryable": False,
+                       "error": f"plan mode is on (read-only): {name} can change "
+                       "things, so it was not run. Keep using read-only tools to "
+                       "investigate, then present a step-by-step plan for the "
+                       "user to approve instead of doing it."}
         else:
             content = (
                 missing_args_error(name, args, prep["schema"]) if prep.get("schema") else None
@@ -373,7 +385,9 @@ def _finish_dispatch(self, prep: dict[str, Any], content: Any) -> None:
     # File-mutation verifier bookkeeping: remember failures per
     # (tool, path); a later SUCCESS on the same target supersedes.
     # Un-superseded failures surface in the final-answer footer.
-    if name in _MUTATION_TOOLS:
+    # A plan-mode refusal is not a failure the operator needs flagged.
+    if name in _MUTATION_TOOLS and not (
+            isinstance(content, dict) and content.get("error_type") == "plan_mode"):
         target = ""
         if isinstance(args, dict):
             target = str(args.get("path") or args.get("file") or "")
@@ -405,6 +419,12 @@ def _finish_dispatch(self, prep: dict[str, Any], content: Any) -> None:
         else:
             self._read_result_hashes[sig] = result_hash
             self._call_signature_counts[sig] = 1
+
+    # Convergence stalls (reads without acting, edits without a run,
+    # failing commands in a row) — one in-band warning each per turn.
+    stall = self._convergence.record(name, args, _ok, is_read_tool)
+    if stall:
+        content = _merge_guidance(content, stall)
 
     # Warn-before-halt: when this call is one step from tripping
     # the backstop, ride guidance on the result so the model can
