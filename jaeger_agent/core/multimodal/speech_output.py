@@ -10,6 +10,7 @@ import time
 import numpy as np
 from .. import outputs, scene
 from ..context import (
+    is_stock_hallucination,
     SELF_ECHO_WINDOW_S,
     TurnAnnotator,
     _SELF_VOICE,
@@ -19,7 +20,8 @@ from ..policy import (
     SAMPLE_RATE,
     TTS_RATE,
 )
-from .nodes import dxr, BargeMonitor
+from . import duplex
+from .nodes import dxr
 
 def _say(self, msg: str) -> None:
     print(f"[gemma-multimodal] {msg}", flush=True)
@@ -126,8 +128,10 @@ def _first_audio(self) -> None:
 
 
 def _speak_duplex(self, sentences) -> None:
-    """03/04's continuous-watch speak on the engine-owned device: mic
-    LIVE throughout, barge per dxr.BARGE_MODE, self-voice fingerprinted."""
+    """03/04's continuous-watch speak on the engine-owned device: mic LIVE
+    throughout, barge per dxr.BARGE_MODE and the Settings method
+    (core/multimodal/duplex.py), self-voice fingerprinted. What they said
+    over her, once she stops for it, is heard next (``_barge_tail``)."""
     if self._force_listen_evt.is_set():
         return
     self._last_spoken = ""
@@ -135,10 +139,39 @@ def _speak_duplex(self, sentences) -> None:
     self.speaking.set()
     io = self._io
     io.clear_barge()
-    monitor = BargeMonitor()
+    vad = self._barge_vad
+    if vad is not None and hasattr(vad, "reset"):
+        vad.reset()
+    threshold = self._duplex["echo_match_percent"] / 100
+    decider = duplex.BargeDecider(
+        self._duplex, probability=getattr(vad, "probability", None),
+        own_voice=lambda pcm: duplex.matches_own_voice(pcm, self._echo_ref, threshold))
     played: list[np.ndarray] = []
     rate = getattr(self.node_tts, "sample_rate", TTS_RATE)
-    state = {"barged": False, "stop": False}
+    state = {"barged": False, "stop": False, "tail": []}
+    stats = self._duplex_stats
+
+    def _cut() -> None:
+        if state["barged"] or state["stop"]:
+            return
+        io.interrupt_playback()
+        state["barged"] = True
+        state["tail"] = list(decider.chunks)
+        stats["interruptions"] += 1
+        for out in self.outputs:          # a Silent pacing the reply wakes now
+            out.stop()
+        self.timeline.cut("barge", decider.heard_ms)
+
+    def _heard(future) -> None:
+        try:
+            words = future.result()
+        except Exception:
+            return
+        if state["stop"] or is_stock_hallucination(words or "", None):
+            return
+        for action in decider.judge(words, self._last_spoken):
+            if action == "cut":
+                _cut()
 
     def _watch() -> None:
         while not state["stop"]:
@@ -146,23 +179,30 @@ def _speak_duplex(self, sentences) -> None:
                 fr = io.q.get(timeout=0.05)
             except queue.Empty:
                 continue
+            f1 = fr.reshape(-1)
             if (
                 not self._closing
                 and not self._paused.is_set()
                 and self.audio_mode == "full"
                 and self._seng is not None
             ):
-                f1 = fr.reshape(-1)
                 self._seng.feed(f1)
                 self._sgov.observe(f1)
-            if (not self._closing and not self._paused.is_set() and not self._mic_muted.is_set()
-                    and dxr.BARGE_MODE == "stop"
-                    and not state["barged"]
-                    and monitor.feed(fr)):
-                io.interrupt_playback()
-                state["barged"] = True
-                loud = [is_loud for is_loud, _ in monitor._recent]     # from their first loud frame to the cut
-                self.timeline.cut("barge", (len(loud) - loud.index(True)) * FRAME_MS)
+            stats["packets"] += 1
+            if state["barged"]:
+                state["tail"].append(f1)  # what they go on saying while she stops
+                continue
+            if (self._closing or self._paused.is_set() or self._mic_muted.is_set()
+                    or dxr.BARGE_MODE != "stop"):
+                continue
+            for action in decider.feed(f1):
+                if action == "cut":
+                    _cut()
+                elif action == "listen":
+                    try:
+                        self._decoder.submit(self.node_stt.transcribe, decider.speech).add_done_callback(_heard)
+                    except RuntimeError:  # closing: the decoder is shut
+                        pass
 
     w = threading.Thread(target=_watch, daemon=True)
     w.start()
@@ -177,6 +217,7 @@ def _speak_duplex(self, sentences) -> None:
                     break
                 self._first_audio()
                 played.append(chunk24)
+                self._echo_ref = duplex.remember(self._echo_ref, chunk24, rate)
                 self._sounded += len(chunk24) / rate
                 self._emit("audio", said, chunk24)
                 if self.play:
@@ -192,6 +233,7 @@ def _speak_duplex(self, sentences) -> None:
     finally:
         state["stop"] = True
         w.join(timeout=0.5)
+        stats["echo_cuts_blocked"] += decider.blocked
         self.timeline.end()
         if played:
             try:
@@ -205,6 +247,8 @@ def _speak_duplex(self, sentences) -> None:
             _SELF_VOICE["fp"] = TurnAnnotator.fingerprint(
                 a16.astype(np.float32))
             _SELF_VOICE["until"] = time.time() + SELF_ECHO_WINDOW_S
+        if state["barged"] and state["tail"]:
+            self._barge_tail = state["tail"]  # the ear hears it before anything newer
         self.speaking.clear()
         self._last_spoken_at = time.time()
 

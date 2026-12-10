@@ -233,6 +233,12 @@ def end_phrase(self) -> None:
 def _ear_loop_quasi(self) -> None:
     while not self._ear_stop.is_set():
         self._tick_hold()
+        if self._barge_tail and not self.speaking.is_set():
+            # What they said over her, now she has stopped for it: heard first, as one phrase with what follows.
+            tail, self._barge_tail = self._barge_tail, []
+            for f1 in tail:
+                _ear_frame(self, f1)
+            continue
         try:
             fr = self._io.q.get(timeout=0.2)
         except queue.Empty:
@@ -241,13 +247,16 @@ def _ear_loop_quasi(self) -> None:
             continue
         if self.speaking.is_set():
             continue                    # the speak watcher owns these
-        f1 = fr.reshape(-1)
-        self._emit("mic", data=f1)
-        self._residue = np.concatenate([self._residue, f1])
-        while self._residue.size >= self.FRAME:
-            piece, self._residue = (self._residue[:self.FRAME],
-                                    self._residue[self.FRAME:])
-            self._push_frame(piece)
+        _ear_frame(self, fr.reshape(-1))
+
+
+def _ear_frame(self, f1: np.ndarray) -> None:
+    self._emit("mic", data=f1)
+    self._residue = np.concatenate([self._residue, f1])
+    while self._residue.size >= self.FRAME:
+        piece, self._residue = (self._residue[:self.FRAME],
+                                self._residue[self.FRAME:])
+        self._push_frame(piece)
 
 
 def _ear_loop_full(self) -> None:

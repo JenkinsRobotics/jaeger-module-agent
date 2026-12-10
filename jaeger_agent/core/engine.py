@@ -38,7 +38,7 @@ from .policy import (
     SileroVad,
 )
 from .runtime_brain import AgentRuntimeBrain as AgentRuntimeBrain
-from .multimodal import hearing, conversation, speech_output, scene_player, lifecycle
+from .multimodal import hearing, conversation, speech_output, scene_player, lifecycle, duplex
 from .multimodal.nodes import dxr as dxr, strm as strm, stt_mod as stt_mod, vis_mod as vis_mod, llm_mod as llm_mod, tts_mod as tts_mod, AudioIO as AudioIO, BargeMonitor as BargeMonitor, _agc_gain as _agc_gain, DriftAnchor as DriftAnchor, IncrementalTranscriber as IncrementalTranscriber, StreamAnnotator as StreamAnnotator, StreamGovernor as StreamGovernor, UtteranceAggregator as UtteranceAggregator, sentence_turn as sentence_turn
 from .multimodal.conversation import SCENE_GRACE_S as SCENE_GRACE_S
 
@@ -203,6 +203,11 @@ class GemmaMultimodal:
         self._io = None
         self._mic_muted = threading.Event()   # the app closed its microphone; the duplex device stays open to speak
         self._barge_tail: list = []           # what they said over her when she stopped, heard next
+        # How a voice over hers is judged (Settings > continuous listening; see configure_duplex).
+        self._duplex = dict(duplex.DEFAULTS)
+        self._duplex_stats = {"packets": 0, "interruptions": 0, "echo_cuts_blocked": 0}
+        self._echo_ref = np.zeros(0, dtype=np.float32)   # her recent sound, for the echo guard
+        self._barge_vad = None                # a detector of its own: the speak watcher's thread is not the ear's
         self._ear_stop = threading.Event()
         self._ear_thread = None
         self._preview_stop = threading.Event()
@@ -306,6 +311,7 @@ class GemmaMultimodal:
         self._vad = SileroVad(self.config.silero_model_path)
 
         if self.audio_mode in ("quasi", "full") and lifecycle.open_duplex_device(self):
+            self._barge_vad = SileroVad(self.config.silero_model_path)
             if self.audio_mode == "full":
                 self._sann = StreamAnnotator()
                 self._seng = IncrementalTranscriber(self.stt)
