@@ -137,3 +137,15 @@ def test_stale_results_are_pruned_only_past_65_percent_of_the_window(tmp_path, c
     agent.run_turn("go on")
     first = next(m for m in agent.messages if m.get("tool_call_id") == "0")
     assert ("[earlier tool output:" in first["content"]) is pruned
+
+
+# ── halt reasons say what went wrong ───────────────────────────────
+
+
+def test_halt_reason_carries_the_last_error():
+    from jaeger_agent.loop.loop_backstop import MAX_IDENTICAL_CALLS, MAX_SEMANTIC_FAILURES, loop_halt_reason
+    failing = {"write_file|/x|permission denied": MAX_SEMANTIC_FAILURES}
+    assert loop_halt_reason(2, {}, failing).endswith(": permission denied")
+    identical = loop_halt_reason(4, {"foo|{}": MAX_IDENTICAL_CALLS}, {"foo||boom": 1})
+    assert identical.endswith("; last error: foo: boom")
+    assert loop_halt_reason(4, {"foo|{}": MAX_IDENTICAL_CALLS}, {}).endswith("4 times")
