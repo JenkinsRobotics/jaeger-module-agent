@@ -124,11 +124,14 @@ class BargeDecider:
 
     :meth:`feed` takes each frame and returns what to do now, a list of
     ``"cut"`` (stop her), ``"listen"`` (transcribe :attr:`speech` and hand the
-    words to :meth:`judge`). Speech is confirmed by the detector
+    words to :meth:`judge`), ``"duck"``/``"unduck"`` (lower her voice / bring
+    it back). Speech is confirmed by the detector
     (``probability``) over ``onset_ms``/``sustained_ms``, not by loudness alone;
     a stretch whose waveform is her own recent sound (``own_voice``) never
     cuts. Methods, as in Settings: onset and sustained cut on confirmed speech;
-    words cuts only on recognized words that are not her own.
+    words cuts only on recognized words that are not her own; dynamic lowers
+    her voice on sure speech and cuts once they have talked ``cut_after_ms``,
+    or said more than a backchannel ("yeah", "uh-huh").
     """
 
     def __init__(self, options: dict, probability=None, own_voice=None) -> None:
@@ -137,6 +140,7 @@ class BargeDecider:
         self.own_voice = own_voice or (lambda pcm: False)
         self.pre: deque = deque(maxlen=10)
         self.blocked = 0                  # cuts the echo guard refused
+        self.backchannels = 0             # "yeah", "uh-huh" heard while ducked: she went on
         self.cut = False
         self._reset()
 
@@ -145,6 +149,7 @@ class BargeDecider:
         self.admitted = self.confirmed = self.voiced = self.quiet = self.recheck = 0.0
         self.chunks: list[np.ndarray] = []
         self.asked = False
+        self.ducked = False
 
     @property
     def speech(self) -> np.ndarray:
@@ -191,7 +196,14 @@ class BargeDecider:
         self.quiet = 0.0 if speech else self.quiet + ms
         if not self.cut:
             method = o["method"]
-            if method == "words":
+            if method == "dynamic":
+                # Lower her voice on sure speech; stop only if they keep talking (or say a real request: judge).
+                if not self.ducked and self.confirmed >= o["sustained_ms"] and not self._own():
+                    self.ducked = True
+                    actions.append("duck")
+                ready = (self.ducked and self.voiced >= o["cut_after_ms"]
+                         and self.confirmed >= max(o["onset_ms"], self.recheck))
+            elif method == "words":
                 ready = False
             else:
                 ready = self.confirmed >= max(o["onset_ms"] if method == "onset" else o["sustained_ms"], self.recheck)
@@ -203,7 +215,8 @@ class BargeDecider:
                     actions.append("cut")
             # Words: listen once the speech is sure and is not her own sound, at its first pause or
             # after cut_after_ms of talking; once per stretch.
-            if (method == "words" and not self.asked and self.voiced >= o["sustained_ms"]
+            if ((method == "words" or method == "dynamic" and self.ducked) and not self.asked and not self.cut
+                    and self.voiced >= o["sustained_ms"]
                     and (self.quiet >= 2 * ms or self.voiced >= o["cut_after_ms"])):
                 self.asked = True
                 if self._own():
@@ -211,6 +224,8 @@ class BargeDecider:
                 else:
                     actions.append("listen")
         if self.quiet >= o["end_silence_ms"]:
+            if self.ducked and not self.cut:
+                actions.append("unduck")  # only "uh-huh", or they stopped: her voice comes back
             self._reset()                 # their stretch is over; the next one is judged afresh
         return actions
 
@@ -222,6 +237,11 @@ class BargeDecider:
             return []
         if self.options["echo_guard"] and (same_words(heard, said) or mostly_her_words(heard, said)):
             self.blocked += 1             # her own words back through the room
+            return []
+        words = re.findall(r"[a-z']+", heard.lower())
+        if (self.options["method"] == "dynamic" and len(words) <= 3
+                and set(words) <= set(self.options["backchannels"].lower().split())):
+            self.backchannels += 1        # the listener is following, not taking the turn
             return []
         self.cut = True
         return ["cut"]

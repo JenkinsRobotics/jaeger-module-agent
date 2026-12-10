@@ -205,7 +205,8 @@ class GemmaMultimodal:
         self._barge_tail: list = []           # what they said over her when she stopped, heard next
         # How a voice over hers is judged (Settings > continuous listening; see configure_duplex).
         self._duplex = dict(duplex.DEFAULTS)
-        self._duplex_stats = {"packets": 0, "interruptions": 0, "echo_cuts_blocked": 0}
+        self._duplex_stats = {"packets": 0, "interruptions": 0, "echo_cuts_blocked": 0,
+                              "ducks": 0, "backchannels": 0}
         self._echo_ref = np.zeros(0, dtype=np.float32)   # her recent sound, for the echo guard
         self._barge_vad = None                # a detector of its own: the speak watcher's thread is not the ear's
         self._ear_stop = threading.Event()

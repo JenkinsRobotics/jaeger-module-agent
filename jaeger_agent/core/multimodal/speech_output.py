@@ -155,6 +155,7 @@ def _speak_duplex(self, sentences) -> None:
         if state["barged"] or state["stop"]:
             return
         io.interrupt_playback()
+        io.gain = 1.0
         state["barged"] = True
         state["tail"] = list(decider.chunks)
         stats["interruptions"] += 1
@@ -198,6 +199,11 @@ def _speak_duplex(self, sentences) -> None:
             for action in decider.feed(f1):
                 if action == "cut":
                     _cut()
+                elif action == "duck":
+                    io.gain = self._duplex["duck_percent"] / 100
+                    stats["ducks"] += 1
+                elif action == "unduck":
+                    io.gain = 1.0
                 elif action == "listen":
                     try:
                         self._decoder.submit(self.node_stt.transcribe, decider.speech).add_done_callback(_heard)
@@ -233,7 +239,9 @@ def _speak_duplex(self, sentences) -> None:
     finally:
         state["stop"] = True
         w.join(timeout=0.5)
+        io.gain = 1.0                     # the next reply starts at full voice
         stats["echo_cuts_blocked"] += decider.blocked
+        stats["backchannels"] += decider.backchannels
         self.timeline.end()
         if played:
             try:

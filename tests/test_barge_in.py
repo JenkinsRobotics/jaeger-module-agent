@@ -272,3 +272,53 @@ def test_continue_mode_never_cuts() -> None:
     finally:
         dxr.BARGE_MODE = before
     assert not engine._io.interrupted.is_set()
+
+
+# ── dynamic: duck first, stop if they keep talking ──────────────────────────
+
+def test_dynamic_lowers_her_voice_then_stops_only_if_they_keep_talking() -> None:
+    decider = duplex.BargeDecider(_options(method="dynamic", sustained_ms=260, cut_after_ms=900),
+                                  _Detector().probability)
+    assert _run(decider, _frames(1.0, 4)) == []                       # not sure yet
+    assert _run(decider, _frames(1.0, 8)) == ["duck"]                 # sure: lower, do not stop
+    assert "cut" not in _run(decider, _frames(1.0, 10))               # ~660 ms: still under cut_after
+    assert _run(decider, _frames(1.0, 12)) == ["cut"]                 # past 900 ms of speech
+
+
+def test_dynamic_brings_her_voice_back_when_they_stop() -> None:
+    decider = duplex.BargeDecider(_options(method="dynamic", end_silence_ms=650), _Detector().probability)
+    actions = _run(decider, _frames(1.0, 12) + _frames(0.0, 25))
+    assert actions == ["duck", "listen", "unduck"]
+    assert not decider.cut
+
+
+def test_dynamic_goes_on_over_uh_huh_and_stops_for_a_request() -> None:
+    said = "So the train leaves at nine and arrives at noon."
+    decider = duplex.BargeDecider(_options(method="dynamic"), _Detector().probability)
+    _run(decider, _frames(1.0, 12) + _frames(0.0, 3))
+    assert decider.judge("Uh-huh.", said) == [] and decider.backchannels == 1
+    assert decider.judge("mm hmm yeah", said) == []
+    assert decider.judge("Wait, which platform?", said) == ["cut"]
+
+
+def test_dynamic_does_not_duck_for_her_own_echo() -> None:
+    decider = duplex.BargeDecider(_options(method="dynamic"), _Detector().probability, own_voice=lambda pcm: True)
+    assert _run(decider, _frames(1.0, 50)) == []
+
+
+def test_dynamic_ducks_the_device_and_restores_it_after_a_backchannel() -> None:
+    engine, _ = _speaking_engine("dynamic", words="yeah")
+    engine._io = _IO(seconds=2.0)
+    _talk_over(engine, _frames(1.0, 12) + _frames(0.0, 25), delay=0.05)
+    engine._speak("A long reply.")
+    io = engine._io
+    assert not io.interrupted.is_set()
+    assert 0.25 in io.gains and io.gains[-1] == 1.0 and io.gain == 1.0
+    assert engine._duplex_stats["ducks"] == 1 and engine._duplex_stats["backchannels"] == 1
+
+
+def test_dynamic_stops_her_when_they_keep_talking() -> None:
+    engine, _ = _speaking_engine("dynamic", words="")
+    _talk_over(engine, _frames(1.0, 40), delay=0.05)
+    engine._speak("A long reply.")
+    assert engine._io.interrupted.is_set() and engine._io.gain == 1.0
