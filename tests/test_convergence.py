@@ -196,3 +196,36 @@ def test_polling_loop_halts_the_turn():
     agent.run_turn("is the job done yet?")
     assert "status-check" in (agent.last_halt_reason or "")
     assert len([m for m in agent.messages if m.get("role") == "tool"]) == 5
+
+
+# ── plan mode ──────────────────────────────────────────────────────
+
+
+def test_plan_mode_refuses_mutating_tools_and_allows_reads():
+    ran: list[str] = []
+
+    def mark(name, side_effect):
+        return ToolDef(name, "fixture", _Args,
+                       lambda **_: ran.append(name) or {"ok": True},
+                       side_effect=side_effect)
+
+    agent = _agent([_call("read_file", path="a.txt"),
+                    _call("write_file", path="a.txt", content="x"),
+                    _call("speak"),
+                    _say("Plan: 1. edit a.txt 2. tell you.")],
+                   mark("read_file", "read"), mark("write_file", ""),
+                   mark("speak", "hardware"))
+    agent.plan_mode = True
+    out = agent.run_turn("how would you change a.txt?")
+    assert out == "Plan: 1. edit a.txt 2. tell you."   # no failed-write footer
+    assert ran == ["read_file"]
+    refused = [m["content"] for m in agent.messages
+               if m.get("role") == "tool" and "plan mode is on" in m["content"]]
+    assert len(refused) == 2 and "present a step-by-step plan" in refused[0]
+
+
+def test_plan_mode_is_off_by_default():
+    agent = _agent([_call("write_file", path="a.txt", content="x"), _say("Done.")])
+    assert agent.plan_mode is False
+    agent.run_turn("write it")
+    assert all("plan mode" not in str(m.get("content")) for m in agent.messages)

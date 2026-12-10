@@ -256,6 +256,10 @@ class JaegerAgent:
         self._pending_nudge_text: str | None = None
         # Edit→run and requested-file tracking (loop/convergence.py).
         self._convergence = TurnConvergence()
+        # Plan mode: read-only. Any tool not declared side_effect="read"
+        # is refused with a pointer to present a plan instead. Off by
+        # default; hosts flip it per agent at runtime.
+        self.plan_mode = False
 
         # Diagnostic surface — populated by the most recent ``run_turn``.
         # ``last_halt_reason`` is None on a clean finish; a string when
