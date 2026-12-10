@@ -155,6 +155,9 @@ class JaegerAgent:
         self._turn_start_hook = (
             _default_turn_start_hook() if turn_start_hook is None else turn_start_hook
         )
+        # Toolsets the prompt router opened for THIS conversation (see
+        # skill_registry/toolset_routing.py); only grows, like load_tools.
+        self._routed_toolsets: set[str] = set()
         for attr in ("_toolset_resolver", "_tool_visibility", "_turn_start_hook"):
             if getattr(self, attr) is False:
                 setattr(self, attr, None)
@@ -311,7 +314,10 @@ class JaegerAgent:
         elif self._tool_visibility is None:
             visible = list(self._all_tools)
         else:
-            visible = [t for t in self._all_tools if self._tool_visibility(t.name)]
+            from jaeger_agent.skill_registry.toolset_scoping import TOOLSETS
+            routed = set().union(*(TOOLSETS[ts] for ts in self._routed_toolsets))
+            visible = [t for t in self._all_tools
+                       if t.name in routed or self._tool_visibility(t.name)]
 
         # Final-output speech in a multimodal face is a typed response channel,
         # not an agent tool. Exclude both current and legacy spellings even from

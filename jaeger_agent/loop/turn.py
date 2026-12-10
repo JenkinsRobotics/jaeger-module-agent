@@ -95,6 +95,12 @@ def run_turn(self, user_message: str, *, content: Any = None) -> str:
         except Exception:  # noqa: BLE001 — a host hook must not break a turn
             pass
 
+    # Auto-load-on-intent: open the toolsets the owner's words call for
+    # before the first model call (opt-in, JAEGER_TOOLSET_SCOPING=route).
+    from jaeger_agent.skill_registry import toolset_routing
+    if toolset_routing.applies(self):
+        self._routed_toolsets.update(toolset_routing.route(user_message))
+
     # ponytail: hints ride on a text message only; a turn with attached
     # content (image, audio) gets none. Add a text part if that matters.
     hint = turn_hints.hint_for_turn(self, user_message) if content is None else ""

@@ -35,6 +35,12 @@ def hint_for_turn(agent: Any, user_message: str) -> str:
         recalled = lessons.recall(user_message)
         if recalled:
             notes.append("Lessons from your earlier turns: " + " | ".join(recalled))
+        from jaeger_agent.skill_registry import toolset_routing
+        if toolset_routing.applies(agent):
+            deferred = toolset_routing.deferred_note(
+                agent.tool_names(), [t.name for t in agent.all_tools])
+            if deferred:
+                notes.append(deferred)
         if nudges_enabled():
             nudge = _nudge(agent).consume(agent.tool_names())
             if nudge:
