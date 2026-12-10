@@ -38,9 +38,20 @@ _ARTIFACT_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Status-checking shell commands, locally or over ssh. Search commands
+# (grep/find) are exploration, not polling, so they stay out.
+_POLL_RE = re.compile(
+    r"^\s*(?:ssh\s+\S+\s+['\"]?\s*)?"
+    r"(?:ls|ps|pgrep|pidof|cat|tail|head|stat|test|sleep|df|du|uptime|wc)\b",
+    re.IGNORECASE,
+)
+_SHELL_TOOLS = frozenset({"terminal", "remote_terminal"})
+
 READ_STALL = 8         # read-only calls in a row before "act or answer"
 UNTESTED_EDITS = 3     # code edits without a run before "test now"
 SHELL_FAILURES = 3     # failed commands in a row before "read the error"
+WARN_POLLS = 3         # status-check commands in a row before a warning
+MAX_POLLS = 5          # ...and before the turn halts
 
 
 def requested_files(prompt: str) -> list[str]:
@@ -60,7 +71,7 @@ class TurnConvergence:
         self.wanted = requested_files(prompt)
         self.made: set[str] = set()       # basenames touched this turn
         self.untested: list[str] = []     # code edited since the last run
-        self.edits = self.reads = self.fails = 0
+        self.edits = self.reads = self.fails = self.polls = 0
         self.fired: set[str] = set()
 
     def _once(self, key: str, text: str) -> str | None:
@@ -74,9 +85,22 @@ class TurnConvergence:
         """Note one finished call; return in-band guidance or ``None``."""
         args = args if isinstance(args, dict) else {}
         if name in _RUN_TOOLS:
-            self.untested, self.edits, self.reads = [], 0, 0
             # a shell command may create a requested file ("echo > x.txt")
             cmd = str(args.get("command") or args.get("code") or "")
+            # Polling: varied status checks dodge the identical-args
+            # backstop. After an edit, cat/ls is checking the work.
+            if ok and name in _SHELL_TOOLS and _POLL_RE.search(cmd) and not self.untested:
+                self.polls += 1
+                if self.polls >= WARN_POLLS:
+                    return self._once("polls", (
+                        f"[convergence warning: {self.polls} status-check "
+                        f"commands in a row; at {MAX_POLLS} the turn halts. "
+                        "Stop polling. If a long job is running, leave it in "
+                        "the background and answer the user now — "
+                        "pending_background reports when it finishes.]"))
+                return None
+            self.polls = 0 if ok else self.polls
+            self.untested, self.edits, self.reads = [], 0, 0
             self.made.update(w for w in self.wanted if w in cmd)
             self.fails = 0 if ok else self.fails + 1
             if self.fails >= SHELL_FAILURES:
@@ -95,7 +119,7 @@ class TurnConvergence:
             return None
         if not ok:
             return None
-        self.reads = 0
+        self.reads = self.polls = 0
         if name in _FILE_TOOLS:
             for key in ("path", "dst"):
                 if args.get(key):
@@ -110,6 +134,11 @@ class TurnConvergence:
                     f"[convergence warning: {self.edits} code edits without "
                     "running anything. Stop editing and run the narrowest "
                     "test or the code itself now.]"))
+        return None
+
+    def halt_reason(self) -> str | None:
+        if self.polls >= MAX_POLLS:
+            return f"ran {self.polls} status-check commands in a row without acting"
         return None
 
     def finish_nudge(self, tool_names: Any = ()) -> str | None:

@@ -361,7 +361,7 @@ def _run_turn_inner(self, user_message: str) -> str:
                 0 if self._turn_budget else tool_calls_made,
                 self._call_signature_counts,
                 self._failure_signature_counts,
-            )
+            ) or self._convergence.halt_reason()
             if halt:
                 self.last_halt_reason = halt
                 return self._halt_turn()
@@ -409,7 +409,7 @@ def _run_turn_inner(self, user_message: str) -> str:
                 0 if self._turn_budget else tool_calls_made,
                 self._call_signature_counts,
                 self._failure_signature_counts,
-            )
+            ) or self._convergence.halt_reason()
             if halt:
                 self.last_halt_reason = halt
                 return self._halt_turn()

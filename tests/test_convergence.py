@@ -159,3 +159,40 @@ def test_stall_warning_rides_on_the_tool_result():
     tool_msgs = [m for m in agent.messages if m.get("role") == "tool"]
     assert "convergence warning" in tool_msgs[-1]["content"]
     assert all("convergence warning" not in m["content"] for m in tool_msgs[:-1])
+
+
+# ── shell polling ──────────────────────────────────────────────────
+
+
+def test_varied_status_checks_warn_at_three_and_halt_at_five():
+    c = TurnConvergence()
+    cmds = ["ls out/", "tail -5 log", "ps aux", "ssh box 'cat /tmp/s'", "tail -20 log"]
+    warns = [c.record("terminal", {"command": x}, True) for x in cmds]
+    assert [bool(w) for w in warns] == [False, False, True, False, False]
+    assert "pending_background" in warns[2]
+    assert "5 status-check" in c.halt_reason()
+
+
+def test_real_work_or_searching_resets_the_poll_streak():
+    c = TurnConvergence()
+    for cmd in ["ls", "tail log", "make build", "grep -r x .", "ls", "ps"]:
+        c.record("terminal", {"command": cmd}, True)
+    assert c.polls == 2 and c.halt_reason() is None
+    c.record("write_file", {"path": "notes.txt"}, True)
+    assert c.polls == 0
+
+
+def test_checking_your_own_edit_is_not_polling():
+    c = TurnConvergence()
+    c.record("write_file", {"path": "a.py"}, True)
+    for _ in range(5):
+        c.record("terminal", {"command": "cat a.py"}, True)
+    assert c.halt_reason() is None
+
+
+def test_polling_loop_halts_the_turn():
+    polls = [_call("terminal", command=f"tail -{n} job.log") for n in range(1, 9)]
+    agent = _agent([*polls, _say("unreachable")], _tool("terminal", "write"))
+    agent.run_turn("is the job done yet?")
+    assert "status-check" in (agent.last_halt_reason or "")
+    assert len([m for m in agent.messages if m.get("role") == "tool"]) == 5
