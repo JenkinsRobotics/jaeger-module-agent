@@ -278,8 +278,13 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/avatar/view":
                 value = self.app.avatar.frame(data)
             elif path == "/api/avatar/act":
-                if data.get("op") not in {"emotion", "reaction", "action"}:
-                    raise ValueError("Expected an emotion, a reaction or an action")
+                # gaze: [x, y] each -1..1 as the viewer sees it (a robot's capability server turns look_at into this)
+                if data.get("op") not in {"emotion", "reaction", "action", "gaze"}:
+                    raise ValueError("Expected an emotion, a reaction, an action or a gaze")
+                gaze = data.get("value")
+                if data["op"] == "gaze" and not (isinstance(gaze, list) and len(gaze) == 2 and
+                                                 all(type(v) in (int, float) and -1 <= v <= 1 for v in gaze)):
+                    raise ValueError("A gaze is [x, y], each from -1 to 1")
                 value = self.app.avatar.control("act" if data["op"] == "action" else data["op"], data.get("value"))
             elif path == "/api/avatar/settings":
                 value = self.app.configure_avatar(data)

@@ -212,6 +212,16 @@ def test_avatar_action_route_uses_public_act_protocol(operator):
         with urlopen(request) as response:
             assert json.load(response)["ok"]
         assert calls == [("act", "nod")]
+        def post(body):
+            request = Request(f"http://127.0.0.1:{server.server_port}/api/avatar/act", data=json.dumps(body).encode(),
+                              headers={"Content-Type": "application/json", "X-Jaeger-Request": "1"})
+            try:
+                with urlopen(request) as response:
+                    return response.status
+            except HTTPError as error:
+                return error.code
+        assert post({"op": "gaze", "value": [0.5, -1]}) == 200 and calls[-1] == ("gaze", [0.5, -1])
+        assert post({"op": "gaze", "value": [2, 0]}) >= 400 and len(calls) == 2
     finally:
         server.shutdown()
         server.server_close()
