@@ -78,6 +78,8 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--backend", required=True, choices=["agent", "omni"])
     ap.add_argument("--out", type=Path, required=True); ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--timeout", type=float, default=240)
+    ap.add_argument("--dump", action="store_true", help="keep each case's messages (tool results included) in its row")
+    ap.add_argument("--only", default="", help="comma-separated case ids (their sessions' earlier cases run too)")
     ap.add_argument("--bare", action="store_true", help="no system prompt at all")
     ap.add_argument("--no-force-allow", action="store_true", help="run under the desktop confirm policy instead of allow-all")
     args = ap.parse_args(); demo()
@@ -85,6 +87,9 @@ def main():
     saved = settings.load(Path.home() / ".jaeger" / args.backend / "operator.json").agent.model_dump()
     config = {**saved, "helpers_enabled": False, "system_prompt": ""}
     cases = CASES[:args.limit] if args.limit else CASES
+    if args.only:   # a multi-turn case needs its session's earlier turns
+        wanted = set(args.only.split(",")); keys = {c.session or c.id for c in cases if c.id in wanted}
+        cases = [c for c in cases if (c.session or c.id) in keys]
     rows = []; args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f"corpus-{args.backend}-") as folder:
         workspace = DefaultWorkspace(Path(folder)).create(); bind(workspace)
@@ -123,6 +128,7 @@ def main():
                 row = {"id": case.id, "session": key, "tags": list(case.tags), "prompt": case.prompt, "tools_called": tools,
                        "answer": answer, "error": error, "latency_ms": (time.monotonic() - t) * 1000,
                        **score(case, tools, skills, answer, error)}
+                if args.dump: row["messages"] = json.loads(json.dumps(runtime.agent_for(key).messages[before:], default=str))
                 rows.append(row)
                 print(f"[{i+1:02d}/{len(cases)}] {case.id:32s} {'PASS' if row['case_pass'] else 'FAIL'} {row['latency_ms']:7.0f}ms {tools}", flush=True)
                 by_tag = {}
