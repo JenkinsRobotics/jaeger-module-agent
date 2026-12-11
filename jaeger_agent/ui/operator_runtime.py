@@ -88,7 +88,7 @@ def _start_runtime(self, *, model_override=None, with_voice=True):
         engine_factory = getattr(self.runtime, "create_multimodal_engine", GemmaMultimodal)
         self.engine = engine_factory(runtime=self.runtime, on_event=event, want_vision=v.vision_enabled,
             config=MultimodalConfig(output_mode=mode, wake_required=v.wake_required,
-                audio_mode=v.audio_mode, kokoro_language=v.kokoro_language,
+                audio_mode=v.audio_mode if v.output == "device" else "structured", kokoro_language=v.kokoro_language,
                 silero_model_path=v.silero_model_path or defaults.silero_model_path,
                 vision_mmproj_path=v.vision_mmproj_path or defaults.vision_mmproj_path,
                 session_key=self.session, stt_model=v.hearing, kokoro_voice=v.voice,

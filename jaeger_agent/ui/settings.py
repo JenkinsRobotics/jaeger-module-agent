@@ -54,7 +54,8 @@ class VoiceSettings(BaseModel):
     output: Literal["device", "stream", "none"] = "device"
     output_latency_ms: float = Field(default=0.0, ge=-500, le=2000)   # how late the speaker is, for the playback position
     expression_cues: bool = False     # the model may write <emotion:x>, <gesture:x>, <gaze:x>; they go to the body, unspoken
-    audio_mode: Literal["plain", "structured", "quasi", "full"] = "structured"
+    # quasi: open mic with echo cancelling, so she can be talked over; falls back to structured without pyaec
+    audio_mode: Literal["plain", "structured", "quasi", "full"] = "quasi"
     output_mode: Literal["speech", "dynamic", "mirror"] = "speech"
     wake_required: bool = False
     barge_mode: Literal["stop", "continue"] = "stop"

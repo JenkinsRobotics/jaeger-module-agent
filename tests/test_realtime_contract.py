@@ -451,6 +451,7 @@ def test_9_and_15_speak_takes_text_or_a_large_sound_and_only_that_route_does(ser
 # ── 10-12. listening modes ─────────────────────────────────────────────────
 def test_10_and_11_the_modes_say_which_can_run_and_one_that_cannot_is_refused(served, monkeypatch):
     monkeypatch.setattr(realtime, "_missing", lambda name: name == "pyaec")
+    served.operator.settings.voice.audio_mode = "structured"    # what a machine without pyaec runs
     found = served.get("/api/audio/modes")
     rows = {row["name"]: row for row in found["modes"]}
     assert list(rows) == ["plain", "structured", "quasi", "full"] and found["active"] == "structured"

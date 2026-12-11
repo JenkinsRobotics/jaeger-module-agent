@@ -56,10 +56,10 @@ def _engine(events=None, **kw):
     return GemmaMultimodal(runtime=_Runtime(), on_event=events.append, **kw)
 
 
-def test_quasi_is_offered_in_settings_and_structured_stays_the_default() -> None:
+def test_quasi_is_offered_in_settings_and_is_the_default() -> None:
     schema = VoiceSettings.model_json_schema()["properties"]["audio_mode"]
     assert "quasi" in schema["enum"]
-    assert VoiceSettings().audio_mode == "structured"
+    assert VoiceSettings().audio_mode == "quasi"
 
 
 def test_without_pyaec_quasi_says_why_and_falls_back_to_structured(monkeypatch) -> None:

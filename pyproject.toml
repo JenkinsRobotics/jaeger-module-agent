@@ -92,6 +92,7 @@ multimodal = [
     "jaeger-kokoro-tts>=0.15",
     "jaeger-whisper-stt>=0.14",
     "onnxruntime>=1.17",
+    "pyaec>=1.0.1",
 ]
 
 # Compatibility alias retained for callers that previously requested
@@ -104,10 +105,10 @@ audio = [
     "jaeger-kokoro-tts>=0.15",
     "jaeger-whisper-stt>=0.14",
     "onnxruntime>=1.17",
+    "pyaec>=1.0.1",
 ]
 
-# Quasi/full audio additionally need Speex AEC.  Extras cannot depend on
-# another extra in core metadata, so the complete list is repeated here.
+# Same list as multimodal (which now carries pyaec, the Speex AEC quasi/full need); kept for old install lines.
 multimodal-duplex = [
     "numpy>=1.26",
     "scipy>=1.11",
