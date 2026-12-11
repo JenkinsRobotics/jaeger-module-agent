@@ -64,6 +64,38 @@ class Integrations:
         self.health[name] = {"connected": False, "error": error}
         return {"ok": False, "error": error}
 
+    def robot_tools(self):
+        """A robot's capability server (a connection whose preset is "robot") gives the agent one tool per granted
+        capability, named <robot>_<capability>: a robot's abilities are its own tools, not entries behind
+        integration_call. The operator's grant is the permission and the robot's server gates every call (its mode,
+        its emergency stop, its limits); the agent's paused and read-only modes still hold."""
+        out = []
+        for cfg in self.configs.values():
+            if cfg.enabled and cfg.preset == "robot":
+                listed = self.request(cfg.name)
+                out += [self._robot_tool(cfg.name, t) for t in (listed.get("tools") or []) if t["name"] in cfg.allowed_tools]
+        return out
+
+    def _robot_tool(self, server, tool):
+        from typing import Literal
+        from pydantic import create_model
+        schema, kinds = tool.get("schema") or {}, {"string": str, "number": float, "integer": int, "boolean": bool}
+        required = set(schema.get("required") or [])
+        fields = {key: (Literal[tuple(p["enum"])] if p.get("enum") else kinds.get(p.get("type"), Any),
+                        ... if key in required else Field(p.get("default"), description=p.get("description")))
+                  for key, p in (schema.get("properties") or {}).items()}
+        args = create_model(f"{server}_{tool['name']}_args", **fields)
+        read = bool(tool.get("read_only"))
+
+        def run(**arguments):
+            from jaeger_os.core.safety.permissions import PolicyMode, current_policy
+            if not read and current_policy().mode != PolicyMode.NORMAL:
+                return {"ok": False, "error": "The agent is paused or read-only", "retryable": False}
+            return self.request(server, tool["name"], {k: v for k, v in arguments.items() if v is not None})
+
+        return ToolDef(f"{server}_{tool['name']}", tool.get("description") or tool["name"], args, run,
+                       side_effect="read" if read else "hardware")
+
     def tools(self):
         class ListArgs(BaseModel):
             pass
@@ -152,7 +184,7 @@ class Integrations:
                     side_effect="external",
                     permission_tier="EXTERNAL_EFFECT",
                 ),
-            ] + messaging
+            ] + messaging + self.robot_tools()
             if any(c.enabled for c in self.configs.values())
             else []
         )

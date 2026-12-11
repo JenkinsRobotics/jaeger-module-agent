@@ -43,7 +43,8 @@ async def request(cfg, tool=None, arguments=None):
             for _ in range(10):
                 page = await session.list_tools(cursor=cursor)
                 tools += [
-                    {"name": t.name, "description": t.description or "", "schema": t.inputSchema}
+                    {"name": t.name, "description": t.description or "", "schema": t.inputSchema,
+                     "read_only": bool(t.annotations and t.annotations.readOnlyHint)}
                     for t in page.tools
                 ]
                 cursor = page.nextCursor
